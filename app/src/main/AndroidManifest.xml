@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+ 由 App 自身发送验证码通知需要该权限（运行时申请） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    <application
+        android:name="com.linflame.xposedsmscode.ui.app.SmsCodeApplication"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:description="@string/xposed_description"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppNoActionBarTheme"
+        tools:ignore="GoogleAppIndexingWarning,UnusedAttribute">
+
+        <!-- xposed module configuration -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="@string/xposed_description" />
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposed_scope" />
+        <meta-data
+            android:name="xposedsharedprefs"
+            android:value="true" />
+
+
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.compose.ComposeHomeActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name=".HomeActivityAlias"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity="com.linflame.xposedsmscode.ui.compose.ComposeHomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.rule.CodeRulesActivity"
+            android:exported="true"
+            android:label="@string/import_rules">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="*"
+                    android:mimeType="*/*"
+                    android:pathPattern="/.*\\.scebak"
+                    android:scheme="file" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="*"
+                    android:mimeType="*/*"
+                    android:pathPattern="/.*\\.scebak"
+                    android:scheme="content" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:mimeType="application/octet-stream"
+                    android:scheme="content" />
+                <data
+                    android:mimeType="application/json"
+                    android:scheme="content" />
+            </intent-filter>
+        </activity>
+
+
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.record.compose.ComposeCodeRecordActivity"
+            android:exported="false"
+            android:label="@string/smscode_records"
+            android:screenOrientation="portrait" />
+
+        <!-- 桌面快捷方式需要一个可被 Launcher 启动的入口，但不直接暴露记录页本身 -->
+        <activity-alias
+            android:name=".ui.record.compose.CodeRecordShortcut"
+            android:exported="true"
+            android:label="@string/smscode_records"
+            android:targetActivity=".ui.record.compose.ComposeCodeRecordActivity" />
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.block.AppBlockActivity"
+            android:label="@string/app_block_settings" />
+
+        <provider
+            android:name="com.linflame.xposedsmscode.data.db.DBProvider"
+            android:authorities="${applicationId}.db.provider"
+            android:exported="true" />
+
+        <!-- App 自身发出的验证码通知：点击后复制验证码（电话进程里是动态注册的同名 receiver） -->
+        <receiver
+            android:name="com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="${applicationId}.ACTION_COPY_CODE" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

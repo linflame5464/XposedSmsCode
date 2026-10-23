@@ -1,0 +1,61 @@
+package com.linflame.xposedsmscode.ui.app;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+
+import androidx.appcompat.app.AppCompatDelegate;
+
+import com.google.android.material.color.DynamicColors;
+import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.common.utils.NotificationUtils;
+import com.linflame.xposedsmscode.common.utils.PrefDefaults;
+import com.linflame.xposedsmscode.common.utils.PreferenceRules;
+import com.linflame.xposedsmscode.common.utils.PrefSyncUtils;
+import com.linflame.xposedsmscode.ui.record.CodeRecordRestoreManager;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class SmsCodeApplication extends Application {
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        SharedPreferences prefs = getSharedPreferences(PrefConst.PREF_NAME, MODE_PRIVATE);
+        AppCompatDelegate.setDefaultNightMode(prefs.getInt("ui_night_mode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
+        DynamicColors.applyToActivitiesIfAvailable(this);
+
+        // 1.2 及更早版本使用布尔开关，先迁移成三态模式再写默认值。
+        if (!prefs.contains(PrefConst.KEY_BOTTOM_BAR_MODE)) {
+            String mode = prefs.getBoolean(PrefConst.KEY_BOTTOM_BAR_LABELS, PrefConst.BOTTOM_BAR_LABELS_DEFAULT)
+                    ? PrefConst.BOTTOM_BAR_MODE_LABELS : PrefConst.BOTTOM_BAR_MODE_ICONS;
+            prefs.edit().putString(PrefConst.KEY_BOTTOM_BAR_MODE, mode).apply();
+        }
+
+        SharedPreferences.Editor defaults = prefs.edit();
+        Bundle values = PrefDefaults.newBundle();
+        for (String key : values.keySet()) {
+            if (prefs.contains(key)) continue;
+            Object value = values.get(key);
+            if (value instanceof Boolean) defaults.putBoolean(key, (Boolean) value);
+            else if (value instanceof String) defaults.putString(key, (String) value);
+        }
+        defaults.apply();
+        PreferenceRules.normalize(prefs);
+
+        // Framework-provided fallback for hooked processes without provider access.
+        try {
+            getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_WORLD_READABLE);
+        } catch (SecurityException ignored) {}
+
+        NotificationUtils.ensureCodeNotificationChannel(this);
+        // Recover files written by the current hook when the provider was unavailable.
+        if (CodeRecordRestoreManager.getRecordFiles().length > 0) {
+            ExecutorService recovery = Executors.newSingleThreadExecutor();
+            recovery.execute(() -> CodeRecordRestoreManager.importToDatabase(this));
+            recovery.shutdown();
+        }
+        PrefSyncUtils.broadcastPreferences(this);
+    }
+}

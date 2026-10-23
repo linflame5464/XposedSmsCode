@@ -1,0 +1,447 @@
+package com.linflame.xposedsmscode.ui.record.compose
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.data.db.entity.SmsMsg
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Messages
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.SelectAll
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+internal fun MiuixCodeRecordScaffold(
+    state: CodeRecordUiState,
+    actions: CodeRecordActions,
+    snackbarHostState: SnackbarHostState
+) {
+    val listFormat = remember { SimpleDateFormat("MM.dd HH:mm", Locale.getDefault()) }
+    val detailFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
+    val title = if (state.editing) {
+        stringResource(R.string.record_selected_count, state.selectedIds.size)
+    } else {
+        stringResource(R.string.smscode_records)
+    }
+    val subtitle = if (state.editing) {
+        stringResource(R.string.edit_smscode_records)
+    } else {
+        pluralStringResource(R.plurals.record_count, state.records.size, state.records.size)
+    }
+
+    Scaffold(
+        containerColor = MiuixTheme.colorScheme.background,
+        topBar = {
+            SmallTopAppBar(
+                title = title,
+                subtitle = subtitle,
+                color = MiuixTheme.colorScheme.background,
+                navigationIcon = {
+                    IconButton(onClick = actions.onBack) {
+                        Icon(
+                            imageVector = MiuixIcons.Back,
+                            contentDescription = stringResource(R.string.record_action_back),
+                            tint = MiuixTheme.colorScheme.onSurface
+                        )
+                    }
+                },
+                actions = {
+                    if (state.editing) {
+                        IconButton(
+                            onClick = actions.onToggleSelectAll,
+                            enabled = state.records.isNotEmpty()
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.SelectAll,
+                                contentDescription = if (state.allSelected) {
+                                    stringResource(R.string.record_action_deselect_all)
+                                } else {
+                                    stringResource(R.string.action_select_all)
+                                },
+                                tint = MiuixTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(
+                            onClick = actions.onDelete,
+                            enabled = state.selectedIds.isNotEmpty()
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Delete,
+                                contentDescription = stringResource(R.string.action_delete),
+                                tint = if (state.selectedIds.isNotEmpty()) {
+                                    MiuixTheme.colorScheme.error
+                                } else {
+                                    MiuixTheme.colorScheme.disabledOnSurface
+                                }
+                            )
+                        }
+                        IconButton(onClick = actions.onExitEdit) {
+                            Icon(
+                                imageVector = MiuixIcons.Close,
+                                contentDescription = stringResource(R.string.record_action_close),
+                                tint = MiuixTheme.colorScheme.onSurface
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = actions.onRefresh,
+                            enabled = !state.isRefreshing
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Refresh,
+                                contentDescription = stringResource(R.string.record_action_refresh),
+                                tint = MiuixTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(
+                            onClick = actions.onEnterEdit,
+                            enabled = state.records.isNotEmpty()
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.SelectAll,
+                                contentDescription = stringResource(R.string.record_action_edit),
+                                tint = MiuixTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            PullToRefresh(
+                isRefreshing = state.isRefreshing,
+                onRefresh = actions.onRefresh,
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (state.records.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillParentMaxSize()
+                                    .padding(horizontal = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (state.isRefreshing) {
+                                    CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                                } else {
+                                    MiuixEmptyState()
+                                }
+                            }
+                        }
+                    } else {
+                        items(state.records, key = { it.id ?: it.date }) { record ->
+                            val selected = record.id?.let(state.selectedIds::contains) == true
+                            MiuixRecordCard(
+                                record = record,
+                                date = listFormat.format(Date(record.date)),
+                                editing = state.editing,
+                                selected = selected,
+                                onClick = { actions.onItemClick(record) },
+                                onLongClick = { actions.onItemLongClick(record) },
+                                onShowDetails = { actions.onShowDetails(record) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            state.detail?.let { record ->
+                MiuixRecordDetailsDialog(
+                    record = record,
+                    date = detailFormat.format(Date(record.date)),
+                    onDismiss = actions.onDismissDetails,
+                    onCopyCode = {
+                        actions.onCopyCode(record)
+                        actions.onDismissDetails()
+                    },
+                    onCopySms = {
+                        actions.onCopySms(record)
+                        actions.onDismissDetails()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixRecordCard(
+    record: SmsMsg,
+    date: String,
+    editing: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onShowDetails: () -> Unit
+) {
+    val shape = RoundedCornerShape(20.dp)
+    val colors = CardDefaults.defaultColors(
+        color = if (selected) {
+            MiuixTheme.colorScheme.primary.copy(alpha = 0.18f)
+        } else {
+            MiuixTheme.colorScheme.surfaceContainer
+        },
+        contentColor = MiuixTheme.colorScheme.onSurface
+    )
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (selected) {
+                    Modifier.border(1.dp, MiuixTheme.colorScheme.primary, shape)
+                } else {
+                    Modifier
+                }
+            ),
+        cornerRadius = 20.dp,
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        colors = colors,
+        onClick = onClick,
+        onLongPress = onLongClick
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            if (editing) {
+                Checkbox(
+                    state = if (selected) ToggleableState.On else ToggleableState.Off,
+                    onClick = onClick,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = record.senderLabel(),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = date,
+                        maxLines = 1,
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                }
+                Spacer(modifier = Modifier.height(9.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MiuixTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = record.codeLabel(),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            color = MiuixTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.click_to_copy),
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (record.hasBody()) {
+                        TextButton(
+                            text = stringResource(R.string.message_details),
+                            onClick = onShowDetails,
+                            minWidth = 0.dp,
+                            minHeight = 32.dp,
+                            insideMargin = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                textColor = MiuixTheme.colorScheme.primary
+                            ),
+                            textStyle = MiuixTheme.textStyles.button.copy(fontSize = 12.sp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixEmptyState() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Messages,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.55f)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.record_empty_title),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.record_empty_summary),
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun MiuixRecordDetailsDialog(
+    record: SmsMsg,
+    date: String,
+    onDismiss: () -> Unit,
+    onCopyCode: () -> Unit,
+    onCopySms: () -> Unit
+) {
+    OverlayDialog(
+        show = true,
+        title = record.senderLabel(),
+        summary = date,
+        onDismissRequest = onDismiss
+    ) {
+        Column {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MiuixTheme.colorScheme.secondaryContainer)
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = record.codeLabel(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        color = MiuixTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = record.body.orEmpty(),
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                    color = MiuixTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    text = stringResource(R.string.record_action_close),
+                    onClick = onDismiss,
+                    minWidth = 0.dp,
+                    minHeight = 36.dp,
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                TextButton(
+                    text = stringResource(R.string.copy_sms),
+                    onClick = onCopySms,
+                    minWidth = 0.dp,
+                    minHeight = 36.dp,
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = onCopyCode,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    minHeight = 36.dp,
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.copy_smscode),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.onPrimary
+                    )
+                }
+            }
+        }
+    }
+}

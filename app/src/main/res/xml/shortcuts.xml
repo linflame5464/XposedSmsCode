@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/nav_data"
+        android:shortcutId="smscode_records"
+        android:shortcutShortLabel="@string/smscode_records">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.linflame.xposedsmscode.ui.record.compose.CodeRecordShortcut"
+            android:targetPackage="com.linflame.xposedsmscode"/>
+        <categories
+            android:name="android.shortcut.conversation"/>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/nav_recognition"
+        android:shortcutId="smscode_rules"
+        android:shortcutShortLabel="@string/pref_code_rules_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.linflame.xposedsmscode.ui.rule.CodeRulesActivity"
+            android:targetPackage="com.linflame.xposedsmscode"/>
+        <categories
+            android:name="android.shortcut.conversation"/>
+    </shortcut>
+</shortcuts>
