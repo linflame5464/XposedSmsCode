@@ -241,12 +241,21 @@ fun AppUpdateDialog(context: Context, state: UpdateCheckResult, onDismiss: () ->
 }
 
 /** Release 说明是 Markdown，弹窗里按纯文本展示。 */
-fun plainReleaseNotes(body: String): String =
-    body.replace(Regex("^#{1,6}\\s*", RegexOption.MULTILINE), "")
+fun plainReleaseNotes(body: String): String {
+    val cleaned = body.replace(Regex("^#{1,6}\\s*", RegexOption.MULTILINE), "")
         .replace(Regex("\\[([^]]+)]\\(([^)]+)\\)"), "$1")
         .replace("**", "")
         .replace("`", "")
+    return cleaned.lines()
+        .filterNot { line ->
+            val trimmed = line.trim()
+            trimmed.equals("changelog", ignoreCase = true) ||
+                    trimmed.matches(Regex("^v?\\d+(\\.\\d+)*$"))
+        }
+        .joinToString("\n")
+        .replace(Regex("\n{3,}"), "\n\n")
         .trim()
+}
 
 /** 自动输入延迟以秒为单位，支持小数；显示时去掉多余的 0。 */
 fun formatDelaySeconds(value: String?): String {
