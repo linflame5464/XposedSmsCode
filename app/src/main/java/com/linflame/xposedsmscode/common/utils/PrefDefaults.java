@@ -42,8 +42,6 @@ public final class PrefDefaults {
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false);
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false);
         bundle.putFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT);
-        bundle.putString(PrefConst.KEY_BOTTOM_BAR_MODE, PrefConst.BOTTOM_BAR_MODE_DEFAULT);
-        bundle.putBoolean(PrefConst.KEY_BOTTOM_BAR_LABELS, PrefConst.BOTTOM_BAR_LABELS_DEFAULT);
         bundle.putBoolean(PrefConst.KEY_AUTO_CANCEL_CODE_NOTIFICATION, false);
         bundle.putBoolean(PrefConst.KEY_ENABLE_CODE_RECORDS, true);
         bundle.putBoolean(PrefConst.KEY_MARK_AS_READ, false);

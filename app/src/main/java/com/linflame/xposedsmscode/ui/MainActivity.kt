@@ -87,7 +87,7 @@ private fun MainScreen(
 
     ModuleConnection(context)
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(firstUsePrivacy) {
         if (firstUsePrivacy) return@LaunchedEffect
         val latest = withContext(Dispatchers.IO) {
             runCatching { DataRepository.getLatestVersion().blockingFirst() }.getOrNull()

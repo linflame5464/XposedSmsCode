@@ -38,12 +38,11 @@ public class SmsCodeApplication extends Application {
                         : AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         DynamicColors.applyToActivitiesIfAvailable(this);
 
-        // 1.2 及更早版本使用布尔开关，先迁移成三态模式再写默认值。
-        if (!prefs.contains(PrefConst.KEY_BOTTOM_BAR_MODE)) {
-            String mode = prefs.getBoolean(PrefConst.KEY_BOTTOM_BAR_LABELS, PrefConst.BOTTOM_BAR_LABELS_DEFAULT)
-                    ? PrefConst.BOTTOM_BAR_MODE_LABELS : PrefConst.BOTTOM_BAR_MODE_ICONS;
-            prefs.edit().putString(PrefConst.KEY_BOTTOM_BAR_MODE, mode).apply();
-        }
+        // 三态底栏已在 2.3 的 KernelSU 界面中移除，清理遗留的旧配置键。
+        prefs.edit()
+                .remove("pref_bottom_bar_mode")
+                .remove("pref_bottom_bar_labels")
+                .apply();
 
         SharedPreferences.Editor defaults = prefs.edit();
         Bundle values = PrefDefaults.newBundle();

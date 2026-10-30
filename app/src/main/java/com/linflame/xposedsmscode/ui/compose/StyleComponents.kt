@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +45,7 @@ fun StyleDialog(
     if (LocalUiMode.current == UiMode.Miuix) {
         val materialColors = MaterialTheme.colorScheme
         val miuixColors = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+        val textScrollState = rememberScrollState()
         OverlayDialog(
             show = true,
             modifier = Modifier.semantics { testTagsAsResourceId = true },
@@ -56,12 +60,20 @@ fun StyleDialog(
                         androidx.compose.material3.LocalContentColor provides materialColors.onSurface,
                         top.yukonga.miuix.kmp.theme.LocalContentColor provides miuixColors.onBackground,
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
-                            text()
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                dismissButton?.invoke()
-                                confirmButton()
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val maxDialogHeight = (maxHeight - 40.dp).coerceAtLeast(160.dp)
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(max = maxDialogHeight)
+                                    .verticalScroll(textScrollState),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
+                                text()
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    dismissButton?.invoke()
+                                    confirmButton()
+                                }
                             }
                         }
                     }

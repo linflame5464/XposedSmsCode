@@ -93,6 +93,9 @@ import kotlin.math.sin
 
 val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
 
+/** 当前单个 tab 的实际宽度（px），供标签按真实可用宽度统一缩放。 */
+val LocalFloatingBottomBarTabWidthPx = staticCompositionLocalOf { 0f }
+
 private val iosIndicatorSpecular: Highlight = Highlight(
     width = 1.dp,
     alpha = 1f,
@@ -389,7 +392,10 @@ fun FloatingBottomBar(
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CompositionLocalProvider(LocalContentColor provides tabContentColor) {
+            CompositionLocalProvider(
+                LocalContentColor provides tabContentColor,
+                LocalFloatingBottomBarTabWidthPx provides tabWidthPx,
+            ) {
                 content(::activateTab)
             }
         }
@@ -400,6 +406,7 @@ fun FloatingBottomBar(
                     lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
                 },
                 LocalContentColor provides accentColor,
+                LocalFloatingBottomBarTabWidthPx provides tabWidthPx,
             ) {
                 Row(
                     Modifier

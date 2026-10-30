@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4
+
+- 修复 MIUIX 下验证码关键词、测试解析等输入弹窗被键盘顶到状态栏的问题
+- 两种主题的底栏图标统一为 24dp；标签统一使用能容纳全部标签的最小字号，图标与文字居中对齐
+- MD3 底栏首尾标签避让屏幕圆角，底栏背景保持通栏
+- 自动化页图标改用 SmartToy；清理三态底栏遗留配置与冗余代码
+
+### English
+
+- Fixed MIUIX input dialogs (keywords, parser test, etc.) being pushed under the status bar by the keyboard
+- Unified bottom-bar icons at 24dp; all labels now share the smallest font size that fits, with centered icon/label alignment
+- Material 3 bottom bar keeps a full-width background while edge labels avoid the screen corner radius
+- Automation now uses the SmartToy icon; removed legacy three-mode bottom-bar preferences and redundant code
+
 ## 2.3
 
 - 界面完全按 KernelSU 的 Compose 实现重写：Material 3 / MIUIX 双风格、悬浮液态玻璃底栏、可折叠大标题与分段设置列表

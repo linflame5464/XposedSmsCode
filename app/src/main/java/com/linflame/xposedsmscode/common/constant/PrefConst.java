@@ -77,17 +77,6 @@ public interface PrefConst {
     /** 页面缩放比例 */
     String KEY_PAGE_SCALE = "pref_page_scale";
 
-    // 底栏显示模式：仅图标 / 图标和文字 / 长按展开文字
-    String KEY_BOTTOM_BAR_MODE = "pref_bottom_bar_mode";
-    String BOTTOM_BAR_MODE_ICONS = "icons";
-    String BOTTOM_BAR_MODE_LABELS = "labels";
-    String BOTTOM_BAR_MODE_AUTO = "auto";
-    String BOTTOM_BAR_MODE_DEFAULT = BOTTOM_BAR_MODE_ICONS;
-
-    // 旧版开关，保留用于升级迁移和旧备份
-    String KEY_BOTTOM_BAR_LABELS = "pref_bottom_bar_labels";
-    boolean BOTTOM_BAR_LABELS_DEFAULT = false;
-
     String UI_STYLE_MATERIAL3 = "material3";
     String UI_STYLE_MIUIX = "miuix";
     String UI_STYLE_DEFAULT = UI_STYLE_MIUIX;
