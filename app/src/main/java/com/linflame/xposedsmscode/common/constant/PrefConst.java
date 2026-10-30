@@ -49,6 +49,7 @@ public interface PrefConst {
 
     // About
     String KEY_VERSION = "pref_version";
+    String KEY_IGNORED_UPDATE_VERSION = "pref_ignored_update_version";
 
     // 从最近任务列表隐藏
     String KEY_HIDE_FROM_RECENTS = "pref_hide_from_recents";

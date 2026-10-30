@@ -2,6 +2,8 @@ package com.linflame.xposedsmscode.data.http.entity;
 
 import com.google.gson.annotations.SerializedName;
 
+import java.util.List;
+
 /**
  * GitLab release（/projects/:id/releases/permalink/latest）的简化模型。
  */
@@ -13,6 +15,8 @@ public class GitlabRelease {
     private String name;
     @SerializedName("description")
     private String description;
+    @SerializedName("assets")
+    private Assets assets;
 
     public GitlabRelease() {
     }
@@ -27,6 +31,36 @@ public class GitlabRelease {
 
     public String getDescription() {
         return description;
+    }
+
+    /** 优先取 release assets 中第一个 APK 链接。 */
+    public String getApkDownloadUrl() {
+        if (assets == null || assets.links == null) return "";
+        for (Link link : assets.links) {
+            if (link == null || link.name == null) continue;
+            if (!link.name.toLowerCase().endsWith(".apk")) continue;
+            if (link.directAssetUrl != null && !link.directAssetUrl.trim().isEmpty()) {
+                return link.directAssetUrl.trim();
+            }
+            if (link.url != null && !link.url.trim().isEmpty()) {
+                return link.url.trim();
+            }
+        }
+        return "";
+    }
+
+    private static class Assets {
+        @SerializedName("links")
+        private List<Link> links;
+    }
+
+    private static class Link {
+        @SerializedName("name")
+        private String name;
+        @SerializedName("url")
+        private String url;
+        @SerializedName("direct_asset_url")
+        private String directAssetUrl;
     }
 
     /**

@@ -92,6 +92,8 @@ private fun MainScreen(
         val latest = withContext(Dispatchers.IO) {
             runCatching { DataRepository.getLatestVersion().blockingFirst() }.getOrNull()
         } ?: return@LaunchedEffect
+        val ignored = prefs.getString(PrefConst.KEY_IGNORED_UPDATE_VERSION, "").orEmpty()
+        if (latest.versionName == ignored) return@LaunchedEffect
         val hasUpdate = ApkVersion(com.linflame.xposedsmscode.BuildConfig.VERSION_NAME, "")
             .compareTo(ApkVersion(latest.versionName, "")) < 0
         if (hasUpdate) {
@@ -99,6 +101,7 @@ private fun MainScreen(
                 latest.versionName,
                 plainReleaseNotes(latest.versionInfo),
                 true,
+                downloadUrl = latest.downloadUrl,
             )
         }
     }

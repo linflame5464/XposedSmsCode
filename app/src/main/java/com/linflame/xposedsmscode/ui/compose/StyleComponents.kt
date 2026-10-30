@@ -117,18 +117,29 @@ fun StyleButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composab
 }
 
 @Composable
-fun StyleTextButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+fun StyleTextButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
     if (LocalUiMode.current == UiMode.Miuix) {
         top.yukonga.miuix.kmp.basic.Button(
             onClick = onClick,
             enabled = enabled,
+            modifier = modifier,
             minWidth = 0.dp,
             minHeight = 40.dp,
             insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             content = content
         )
     } else {
-        androidx.compose.material3.TextButton(onClick = onClick, enabled = enabled, content = content)
+        androidx.compose.material3.TextButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            content = content
+        )
     }
 }
 

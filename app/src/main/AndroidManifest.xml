@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 13+ 由 App 自身发送验证码通知需要该权限（运行时申请） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -140,6 +141,16 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="${applicationId}.ACTION_COPY_CODE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 下载完成后拉起 APK 安装器 -->
+        <receiver
+            android:name="com.linflame.xposedsmscode.ui.screen.common.UpdateDownloadReceiver"
+            android:exported="true"
+            android:permission="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
     </application>

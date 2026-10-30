@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.ui.screen.common
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +39,7 @@ data class UpdateCheckResult(
     val info: String,
     val hasUpdate: Boolean,
     val error: String? = null,
+    val downloadUrl: String = "",
 )
 
 @Composable
@@ -168,6 +170,16 @@ fun AppParserTestDialog(
 
 @Composable
 fun AppUpdateDialog(context: Context, state: UpdateCheckResult, onDismiss: () -> Unit) {
+    val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+    fun openBrowser() {
+        onDismiss()
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(ApiConst.GITLAB_LATEST_RELEASE_URL))
+            )
+        }
+    }
+
     StyleDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -180,63 +192,97 @@ fun AppUpdateDialog(context: Context, state: UpdateCheckResult, onDismiss: () ->
             )
         },
         text = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                when {
-                    state.error != null -> Text(state.error)
-                    state.hasUpdate -> {
-                        Text(
-                            text = stringResource(
-                                R.string.update_version_change,
-                                BuildConfig.VERSION_NAME,
-                                state.latestVersion,
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.update_changelog),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = state.info.ifBlank {
-                                context.getString(R.string.update_changelog_empty)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
+            Column(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 240.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    when {
+                        state.error != null -> Text(state.error)
+                        state.hasUpdate -> {
+                            Text(
+                                text = stringResource(
+                                    R.string.update_version_change,
+                                    BuildConfig.VERSION_NAME,
+                                    state.latestVersion,
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.update_changelog),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = state.info.ifBlank {
+                                    context.getString(R.string.update_changelog_empty)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+
+                        else -> Text(
+                            context.getString(R.string.update_latest_body, BuildConfig.VERSION_NAME)
                         )
                     }
+                }
 
-                    else -> Text(context.getString(R.string.update_latest_body, BuildConfig.VERSION_NAME))
+                if (state.hasUpdate) {
+                    Spacer(Modifier.height(12.dp))
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StyleTextButton(
+                            onClick = {
+                                prefs.edit()
+                                    .putString(PrefConst.KEY_IGNORED_UPDATE_VERSION, state.latestVersion)
+                                    .apply()
+                                onDismiss()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.update_dont_remind)) }
+
+                        StyleTextButton(
+                            onClick = {
+                                val started = UpdateDownloader.start(
+                                    context,
+                                    state.latestVersion,
+                                    state.downloadUrl,
+                                )
+                                if (started) {
+                                    Toast.makeText(
+                                        context,
+                                        R.string.update_downloading,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    onDismiss()
+                                } else {
+                                    openBrowser()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.update_direct)) }
+
+                        StyleTextButton(
+                            onClick = ::openBrowser,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.update_browser)) }
+                    }
                 }
             }
         },
         confirmButton = {
-            if (state.hasUpdate) {
-                StyleTextButton(onClick = {
-                    onDismiss()
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse(ApiConst.GITLAB_LATEST_RELEASE_URL)
-                            )
-                        )
-                    }
-                }) { Text(stringResource(R.string.download)) }
-            } else {
+            if (!state.hasUpdate) {
                 StyleTextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
             }
         },
-        dismissButton = if (state.hasUpdate) {
-            { StyleTextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
-        } else null
+        dismissButton = null,
     )
 }
 

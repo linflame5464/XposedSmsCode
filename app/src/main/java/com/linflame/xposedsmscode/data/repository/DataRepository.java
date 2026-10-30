@@ -20,7 +20,8 @@ public class DataRepository {
                 .createService(ApiConst.GITLAB_BASE_URL, GitlabService.class);
         return gitlabService.getLatestRelease(ApiConst.GITLAB_PROJECT_ID)
                 .map(release -> new ApkVersion(release.getVersionName(),
-                        release.getDescription() == null ? "" : release.getDescription().trim()));
+                        release.getDescription() == null ? "" : release.getDescription().trim(),
+                        release.getApkDownloadUrl()));
     }
 
 }

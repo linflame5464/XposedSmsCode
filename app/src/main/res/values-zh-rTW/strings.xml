@@ -148,6 +148,11 @@
   <string name="update_version_change">版本 %1$s → %2$s</string>
   <string name="update_changelog">更新內容</string>
   <string name="update_changelog_empty">此版本暫未提供更新說明。</string>
+  <string name="update_dont_remind">不再提醒</string>
+  <string name="update_direct">直接更新</string>
+  <string name="update_browser">瀏覽器更新</string>
+  <string name="update_downloading">正在下載更新…</string>
+  <string name="update_install_failed">無法開啟安裝程式</string>
 
   <string name="keywords_dialog_title">驗證碼關鍵詞</string>
   <string name="regex_hint">正規表示式，多個關鍵詞可用 | 分隔。</string>

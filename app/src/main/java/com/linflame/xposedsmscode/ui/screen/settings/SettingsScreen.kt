@@ -147,7 +147,8 @@ fun SettingsScreen(
                                         UpdateCheckResult(
                                             latest.versionName,
                                             plainReleaseNotes(latest.versionInfo),
-                                            hasUpdate
+                                            hasUpdate,
+                                            downloadUrl = latest.downloadUrl,
                                         )
                                     },
                                     {

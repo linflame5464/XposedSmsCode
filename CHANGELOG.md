@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.0
+
+- 采用kernelsu界面全面重构
+
+## 2.6
+
+- 更新弹窗改为三个选项：不再提醒、直接更新、浏览器更新
+- 直接更新下载 APK 到系统 Download 目录，完成后自动拉起安装器
+- 启动静默更新检查会跳过“不再提醒”的版本
+
+### English
+
+- Update dialog now offers three choices: don't remind, update now, or open in browser
+- Update now downloads the APK to the system Download folder and opens the installer when complete
+- Silent startup update checks skip versions marked as "don't remind"
+
 ## 2.5
 
 - 首页模块状态卡与普通设置项统一布局、高度和图标尺寸

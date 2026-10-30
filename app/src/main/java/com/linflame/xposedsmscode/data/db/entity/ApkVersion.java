@@ -7,14 +7,24 @@ public class ApkVersion implements Comparable<ApkVersion> {
 
     private final String mVersionName;
     private final String mVersionInfo;
+    private final String mDownloadUrl;
 
     public ApkVersion(String versionName, String versionInfo) {
+        this(versionName, versionInfo, "");
+    }
+
+    public ApkVersion(String versionName, String versionInfo, String downloadUrl) {
         mVersionName = versionName;
         mVersionInfo = versionInfo;
+        mDownloadUrl = downloadUrl == null ? "" : downloadUrl;
     }
 
     public String getVersionInfo() {
         return mVersionInfo;
+    }
+
+    public String getDownloadUrl() {
+        return mDownloadUrl;
     }
 
     public String getVersionName() {
