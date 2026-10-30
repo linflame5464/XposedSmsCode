@@ -23,7 +23,19 @@ public class SmsCodeApplication extends Application {
     public void onCreate() {
         super.onCreate();
         SharedPreferences prefs = getSharedPreferences(PrefConst.PREF_NAME, MODE_PRIVATE);
-        AppCompatDelegate.setDefaultNightMode(prefs.getInt("ui_night_mode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
+        // 旧版用 AppCompat 的 ui_night_mode 控制深色；迁移到与 KernelSU 一致的 color mode。
+        if (!prefs.contains(PrefConst.KEY_THEME_MODE)) {
+            int legacy = prefs.getInt("ui_night_mode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+            int migrated = legacy == AppCompatDelegate.MODE_NIGHT_NO ? 1
+                    : legacy == AppCompatDelegate.MODE_NIGHT_YES ? 2 : 0;
+            prefs.edit().putInt(PrefConst.KEY_THEME_MODE, migrated).apply();
+        }
+        int themeMode = prefs.getInt(PrefConst.KEY_THEME_MODE, 0);
+        AppCompatDelegate.setDefaultNightMode(
+                themeMode == 1 ? AppCompatDelegate.MODE_NIGHT_NO
+                        : (themeMode == 2 || themeMode == 5 || themeMode == 6)
+                        ? AppCompatDelegate.MODE_NIGHT_YES
+                        : AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         DynamicColors.applyToActivitiesIfAvailable(this);
 
         // 1.2 及更早版本使用布尔开关，先迁移成三态模式再写默认值。
@@ -40,6 +52,8 @@ public class SmsCodeApplication extends Application {
             Object value = values.get(key);
             if (value instanceof Boolean) defaults.putBoolean(key, (Boolean) value);
             else if (value instanceof String) defaults.putString(key, (String) value);
+            else if (value instanceof Integer) defaults.putInt(key, (Integer) value);
+            else if (value instanceof Float) defaults.putFloat(key, (Float) value);
         }
         defaults.apply();
         PreferenceRules.normalize(prefs);

@@ -1,19 +1,20 @@
 package com.linflame.xposedsmscode.ui.record.compose
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,28 +22,28 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -53,6 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
+import com.linflame.xposedsmscode.ui.component.material.ExpressiveDialog
+import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold
+import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
+import com.linflame.xposedsmscode.ui.component.material.expressiveTopAppBarColors
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
@@ -84,18 +89,17 @@ internal fun Material3CodeRecordScaffold(
         pluralStringResource(R.plurals.record_count, state.records.size, state.records.size)
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val haptic = LocalHapticFeedback.current
+    ExpressiveScaffold(
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Column {
                         Text(
                             text = title,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = subtitle,
@@ -107,12 +111,10 @@ internal fun Material3CodeRecordScaffold(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions.onBack) {
-                        Icon(
-                            imageVector = MiuixIcons.Back,
-                            contentDescription = stringResource(R.string.record_action_back)
-                        )
-                    }
+                    TopBarBackButton(
+                        onClick = actions.onBack,
+                        contentDescription = stringResource(R.string.record_action_back),
+                    )
                 },
                 actions = {
                     if (state.editing) {
@@ -170,21 +172,23 @@ internal fun Material3CodeRecordScaffold(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurface
-                )
+                colors = expressiveTopAppBarColors(),
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                scrollBehavior = scrollBehavior,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
-            onRefresh = actions.onRefresh,
+            onRefresh = {
+                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                actions.onRefresh()
+            },
             modifier = Modifier
                 .padding(padding)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .fillMaxSize()
         ) {
             LazyColumn(
@@ -242,7 +246,6 @@ internal fun Material3CodeRecordScaffold(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Material3RecordCard(
     record: SmsMsg,
@@ -255,24 +258,15 @@ private fun Material3RecordCard(
 ) {
     val containerColor = when {
         selected -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val border = if (selected) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+        else -> MaterialTheme.colorScheme.surfaceBright
     }
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            ),
+    com.linflame.xposedsmscode.ui.component.material.TonalCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = containerColor,
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = border
+        onClick = onClick,
+        onLongClick = onLongClick,
     ) {
         Row(
             modifier = Modifier
@@ -382,7 +376,7 @@ private fun Material3RecordDetailsDialog(
     onCopyCode: () -> Unit,
     onCopySms: () -> Unit
 ) {
-    AlertDialog(
+    ExpressiveDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {

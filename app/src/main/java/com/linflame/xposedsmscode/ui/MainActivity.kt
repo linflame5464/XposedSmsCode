@@ -1,0 +1,175 @@
+package com.linflame.xposedsmscode.ui
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold as Material3Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.linflame.xposedsmscode.data.db.entity.ApkVersion
+import com.linflame.xposedsmscode.data.repository.DataRepository
+import com.linflame.xposedsmscode.ui.component.bottombar.BottomBar
+import com.linflame.xposedsmscode.ui.component.bottombar.LocalMainPagerState
+import com.linflame.xposedsmscode.ui.component.bottombar.rememberMainPagerState
+import com.linflame.xposedsmscode.ui.compose.ModuleConnection
+import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeDialog
+import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeState
+import com.linflame.xposedsmscode.ui.compose.StyledActivity
+import com.linflame.xposedsmscode.ui.screen.automation.AutomationScreen
+import com.linflame.xposedsmscode.ui.screen.common.AppUpdateDialog
+import com.linflame.xposedsmscode.ui.screen.common.UpdateCheckResult
+import com.linflame.xposedsmscode.ui.screen.common.plainReleaseNotes
+import com.linflame.xposedsmscode.ui.screen.data.DataScreen
+import com.linflame.xposedsmscode.ui.screen.notification.NotificationScreen
+import com.linflame.xposedsmscode.ui.screen.recognition.RecognitionScreen
+import com.linflame.xposedsmscode.ui.screen.settings.SettingsScreen
+import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
+import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
+import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.linflame.xposedsmscode.common.constant.PrefConst
+
+class MainActivity : StyledActivity() {
+    // Kept on the Activity so changing the Material/MIUIX style does not jump back to page 0.
+    private var selectedPage by mutableIntStateOf(0)
+
+    @Composable
+    override fun Content() {
+        MainScreen(initialPage = selectedPage, onPageChanged = { selectedPage = it })
+    }
+}
+
+@Composable
+private fun MainScreen(
+    initialPage: Int = 0,
+    onPageChanged: (Int) -> Unit = {},
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+    }
+    var firstUsePrivacy by rememberSaveable { mutableStateOf(PrivacyNoticeState.shouldShow(context)) }
+    var startupUpdate by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 5 })
+    val mainPagerState = rememberMainPagerState(pagerState)
+    val enableBlur = LocalEnableBlur.current
+    val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
+    val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
+    val uiMode = LocalUiMode.current
+    val blurBackdrop = com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop(enableBlur)
+
+    val surfaceColor = when (uiMode) {
+        UiMode.Material -> MaterialTheme.colorScheme.surface
+        UiMode.Miuix -> MiuixTheme.colorScheme.surface
+    }
+    val backdrop = rememberLayerBackdrop {
+        drawRect(surfaceColor)
+        drawContent()
+    }
+
+    ModuleConnection(context)
+
+    LaunchedEffect(Unit) {
+        if (firstUsePrivacy) return@LaunchedEffect
+        val latest = withContext(Dispatchers.IO) {
+            runCatching { DataRepository.getLatestVersion().blockingFirst() }.getOrNull()
+        } ?: return@LaunchedEffect
+        val hasUpdate = ApkVersion(com.linflame.xposedsmscode.BuildConfig.VERSION_NAME, "")
+            .compareTo(ApkVersion(latest.versionName, "")) < 0
+        if (hasUpdate) {
+            startupUpdate = UpdateCheckResult(
+                latest.versionName,
+                plainReleaseNotes(latest.versionInfo),
+                true,
+            )
+        }
+    }
+
+    LaunchedEffect(pagerState.settledPage) {
+        mainPagerState.syncPage()
+        onPageChanged(pagerState.settledPage)
+    }
+    LaunchedEffect(pagerState.currentPage) {
+        mainPagerState.syncPage()
+    }
+    BackHandler(enabled = mainPagerState.selectedPage != 0) {
+        mainPagerState.animateToPage(0)
+    }
+
+    CompositionLocalProvider(LocalMainPagerState provides mainPagerState) {
+        val pagerContent: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { bottomPadding ->
+            Box(
+                modifier = if (enableFloatingBottomBar && enableFloatingBottomBarBlur) {
+                    Modifier.layerBackdrop(backdrop)
+                } else {
+                    Modifier
+                }
+            ) {
+                HorizontalPager(
+                    modifier = Modifier.fillMaxSize(),
+                    state = pagerState,
+                    beyondViewportPageCount = 2,
+                    overscrollEffect = null,
+                ) { page ->
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxSize().testTag("home_page_$page")
+                    ) {
+                        when (page) {
+                            0 -> RecognitionScreen(context, prefs, bottomPadding)
+                            1 -> AutomationScreen(context, prefs, bottomPadding)
+                            2 -> NotificationScreen(context, prefs, bottomPadding)
+                            3 -> DataScreen(context, prefs, bottomPadding)
+                            else -> SettingsScreen(context, prefs, bottomPadding)
+                        }
+                    }
+                }
+            }
+        }
+        val bottomBar = @Composable {
+            BottomBar(
+                blurBackdrop = blurBackdrop,
+                backdrop = backdrop,
+                modifier = Modifier,
+            )
+        }
+
+        when (uiMode) {
+            UiMode.Material -> Material3Scaffold(
+                bottomBar = bottomBar,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ) { innerPadding ->
+                pagerContent(innerPadding.calculateBottomPadding())
+            }
+
+            UiMode.Miuix -> MiuixScaffold(bottomBar = bottomBar) { innerPadding ->
+                pagerContent(innerPadding.calculateBottomPadding())
+            }
+        }
+    }
+
+    if (firstUsePrivacy) {
+        LaunchedEffect(Unit) { PrivacyNoticeState.markDisplayed(context) }
+        PrivacyNoticeDialog(context, firstUse = true) { firstUsePrivacy = false }
+    }
+    startupUpdate?.let { state ->
+        AppUpdateDialog(context, state) { startupUpdate = null }
+    }
+}

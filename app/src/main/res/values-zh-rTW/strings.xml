@@ -24,7 +24,6 @@
   <string name="record_empty_title">還沒有驗證碼記錄</string>
   <string name="record_empty_summary">收到的驗證碼會保存在這裡</string>
   <string name="current_sms_code">目前驗證碼：%s</string>
-  <string name="pref_experimental_title">實驗性功能</string>
   <string name="pref_mark_as_read_title">標記為已讀</string>
   <string name="pref_mark_as_read_summary">驗證碼擷取成功後將簡訊標記為已讀</string>
   <string name="pref_delete_sms_title">刪除簡訊</string>
@@ -50,17 +49,6 @@
   <string name="module_inactive">模組未啟用</string>
   <string name="module_inactive_hint">請在 LSPosed 中啟用模組並重新啟動作用域程序</string>
 
-  <string name="section_recognition">識別設定</string>
-  <string name="section_rules">符合規則</string>
-  <string name="section_input">輸入與複製</string>
-  <string name="section_intercept">簡訊攔截</string>
-  <string name="section_notification">驗證碼通知</string>
-  <string name="section_history">歷史記錄</string>
-  <string name="section_backup">備份與還原</string>
-  <string name="section_privacy">隱私與診斷</string>
-  <string name="section_appearance">外觀</string>
-  <string name="section_behavior">應用程式行為</string>
-  <string name="section_about">關於</string>
 
   <string name="pref_enable_title">總開關</string>
   <string name="pref_enable_summary">啟用驗證碼識別與處理</string>
@@ -124,21 +112,9 @@
   <string name="verbose_log_summary">將診斷資訊寫入 Xposed 記錄</string>
   <string name="privacy_entry_title">隱私與權限</string>
   <string name="privacy_entry_summary">檢視資料處理、權限用途與資料管理說明</string>
-  <string name="backup_dialog_title">備份與還原</string>
   <string name="operation_success">操作成功</string>
   <string name="operation_failed">操作失敗，請檢查檔案格式或存取權限</string>
 
-  <string name="ui_style_title">介面風格</string>
-  <string name="theme_title">主題</string>
-  <string name="theme_light">淺色</string>
-  <string name="theme_dark">深色</string>
-  <string name="theme_system">跟隨系統</string>
-  <string name="glass_title">液態玻璃</string>
-  <string name="glass_summary">底欄背景折射與高光效果</string>
-  <string name="bottom_bar_mode_title">底欄顯示模式</string>
-  <string name="bottom_bar_mode_icons">僅圖示</string>
-  <string name="bottom_bar_mode_labels">圖示和文字</string>
-  <string name="bottom_bar_mode_auto">長按展開文字</string>
   <string name="language_title">語言</string>
   <string name="language_dialog_title">語言</string>
   <string name="language_system">跟隨系統</string>
@@ -160,7 +136,6 @@
   <string name="ok">好的</string>
   <string name="cancel">取消</string>
   <string name="save">儲存</string>
-  <string name="back">返回</string>
   <string name="confirm">確定</string>
   <string name="notice">提示</string>
   <string name="download">前往下載</string>
@@ -169,8 +144,10 @@
   <string name="update_failed">檢查更新失敗</string>
   <string name="update_found">發現新版本 %1$s</string>
   <string name="update_latest">已是最新版本</string>
-  <string name="update_found_body">新版本 %1$s 已發布。</string>
   <string name="update_latest_body">目前版本 %1$s 已是最新。</string>
+  <string name="update_version_change">版本 %1$s → %2$s</string>
+  <string name="update_changelog">更新內容</string>
+  <string name="update_changelog_empty">此版本暫未提供更新說明。</string>
 
   <string name="keywords_dialog_title">驗證碼關鍵詞</string>
   <string name="regex_hint">正規表示式，多個關鍵詞可用 | 分隔。</string>
@@ -202,7 +179,6 @@
   <string name="new_rule">新增規則</string>
   <string name="select_all_toggle">全選 / 取消</string>
   <string name="delete_selected_count">刪除所選（%1$d）</string>
-  <string name="export_selected_hint">匯出按鈕將只匯出所選規則</string>
   <string name="no_rules">尚無規則，點擊新增或匯入備份。</string>
   <string name="custom_rule">自訂規則</string>
   <string name="deselect">取消選擇</string>
@@ -220,4 +196,48 @@
   <string name="only_disabled">僅顯示已停用（%1$d）</string>
   <string name="save_failed">儲存失敗：%1$s</string>
   <string name="delete_failed">刪除失敗，請重試</string>
+
+  <!-- 主題設定（與 KernelSU 一致） -->
+  <string name="settings_ui_mode">介面風格</string>
+  <string name="settings_ui_mode_summary">選擇應用程式的介面風格</string>
+  <string name="settings_theme">主題設定</string>
+  <string name="settings_theme_summary">自訂更多主題選項</string>
+  <string name="settings_theme_mode_system">跟隨系統</string>
+  <string name="settings_theme_mode_light">淺色</string>
+  <string name="settings_theme_mode_dark">深色</string>
+  <string name="settings_theme_mode_amoled">純黑</string>
+  <string name="settings_monet">啟用 Monet 顏色</string>
+  <string name="settings_monet_summary">在 MIUIX 風格下跟隨桌布取色</string>
+  <string name="settings_key_color">強調色</string>
+  <string name="settings_key_color_default">預設</string>
+  <string name="settings_color_style">色彩風格</string>
+  <string name="settings_color_spec">色彩標準</string>
+  <string name="settings_enable_blur">模糊</string>
+  <string name="settings_enable_blur_summary">啟用頂欄和底欄的模糊效果</string>
+  <string name="settings_floating_bottom_bar">懸浮底欄</string>
+  <string name="settings_floating_bottom_bar_summary">使用 Apple 風格的懸浮底欄</string>
+  <string name="settings_enable_glass">液態玻璃</string>
+  <string name="settings_enable_glass_summary">為懸浮底欄啟用液態玻璃效果</string>
+  <string name="settings_page_scale">介面縮放</string>
+  <string name="settings_page_scale_summary">調整全域顯示比例</string>
+  <string name="color_red">紅色</string>
+  <string name="color_pink">粉色</string>
+  <string name="color_purple">紫色</string>
+  <string name="color_deep_purple">深紫</string>
+  <string name="color_indigo">靛青</string>
+  <string name="color_blue">藍色</string>
+  <string name="color_cyan">青色</string>
+  <string name="color_teal">青綠</string>
+  <string name="color_green">綠色</string>
+  <string name="color_yellow">黃色</string>
+  <string name="color_amber">琥珀</string>
+  <string name="color_orange">橙色</string>
+  <string name="color_brown">棕色</string>
+  <string name="color_blue_grey">灰藍</string>
+  <string name="color_sakura">櫻花</string>
+  <string name="module_api_version">Xposed API %1$d</string>
+  <string name="refresh_pulling">下拉重新整理</string>
+  <string name="refresh_release">放開重新整理</string>
+  <string name="refresh_refreshing">正在重新整理…</string>
+  <string name="refresh_complete">重新整理完成</string>
 </resources>

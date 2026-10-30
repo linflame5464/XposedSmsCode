@@ -57,6 +57,26 @@ public interface PrefConst {
     String KEY_UI_STYLE = "pref_ui_style";
     String KEY_LIQUID_GLASS = "pref_liquid_glass";
 
+    // 主题（与 KernelSU 的设置项一一对应）
+    /** 颜色模式，取值与 KernelSU 的 ColorMode 一致：0 跟随系统 / 1 浅色 / 2 深色 / 3-5 Monet / 6 AMOLED */
+    String KEY_THEME_MODE = "pref_theme_mode";
+    /** MIUIX 风格下是否跟随系统取色（Monet） */
+    String KEY_MIUIX_MONET = "pref_miuix_monet";
+    /** 自定义种子色，0 表示跟随系统 / 默认 */
+    String KEY_KEY_COLOR = "pref_key_color";
+    /** MaterialKolor 配色风格，如 TonalSpot */
+    String KEY_COLOR_STYLE = "pref_color_style";
+    /** MaterialKolor 规范版本，如 SPEC_2025 */
+    String KEY_COLOR_SPEC = "pref_color_spec";
+    /** 顶栏 / 底栏背景模糊 */
+    String KEY_ENABLE_BLUR = "pref_enable_blur";
+    /** 悬浮底栏 */
+    String KEY_FLOATING_BOTTOM_BAR = "pref_floating_bottom_bar";
+    /** 悬浮底栏玻璃效果 */
+    String KEY_FLOATING_BOTTOM_BAR_BLUR = "pref_floating_bottom_bar_blur";
+    /** 页面缩放比例 */
+    String KEY_PAGE_SCALE = "pref_page_scale";
+
     // 底栏显示模式：仅图标 / 图标和文字 / 长按展开文字
     String KEY_BOTTOM_BAR_MODE = "pref_bottom_bar_mode";
     String BOTTOM_BAR_MODE_ICONS = "icons";
@@ -70,6 +90,10 @@ public interface PrefConst {
 
     String UI_STYLE_MATERIAL3 = "material3";
     String UI_STYLE_MIUIX = "miuix";
-    String UI_STYLE_DEFAULT = UI_STYLE_MATERIAL3;
+    String UI_STYLE_DEFAULT = UI_STYLE_MIUIX;
     boolean LIQUID_GLASS_DEFAULT = false;
+
+    String COLOR_STYLE_DEFAULT = "TonalSpot";
+    String COLOR_SPEC_DEFAULT = "SPEC_2025";
+    float PAGE_SCALE_DEFAULT = 1.0f;
 }

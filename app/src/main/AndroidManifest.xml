@@ -39,9 +39,8 @@
 
 
         <activity
-            android:name="com.linflame.xposedsmscode.ui.compose.ComposeHomeActivity"
-            android:exported="true"
-            android:screenOrientation="portrait">
+            android:name="com.linflame.xposedsmscode.ui.MainActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
@@ -51,7 +50,7 @@
             android:name=".HomeActivityAlias"
             android:enabled="true"
             android:exported="true"
-            android:targetActivity="com.linflame.xposedsmscode.ui.compose.ComposeHomeActivity">
+            android:targetActivity="com.linflame.xposedsmscode.ui.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -61,6 +60,11 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity-alias>
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.screen.theme.ThemeActivity"
+            android:exported="false"
+            android:label="@string/settings_theme" />
 
         <activity
             android:name="com.linflame.xposedsmscode.ui.rule.CodeRulesActivity"

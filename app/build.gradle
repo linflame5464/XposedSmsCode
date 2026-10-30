@@ -10,8 +10,8 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "2.2"
-def VERSION_CODE = 22
+def VERSION_NAME = "2.3"
+def VERSION_CODE = 23
 
 android {
     namespace 'com.linflame.xposedsmscode'
@@ -146,10 +146,13 @@ dependencies {
     }
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.material3:material3:1.5.0-alpha28'
+    implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
     implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.4'
     implementation 'top.yukonga.miuix.kmp:miuix-icons-android:0.9.4'
     implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.4'
+    implementation 'top.yukonga.miuix.kmp:miuix-preference-android:0.9.4'
+    implementation 'com.materialkolor:material-kolor:5.0.1'
     debugImplementation 'androidx.compose.ui:ui-tooling'
     implementation "androidx.appcompat:appcompat:1.6.1"
     implementation "com.google.android.material:material:1.10.0" // material design support

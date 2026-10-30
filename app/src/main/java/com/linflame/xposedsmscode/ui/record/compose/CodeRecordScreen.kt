@@ -20,8 +20,8 @@ import com.linflame.xposedsmscode.common.utils.ClipboardUtils
 import com.linflame.xposedsmscode.common.utils.XLog
 import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
-import com.linflame.xposedsmscode.ui.compose.LocalSmsCodeUiStyle
-import com.linflame.xposedsmscode.ui.compose.SmsCodeUiStyle
+import com.linflame.xposedsmscode.ui.LocalUiMode
+import com.linflame.xposedsmscode.ui.UiMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,7 +62,7 @@ internal class CodeRecordActions(
 @Composable
 fun CodeRecordScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val style = LocalSmsCodeUiStyle.current
+    val style = LocalUiMode.current
     val scope = rememberCoroutineScope()
 
     val m3Snackbar = remember { M3SnackbarHostState() }
@@ -77,13 +77,13 @@ fun CodeRecordScreen(onBack: () -> Unit) {
 
     suspend fun notify(message: String, actionLabel: String? = null): Boolean =
         when (style) {
-            SmsCodeUiStyle.Material3 -> m3Snackbar.showSnackbar(
+            UiMode.Material -> m3Snackbar.showSnackbar(
                 message = message,
                 actionLabel = actionLabel,
                 duration = if (actionLabel != null) M3SnackbarDuration.Long else M3SnackbarDuration.Short
             ) == M3SnackbarResult.ActionPerformed
 
-            SmsCodeUiStyle.Miuix -> miuixSnackbar.showSnackbar(
+            UiMode.Miuix -> miuixSnackbar.showSnackbar(
                 message = message,
                 actionLabel = actionLabel,
                 duration = if (actionLabel != null) MiuixSnackbarDuration.Long else MiuixSnackbarDuration.Short
@@ -218,13 +218,13 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     )
 
     when (style) {
-        SmsCodeUiStyle.Material3 -> Material3CodeRecordScaffold(
+        UiMode.Material -> Material3CodeRecordScaffold(
             state = state,
             actions = actions,
             snackbarHostState = m3Snackbar
         )
 
-        SmsCodeUiStyle.Miuix -> MiuixCodeRecordScaffold(
+        UiMode.Miuix -> MiuixCodeRecordScaffold(
             state = state,
             actions = actions,
             snackbarHostState = miuixSnackbar

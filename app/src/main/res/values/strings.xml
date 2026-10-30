@@ -25,7 +25,6 @@
   <string name="record_empty_title">No code records yet</string>
   <string name="record_empty_summary">Verification codes you receive will be kept here.</string>
   <string name="current_sms_code">Current SMS code is %s</string>
-  <string name="pref_experimental_title">Experimental</string>
   <string name="pref_mark_as_read_title">Mark as read</string>
   <string name="pref_mark_as_read_summary">Mark code SMS as read if succeed</string>
   <string name="pref_delete_sms_title">Delete SMS</string>
@@ -51,17 +50,6 @@
   <string name="module_inactive">Module inactive</string>
   <string name="module_inactive_hint">Enable the module in LSPosed and restart scoped processes</string>
 
-  <string name="section_recognition">Recognition</string>
-  <string name="section_rules">Matching rules</string>
-  <string name="section_input">Input and copy</string>
-  <string name="section_intercept">SMS interception</string>
-  <string name="section_notification">Code notification</string>
-  <string name="section_history">History</string>
-  <string name="section_backup">Backup and restore</string>
-  <string name="section_privacy">Privacy and diagnostics</string>
-  <string name="section_appearance">Appearance</string>
-  <string name="section_behavior">App behavior</string>
-  <string name="section_about">About</string>
 
   <string name="pref_enable_title">Master switch</string>
   <string name="pref_enable_summary">Enable code recognition and handling</string>
@@ -125,21 +113,9 @@
   <string name="verbose_log_summary">Write diagnostics to the Xposed log</string>
   <string name="privacy_entry_title">Privacy and permissions</string>
   <string name="privacy_entry_summary">Data processing, permissions and data management</string>
-  <string name="backup_dialog_title">Backup and restore</string>
   <string name="operation_success">Operation succeeded</string>
   <string name="operation_failed">Operation failed. Check the file format or access permission.</string>
 
-  <string name="ui_style_title">UI style</string>
-  <string name="theme_title">Theme</string>
-  <string name="theme_light">Light</string>
-  <string name="theme_dark">Dark</string>
-  <string name="theme_system">Follow system</string>
-  <string name="glass_title">Liquid glass</string>
-  <string name="glass_summary">Bottom bar refraction and highlights</string>
-  <string name="bottom_bar_mode_title">Bottom bar mode</string>
-  <string name="bottom_bar_mode_icons">Icons only</string>
-  <string name="bottom_bar_mode_labels">Icons and labels</string>
-  <string name="bottom_bar_mode_auto">Expand labels on long press</string>
   <string name="language_title">Language</string>
   <string name="language_dialog_title">Language</string>
   <string name="language_system">Follow system</string>
@@ -161,7 +137,6 @@
   <string name="ok">OK</string>
   <string name="cancel">Cancel</string>
   <string name="save">Save</string>
-  <string name="back">Back</string>
   <string name="confirm">OK</string>
   <string name="notice">Notice</string>
   <string name="download">Download</string>
@@ -170,8 +145,10 @@
   <string name="update_failed">Update check failed</string>
   <string name="update_found">New version %1$s</string>
   <string name="update_latest">Up to date</string>
-  <string name="update_found_body">Version %1$s is available.</string>
   <string name="update_latest_body">You are on the latest version %1$s.</string>
+  <string name="update_version_change">Version %1$s → %2$s</string>
+  <string name="update_changelog">Changelog</string>
+  <string name="update_changelog_empty">No changelog was provided for this release.</string>
 
   <string name="keywords_dialog_title">Code keywords</string>
   <string name="regex_hint">Regular expression; separate multiple keywords with |</string>
@@ -203,7 +180,6 @@
   <string name="new_rule">New rule</string>
   <string name="select_all_toggle">Select all / clear</string>
   <string name="delete_selected_count">Delete selected (%1$d)</string>
-  <string name="export_selected_hint">Export will only include selected rules</string>
   <string name="no_rules">No rules yet. Create one or import a backup.</string>
   <string name="custom_rule">Custom rule</string>
   <string name="deselect">Deselect</string>
@@ -221,4 +197,48 @@
   <string name="only_disabled">Show disabled only (%1$d)</string>
   <string name="save_failed">Save failed: %1$s</string>
   <string name="delete_failed">Delete failed. Try again.</string>
+
+  <!-- Theme settings (mirrors KernelSU) -->
+  <string name="settings_ui_mode">Interface style</string>
+  <string name="settings_ui_mode_summary">Choose how the app looks</string>
+  <string name="settings_theme">Theme</string>
+  <string name="settings_theme_summary">Customize colors and appearance</string>
+  <string name="settings_theme_mode_system">System</string>
+  <string name="settings_theme_mode_light">Light</string>
+  <string name="settings_theme_mode_dark">Dark</string>
+  <string name="settings_theme_mode_amoled">AMOLED</string>
+  <string name="settings_monet">Monet colors</string>
+  <string name="settings_monet_summary">Use wallpaper-based colors in MIUIX style</string>
+  <string name="settings_key_color">Accent color</string>
+  <string name="settings_key_color_default">Default</string>
+  <string name="settings_color_style">Color style</string>
+  <string name="settings_color_spec">Color spec</string>
+  <string name="settings_enable_blur">Blur</string>
+  <string name="settings_enable_blur_summary">Blur the top and bottom bars</string>
+  <string name="settings_floating_bottom_bar">Floating bottom bar</string>
+  <string name="settings_floating_bottom_bar_summary">Use an Apple-style floating navigation bar</string>
+  <string name="settings_enable_glass">Liquid glass</string>
+  <string name="settings_enable_glass_summary">Apply liquid glass to the floating bottom bar</string>
+  <string name="settings_page_scale">Interface scale</string>
+  <string name="settings_page_scale_summary">Adjust the global display scale</string>
+  <string name="color_red">Red</string>
+  <string name="color_pink">Pink</string>
+  <string name="color_purple">Purple</string>
+  <string name="color_deep_purple">Deep purple</string>
+  <string name="color_indigo">Indigo</string>
+  <string name="color_blue">Blue</string>
+  <string name="color_cyan">Cyan</string>
+  <string name="color_teal">Teal</string>
+  <string name="color_green">Green</string>
+  <string name="color_yellow">Yellow</string>
+  <string name="color_amber">Amber</string>
+  <string name="color_orange">Orange</string>
+  <string name="color_brown">Brown</string>
+  <string name="color_blue_grey">Blue grey</string>
+  <string name="color_sakura">Sakura</string>
+  <string name="module_api_version">Xposed API %1$d</string>
+  <string name="refresh_pulling">Pull down to refresh</string>
+  <string name="refresh_release">Release to refresh</string>
+  <string name="refresh_refreshing">Refreshing…</string>
+  <string name="refresh_complete">Refresh complete</string>
 </resources>

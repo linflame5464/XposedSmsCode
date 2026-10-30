@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
@@ -36,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
+import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
+import com.linflame.xposedsmscode.ui.util.BlurredBar
+import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -46,11 +51,13 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
@@ -83,13 +90,26 @@ internal fun MiuixCodeRecordScaffold(
         pluralStringResource(R.plurals.record_count, state.records.size, state.records.size)
     }
 
+    val enableBlur = LocalEnableBlur.current
+    val backdrop = rememberBlurBackdrop(enableBlur)
+    val barColor = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.background
+    val scrollBehavior = MiuixScrollBehavior()
+    val refreshTexts = listOf(
+        stringResource(R.string.refresh_pulling),
+        stringResource(R.string.refresh_release),
+        stringResource(R.string.refresh_refreshing),
+        stringResource(R.string.refresh_complete),
+    )
+
     Scaffold(
         containerColor = MiuixTheme.colorScheme.background,
         topBar = {
-            SmallTopAppBar(
-                title = title,
-                subtitle = subtitle,
-                color = MiuixTheme.colorScheme.background,
+            BlurredBar(backdrop) {
+                TopAppBar(
+                    title = title,
+                    subtitle = subtitle,
+                    color = barColor,
+                    scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) {
                         Icon(
@@ -159,20 +179,26 @@ internal fun MiuixCodeRecordScaffold(
                         }
                     }
                 }
-            )
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier.fillMaxSize()
+        ) {
             PullToRefresh(
                 isRefreshing = state.isRefreshing,
                 onRefresh = actions.onRefresh,
+                refreshTexts = refreshTexts,
                 modifier = Modifier
                     .padding(padding)
                     .fillMaxSize()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {

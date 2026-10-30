@@ -1,0 +1,149 @@
+package com.linflame.xposedsmscode.ui.screen.automation
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
+import com.linflame.xposedsmscode.common.utils.PreferenceRules
+import com.linflame.xposedsmscode.ui.block.AppBlockActivity
+import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
+import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
+import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
+import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
+import com.linflame.xposedsmscode.ui.screen.common.AppTextInputDialog
+import com.linflame.xposedsmscode.ui.screen.common.formatDelaySeconds
+
+@Composable
+fun AutomationScreen(
+    context: Context,
+    prefs: SharedPreferences,
+    bottomInnerPadding: Dp,
+) {
+    val revision = rememberPreferenceRevision(prefs)
+    var showDelay by rememberSaveable { mutableStateOf(false) }
+
+    val autoInput = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_AUTO_INPUT_CODE, true) }
+    val clipboard = remember(revision) { prefs.getBoolean(PrefConst.KEY_COPY_TO_CLIPBOARD, false) }
+    val blockSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false) }
+    val markAsRead = remember(revision) { prefs.getBoolean(PrefConst.KEY_MARK_AS_READ, false) }
+    val deleteSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_DELETE_SMS, false) }
+    val killMe = remember(revision) { prefs.getBoolean(PrefConst.KEY_KILL_ME, false) }
+    val delay = remember(revision) {
+        prefs.getString(PrefConst.KEY_AUTO_INPUT_CODE_DELAY, PrefConst.KEY_AUTO_INPUT_CODE_DELAY_DEFAULT)
+            ?: PrefConst.KEY_AUTO_INPUT_CODE_DELAY_DEFAULT
+    }
+
+    fun setBoolean(key: String, value: Boolean) {
+        PreferenceRules.setBoolean(prefs, key, value)
+        PrefSyncUtils.broadcastPreferences(context)
+    }
+
+    SettingsScaffold(
+        title = stringResource(R.string.tab_automation),
+        bottomInnerPadding = bottomInnerPadding,
+        groups = listOf(
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.auto_input_title),
+                        summary = stringResource(R.string.auto_input_summary),
+                        icon = Icons.Rounded.Timer,
+                        checked = autoInput,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_ENABLE_AUTO_INPUT_CODE, it) },
+                    ),
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.clipboard_title),
+                        summary = stringResource(R.string.clipboard_summary),
+                        icon = Icons.Rounded.ContentCopy,
+                        checked = clipboard,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_COPY_TO_CLIPBOARD, it) },
+                    ),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.delay_title),
+                        summary = stringResource(R.string.delay_summary, formatDelaySeconds(delay)),
+                        icon = Icons.Rounded.Schedule,
+                        value = formatDelaySeconds(delay) + "s",
+                        onClick = { showDelay = true },
+                    ),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.blocklist_title),
+                        summary = stringResource(R.string.blocklist_summary),
+                        icon = Icons.Rounded.Block,
+                        onClick = { AppBlockActivity.startMe(context) },
+                    ),
+                )
+            ),
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.intercept_title),
+                        summary = stringResource(R.string.intercept_summary),
+                        icon = Icons.Rounded.DoneAll,
+                        checked = blockSms,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_BLOCK_SMS, it) },
+                    ),
+                )
+            ),
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.pref_mark_as_read_title),
+                        summary = if (blockSms) stringResource(R.string.pref_sms_operate_blocked_summary)
+                        else stringResource(R.string.pref_mark_as_read_summary),
+                        icon = Icons.Rounded.DoneAll,
+                        checked = markAsRead,
+                        enabled = !blockSms,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_MARK_AS_READ, it) },
+                    ),
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.pref_delete_sms_title),
+                        summary = if (blockSms) stringResource(R.string.pref_sms_operate_blocked_summary)
+                        else stringResource(R.string.pref_delete_sms_summary),
+                        icon = Icons.Rounded.DeleteSweep,
+                        checked = deleteSms,
+                        enabled = !blockSms,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_DELETE_SMS, it) },
+                    ),
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.pref_kill_me_title),
+                        summary = stringResource(R.string.pref_kill_me_summary),
+                        icon = Icons.Rounded.PowerSettingsNew,
+                        checked = killMe,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_KILL_ME, it) },
+                    ),
+                )
+            ),
+        )
+    )
+
+    if (showDelay) {
+        AppTextInputDialog(
+            title = context.getString(R.string.delay_title),
+            initial = delay,
+            keyboardNumber = true,
+            onDismiss = { showDelay = false },
+            onConfirm = {
+                prefs.edit().putString(PrefConst.KEY_AUTO_INPUT_CODE_DELAY, it).apply()
+                PrefSyncUtils.broadcastPreferences(context)
+                showDelay = false
+            },
+        )
+    }
+}
