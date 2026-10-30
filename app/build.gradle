@@ -10,8 +10,8 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "2.4"
-def VERSION_CODE = 24
+def VERSION_NAME = "2.5"
+def VERSION_CODE = 25
 
 android {
     namespace 'com.linflame.xposedsmscode'

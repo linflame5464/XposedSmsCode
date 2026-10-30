@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.5
+
+- 首页模块状态卡与普通设置项统一布局、高度和图标尺寸
+- MD3 模块状态直接使用标准分段列表项，改用矢量 CheckCircle / Cancel
+- MIUIX 模块状态标题字重与普通设置项统一
+
+### English
+
+- Unified the home module status card with normal settings rows in layout, height and icon size
+- Material 3 module status now uses the standard segmented list item with vector CheckCircle / Cancel
+- Matched the MIUIX module status title weight to normal settings rows
+
 ## 2.4
 
 - 修复 MIUIX 下验证码关键词、测试解析等输入弹窗被键盘顶到状态栏的问题
