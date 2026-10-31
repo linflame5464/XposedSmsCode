@@ -86,6 +86,7 @@ fun BottomBarMiuix(
             Column(
                 modifier.fillMaxWidth()
                     .onSizeChanged { barWidthPx = it.width }
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .navigationBarsPadding()
             ) {
                 Row(
@@ -134,7 +135,8 @@ fun BottomBarMiuix(
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.Center,
         ) {
             FloatingBottomBar(
