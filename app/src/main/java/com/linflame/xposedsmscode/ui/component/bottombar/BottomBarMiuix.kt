@@ -133,19 +133,23 @@ fun BottomBarMiuix(
     } else {
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
-        FloatingBottomBar(
-            modifier = modifier
-                .pointerInput(Unit) {
-                    detectTapGestures { }
-                }
-                .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
-            selectedIndex = mainState.selectedPage,
-            onSelected = { mainState.animateToPage(it) },
-            backdrop = backdrop,
-            tabsCount = items.size,
-            isBlurEnabled = enableFloatingBottomBarBlur,
-        ) { activateTab ->
-            items.forEachIndexed { index, item ->
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            FloatingBottomBar(
+                modifier = modifier
+                    .pointerInput(Unit) {
+                        detectTapGestures { }
+                    }
+                    .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+                selectedIndex = mainState.selectedPage,
+                onSelected = { mainState.animateToPage(it) },
+                backdrop = backdrop,
+                tabsCount = items.size,
+                isBlurEnabled = enableFloatingBottomBarBlur,
+            ) { activateTab ->
+                items.forEachIndexed { index, item ->
                 FloatingBottomBarItem(
                     selected = mainState.selectedPage == index,
                     onClick = {
@@ -182,6 +186,7 @@ fun BottomBarMiuix(
                     )
                 }
             }
+        }
         }
     }
 }
