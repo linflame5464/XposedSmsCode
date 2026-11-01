@@ -2,7 +2,7 @@
 
 An on-device SMS verification-code module with optional auto-input, clipboard copying, notifications, history and interception.
 
-[中文](README.md) · [Download](https://gitlab.com/linflame/xposedsmscode/-/releases/v3.2)
+[中文](README.md) · [Download](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
 
 ## Interface
 
@@ -26,9 +26,10 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 
 ## Download
 
-- [Latest release](https://gitlab.com/linflame/xposedsmscode/-/releases/v3.2)
+- [Latest release](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
 - The APK and system-app module are available on the release page
 
 ## Credits
 
 Based on [tianma8023/XposedSmsCode](https://github.com/tianma8023/XposedSmsCode). Uses LibXposed, Jetpack Compose, Material 3 and Miuix. The UI structure and theme system follow [KernelSU](https://github.com/tiann/KernelSU)'s Compose implementation. SMS interception references [NekoSMS](https://github.com/apsun/NekoSMS). Licensed under [GPLv3](LICENSE); third-party components retain their respective licenses.
+

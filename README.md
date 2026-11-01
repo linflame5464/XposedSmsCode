@@ -2,7 +2,7 @@
 
 在设备上识别短信验证码，按需自动输入、复制、通知、记录或拦截。
 
-[English](README.en.md) · [下载](https://gitlab.com/linflame/xposedsmscode/-/releases/v3.2)
+[English](README.en.md) · [下载](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
 
 ## 界面
 
@@ -26,9 +26,10 @@
 
 ## 下载
 
-- [最新 Release](https://gitlab.com/linflame/xposedsmscode/-/releases/v3.2)
+- [最新 Release](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
 - APK 与系统应用模块均可在 Release 页面下载
 
 ## 引用
 
 基于 [tianma8023/XposedSmsCode](https://github.com/tianma8023/XposedSmsCode)，使用LibXposed、Jetpack Compose、Material 3 与 Miuix。界面结构与主题系统参考 [KernelSU](https://github.com/tiann/KernelSU) 的 Compose 实现。短信拦截实现参考 [NekoSMS](https://github.com/apsun/NekoSMS)。源码按 [GPLv3](LICENSE) 发布，第三方组件保留各自许可。
+
