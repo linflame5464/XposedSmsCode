@@ -281,6 +281,7 @@ private fun Material3RecordCard(
                     modifier = Modifier.padding(end = 10.dp)
                 )
             }
+            SmsAppIcon(record, Modifier.padding(end = 12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

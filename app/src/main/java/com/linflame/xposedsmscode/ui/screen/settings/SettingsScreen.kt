@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,11 +26,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.PreferenceRules
+import com.linflame.xposedsmscode.common.utils.SystemAppModule
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion
 import com.linflame.xposedsmscode.data.http.ApiConst
 import com.linflame.xposedsmscode.data.repository.DataRepository
@@ -70,6 +75,35 @@ fun SettingsScreen(
     val hideIcon = remember(revision) { prefs.getBoolean(PrefConst.KEY_HIDE_LAUNCHER_ICON, false) }
     val hideRecents = remember(revision) { prefs.getBoolean(PrefConst.KEY_HIDE_FROM_RECENTS, false) }
     val currentLanguage = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+
+    var systemStatus by remember { mutableStateOf<SystemAppModule.Status?>(null) }
+    var systemBusy by remember { mutableStateOf(false) }
+    var systemError by remember { mutableStateOf<String?>(null) }
+    var systemRebootPrompt by remember { mutableStateOf<Boolean?>(null) }
+
+    suspend fun refreshSystemStatus() {
+        systemStatus = withContext(Dispatchers.IO) { SystemAppModule.queryStatus(context) }
+    }
+
+    LaunchedEffect(Unit) { refreshSystemStatus() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch { refreshSystemStatus() }
+    }
+
+    val systemInstalled = systemStatus?.installed == true
+    val systemRootAvailable = systemStatus?.rootAvailable == true
+    val systemSummary = when {
+        systemBusy -> stringResource(
+            if (systemInstalled) R.string.system_app_removing else R.string.system_app_installing
+        )
+        systemStatus == null -> stringResource(R.string.system_app_checking)
+        !systemRootAvailable -> stringResource(R.string.system_app_summary)
+        systemInstalled -> stringResource(
+            if (systemStatus?.active == true) R.string.system_app_active
+            else R.string.system_app_installed
+        )
+        else -> stringResource(R.string.system_app_summary)
+    }
 
     fun setUiMode(mode: UiMode) {
         prefs.edit().putString(PrefConst.KEY_UI_STYLE, mode.value).apply()
@@ -128,6 +162,38 @@ fun SettingsScreen(
                                 ?.setTaskExcludedFromRecents(value)
                         },
                     ),
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.system_app_title),
+                        summary = systemSummary,
+                        icon = Icons.Rounded.Tune,
+                        checked = systemInstalled,
+                        enabled = systemStatus != null && systemRootAvailable && !systemBusy,
+                        onCheckedChange = { enable ->
+                            if (!systemBusy) {
+                                systemBusy = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        if (enable) SystemAppModule.install(context)
+                                        else SystemAppModule.uninstall()
+                                    }
+                                    systemBusy = false
+                                    result.fold(
+                                        onSuccess = {
+                                            refreshSystemStatus()
+                                            systemRebootPrompt = enable
+                                        },
+                                        onFailure = { throwable ->
+                                            systemError = context.getString(
+                                                if (enable) R.string.system_app_install_failed
+                                                else R.string.system_app_remove_failed,
+                                                throwable.localizedMessage ?: "unknown",
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                    ),
                 )
             ),
             SettingsGroup(
@@ -176,15 +242,11 @@ fun SettingsScreen(
                             }
                         },
                     ),
-                )
-            ),
-            SettingsGroup(
-                entries = listOf(
                     SettingsEntry.Link(
-                        title = stringResource(R.string.advanced_title),
-                        summary = stringResource(R.string.advanced_summary),
-                        icon = Icons.Rounded.Tune,
-                        onClick = { AdvancedSettingsActivity.start(context) },
+                        title = stringResource(R.string.donation_title),
+                        summary = stringResource(R.string.donation_summary),
+                        icon = Icons.Rounded.Favorite,
+                        onClick = { SponsorActivity.start(context) },
                     ),
                 )
             ),
@@ -224,6 +286,49 @@ fun SettingsScreen(
             confirmButton = {
                 StyleTextButton(onClick = { showLanguage = false }) {
                     Text(stringResource(R.string.close))
+                }
+            },
+        )
+    }
+
+    systemError?.let { message ->
+        StyleDialog(
+            onDismissRequest = { systemError = null },
+            title = { Text(stringResource(R.string.notice)) },
+            text = { Text(message) },
+            confirmButton = {
+                StyleTextButton(onClick = { systemError = null }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+        )
+    }
+
+    systemRebootPrompt?.let { enabled ->
+        StyleDialog(
+            onDismissRequest = { systemRebootPrompt = null },
+            title = { Text(stringResource(R.string.system_app_reboot_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (enabled) R.string.system_app_reboot_install
+                        else R.string.system_app_reboot_remove
+                    )
+                )
+            },
+            confirmButton = {
+                StyleTextButton(
+                    onClick = {
+                        systemRebootPrompt = null
+                        scope.launch(Dispatchers.IO) { SystemAppModule.reboot() }
+                    }
+                ) {
+                    Text(stringResource(R.string.system_app_reboot_now))
+                }
+            },
+            dismissButton = {
+                StyleTextButton(onClick = { systemRebootPrompt = null }) {
+                    Text(stringResource(R.string.system_app_later))
                 }
             },
         )

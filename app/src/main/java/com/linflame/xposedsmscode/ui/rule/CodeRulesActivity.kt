@@ -12,8 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileDownload
@@ -54,6 +58,38 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private data class RuleExample(
+    val title: Int,
+    val summary: Int,
+    val company: String,
+    val keyword: String,
+    val regex: String,
+)
+
+private val RULE_EXAMPLES = listOf(
+    RuleExample(
+        R.string.rule_example_digits_title,
+        R.string.rule_example_digits_summary,
+        "",
+        "验证码",
+        "(?<!\\d)\\d{4,6}(?!\\d)",
+    ),
+    RuleExample(
+        R.string.rule_example_alnum_title,
+        R.string.rule_example_alnum_summary,
+        "",
+        "验证码",
+        "(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,8}(?![a-zA-Z0-9])",
+    ),
+    RuleExample(
+        R.string.rule_example_bilibili_title,
+        R.string.rule_example_bilibili_summary,
+        "哔哩哔哩",
+        "验证码",
+        "(?<!\\d)\\d{6}(?!\\d)",
+    ),
+)
 
 class CodeRulesActivity : StyledActivity() {
     @Composable
@@ -179,38 +215,93 @@ class CodeRulesActivity : StyledActivity() {
                         } },
                         SettingsEntry.Custom {
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    StyleTextButton(onClick = {
-                                        scope.launch {
-                                            val template = withContext(Dispatchers.IO) {
-                                                com.linflame.xposedsmscode.feature.store.EntityStoreManager.loadEntityFromFile(
-                                                    com.linflame.xposedsmscode.feature.store.EntityType.CODE_RULE_TEMPLATE,
-                                                    SmsCodeRule::class.java
-                                                )
+                                Text(
+                                    stringResource(R.string.rule_examples_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                RULE_EXAMPLES.forEachIndexed { index, example ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                company = example.company
+                                                keyword = example.keyword
+                                                regex = example.regex
+                                                error = null
                                             }
-                                            if (template == null) message = activity.getString(R.string.no_template)
-                                            else {
-                                                company = template.company.orEmpty()
-                                                keyword = template.codeKeyword.orEmpty()
-                                                regex = template.codeRegex.orEmpty()
-                                            }
-                                        }
-                                    }) { Text(stringResource(R.string.load_template)) }
-                                    StyleTextButton(onClick = {
-                                        scope.launch {
-                                            val success = withContext(Dispatchers.IO) {
-                                                com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntityToFile(
-                                                    com.linflame.xposedsmscode.feature.store.EntityType.CODE_RULE_TEMPLATE,
-                                                    SmsCodeRule(company, keyword, regex)
-                                                )
-                                            }
-                                            message = activity.getString(
-                                                if (success) R.string.template_saved else R.string.template_save_failed
+                                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                stringResource(example.title),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                            )
+                                            Text(
+                                                stringResource(example.summary),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
-                                    }) { Text(stringResource(R.string.save_template)) }
+                                        Text(
+                                            stringResource(R.string.rule_example_use),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                    if (index < RULE_EXAMPLES.lastIndex) {
+                                        HorizontalDivider(Modifier.padding(horizontal = 8.dp))
+                                    }
                                 }
-                                StyleTextButton(onClick = { regex = "(?<!\\d)\\d{4,6}(?!\\d)" }) {
+                                Spacer(Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    StyleTextButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val template = withContext(Dispatchers.IO) {
+                                                    com.linflame.xposedsmscode.feature.store.EntityStoreManager.loadEntityFromFile(
+                                                        com.linflame.xposedsmscode.feature.store.EntityType.CODE_RULE_TEMPLATE,
+                                                        SmsCodeRule::class.java
+                                                    )
+                                                }
+                                                if (template == null) message = activity.getString(R.string.no_template)
+                                                else {
+                                                    company = template.company.orEmpty()
+                                                    keyword = template.codeKeyword.orEmpty()
+                                                    regex = template.codeRegex.orEmpty()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text(stringResource(R.string.load_template)) }
+                                    StyleTextButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val success = withContext(Dispatchers.IO) {
+                                                    com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntityToFile(
+                                                        com.linflame.xposedsmscode.feature.store.EntityType.CODE_RULE_TEMPLATE,
+                                                        SmsCodeRule(company, keyword, regex)
+                                                    )
+                                                }
+                                                message = activity.getString(
+                                                    if (success) R.string.template_saved else R.string.template_save_failed
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text(stringResource(R.string.save_template)) }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                StyleTextButton(
+                                    onClick = { regex = "(?<!\\d)\\d{4,6}(?!\\d)" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
                                     Text(stringResource(R.string.use_digit_regex))
                                 }
                             }
