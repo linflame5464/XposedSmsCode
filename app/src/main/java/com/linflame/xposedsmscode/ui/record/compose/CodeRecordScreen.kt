@@ -17,11 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.material3.SnackbarDuration as M3SnackbarDuration
 import androidx.compose.material3.SnackbarHostState as M3SnackbarHostState
 import androidx.compose.material3.SnackbarResult as M3SnackbarResult
@@ -46,6 +44,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import top.yukonga.miuix.kmp.basic.SnackbarDuration as MiuixSnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHostState as MiuixSnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult as MiuixSnackbarResult
@@ -257,9 +256,9 @@ internal fun SmsAppIcon(record: SmsMsg, modifier: Modifier = Modifier, size: Dp 
     val context = LocalContext.current
     val icon by produceState<ImageBitmap?>(initialValue = null, record.company) {
         value = withContext(Dispatchers.IO) {
-            AppIconResolver.loadIcon(context, record.company)
-                ?.toBitmap(96, 96)
-                ?.asImageBitmap()
+            withTimeoutOrNull(5_000) {
+                AppIconResolver.loadIcon(context, record.company)
+            }
         }
     }
     Box(

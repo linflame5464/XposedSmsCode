@@ -3,39 +3,59 @@ package com.linflame.xposedsmscode.ui.record.compose
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
 
 /**
- * SMS 内容里的企业名并不直接带包名，按已安装应用的名称做一次本地匹配。
- * 匹配结果只在内存中缓存，不落盘、不上传。
+ * 短信内容里的企业名并不直接带包名，按已安装应用的名称做一次本地匹配。
+ * 应用列表和图标都在内存中缓存；初始化与应用图标读取串行执行，避免
+ * 记录页一次渲染很多条目时同时向 PackageManager 发起大量 Binder 请求。
  */
 internal object AppIconResolver {
     private data class AppEntry(
         val packageName: String,
-        val label: String,
         val normalizedLabel: String,
     )
 
-    @Volatile
-    private var cache: List<AppEntry>? = null
+    private val lock = Any()
+    private var appsCache: List<AppEntry>? = null
+    private val companyToPackage = HashMap<String, String?>()
+    private val iconCache = HashMap<String, ImageBitmap?>()
 
-    fun loadIcon(context: Context, company: String?): Drawable? {
-        val packageName = resolvePackage(context, company) ?: return null
-        return try {
-            context.packageManager.getApplicationIcon(packageName)
-        } catch (_: Throwable) {
-            null
+    fun loadIcon(context: Context, company: String?): ImageBitmap? {
+        val normalizedCompany = normalize(company) ?: return null
+        val packageName = synchronized(lock) {
+            if (companyToPackage.containsKey(normalizedCompany)) {
+                return@synchronized companyToPackage[normalizedCompany]
+            }
+            val resolved = resolvePackageLocked(context, normalizedCompany)
+            companyToPackage[normalizedCompany] = resolved
+            resolved
+        } ?: return null
+
+        synchronized(lock) {
+            if (iconCache.containsKey(packageName)) {
+                return iconCache[packageName]
+            }
+            val icon = try {
+                context.packageManager.getApplicationIcon(packageName)
+                    .toBitmap(96, 96)
+                    .asImageBitmap()
+            } catch (_: Throwable) {
+                null
+            }
+            iconCache[packageName] = icon
+            return icon
         }
     }
 
-    fun resolvePackage(context: Context, company: String?): String? {
-        val normalizedCompany = normalize(company) ?: return null
-        val apps = apps(context)
+    private fun resolvePackageLocked(context: Context, normalizedCompany: String): String? {
+        val apps = appsLocked(context)
         apps.firstOrNull { it.normalizedLabel == normalizedCompany }?.let {
             return it.packageName
         }
-
         return apps.asSequence()
             .map { app ->
                 val score = when {
@@ -52,8 +72,8 @@ internal object AppIconResolver {
             ?.packageName
     }
 
-    private fun apps(context: Context): List<AppEntry> {
-        cache?.let { return it }
+    private fun appsLocked(context: Context): List<AppEntry> {
+        appsCache?.let { return it }
         val pm = context.packageManager
         val loaded = try {
             pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
@@ -62,16 +82,16 @@ internal object AppIconResolver {
                 .mapNotNull { info ->
                     val label = pm.getApplicationLabel(info).toString().trim()
                     val normalized = normalize(label) ?: return@mapNotNull null
-                    AppEntry(info.packageName, label, normalized) to
+                    AppEntry(info.packageName, normalized) to
                         (info.flags and ApplicationInfo.FLAG_SYSTEM != 0)
                 }
-                .sortedBy { (entry, system) -> if (system) 1 else 0 }
+                .sortedBy { (_, system) -> if (system) 1 else 0 }
                 .map { it.first }
                 .toList()
         } catch (_: Throwable) {
             emptyList()
         }
-        cache = loaded
+        appsCache = loaded
         return loaded
     }
 
