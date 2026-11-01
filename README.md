@@ -26,7 +26,7 @@
 
 ## 下载
 
-- [最新 Release](https://gitlab.com/linflame/xposedsmscode/-/releases/latest)
+- [最新 Release](https://gitlab.com/linflame/xposedsmscode/-/releases/v3.2)
 - APK 与系统应用模块均可在 Release 页面下载
 
 ## 引用

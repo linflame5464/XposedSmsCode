@@ -2,7 +2,7 @@
 
 An on-device SMS verification-code module with optional auto-input, clipboard copying, notifications, history and interception.
 
-[中文](README.md) · [Download](https://gitlab.com/linflame/xposedsmscode/-/releases/latest)
+[中文](README.md) · [Download](https://gitlab.com/linflame/xposedsmscode/-/releases/v3.2)
 
 ## Interface
 
@@ -26,7 +26,7 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 
 ## Download
 
-- [Latest release](https://gitlab.com/linflame/xposedsmscode/-/releases/latest)
+- [Latest release](https://gitlab.com/linflame/xposedsmscode/-/releases/v3.2)
 - The APK and system-app module are available on the release page
 
 ## Credits
