@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import com.linflame.xposedsmscode.common.constant.PrefConst
 import com.linflame.xposedsmscode.common.utils.AppIconRuleStore
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -54,9 +53,9 @@ object WebDavSync {
                 }
                 stripWebDavSettings(json)
                 cloudFile.writeText(json.toString(), StandardCharsets.UTF_8)
-                imported = AllDataBackup.importAll(context, Uri.fromFile(cloudFile))
-                check(imported >= 0) { "Failed to merge cloud data" }
-                PrefSyncUtils.broadcastPreferences(context)
+                // 拉取只合并验证码记录，本机设置始终保持不变。
+                imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
+                check(imported >= 0) { "Failed to merge cloud records" }
                 AppIconRuleStore.applyToRecords(context)
             }
 
@@ -111,9 +110,9 @@ object WebDavSync {
             }
             stripWebDavSettings(json)
             cloudFile.writeText(json.toString(), StandardCharsets.UTF_8)
-            val imported = AllDataBackup.importAll(context, Uri.fromFile(cloudFile))
-            check(imported >= 0) { "Failed to merge cloud data" }
-            PrefSyncUtils.broadcastPreferences(context)
+            // 拉取只合并验证码记录，本机设置始终保持不变。
+            val imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
+            check(imported >= 0) { "Failed to merge cloud records" }
             AppIconRuleStore.applyToRecords(context)
             return RestoreResult(true, imported, trimmed)
         } finally {

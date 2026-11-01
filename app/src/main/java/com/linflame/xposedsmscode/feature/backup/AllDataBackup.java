@@ -84,6 +84,29 @@ public final class AllDataBackup {
         }
     }
 
+    /**
+     * 只合并验证码记录，不改动本机设置。用于 WebDAV 拉取同步。
+     *
+     * @return 新导入的记录数；失败返回 -1
+     */
+    public static int importRecords(Context context, Uri source) {
+        File records = new File(context.getCacheDir(), "records-import.json");
+        try {
+            JSONObject all = new JSONObject(readUri(context, source));
+            JSONObject recordsWrapper = new JSONObject();
+            recordsWrapper.put(BackupConst.KEY_VERSION, BackupConst.BACKUP_VERSION);
+            JSONArray array = all.optJSONArray(BackupConst.KEY_RECORDS);
+            recordsWrapper.put(BackupConst.KEY_RECORDS, array != null ? array : new JSONArray());
+            writeFile(records, recordsWrapper.toString());
+            return CodeRecordsBackup.importRecords(context, Uri.fromFile(records));
+        } catch (Throwable t) {
+            XLog.e("Import code records from all data failed", t);
+            return -1;
+        } finally {
+            records.delete();
+        }
+    }
+
     private static String readFile(File file) throws Exception {
         try (InputStream in = new FileInputStream(file)) {
             byte[] data = new byte[(int) file.length()];

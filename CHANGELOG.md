@@ -9,6 +9,7 @@
 - 新增记录自动清理规则与手动清理入口
 - 新增全部数据备份与恢复
 - 新增 WebDAV 云同步，支持手动与定时同步、合并去重和记录裁剪
+- 拉取同步只合并验证码记录，不再覆盖本机设置
 - 清理无用代码、资源与冗余文件
 
 ### English
@@ -20,6 +21,7 @@
 - Added automatic and manual cleanup for code history
 - Added full data backup and restore
 - Added WebDAV sync with manual and scheduled runs, merge deduplication and record trimming
+- Pulling from the cloud now merges code history without replacing local settings
 - Removed unused code, resources and redundant files
 
 ## 3.3
