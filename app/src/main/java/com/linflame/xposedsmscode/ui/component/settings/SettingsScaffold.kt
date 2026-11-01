@@ -78,6 +78,7 @@ sealed interface SettingsEntry {
         val title: String,
         val summary: String? = null,
         val icon: ImageVector? = null,
+        val leadingContent: (@Composable () -> Unit)? = null,
         val checked: Boolean,
         val enabled: Boolean = true,
         val onCheckedChange: (Boolean) -> Unit,
@@ -206,6 +207,7 @@ private fun SettingsScaffoldMaterial(
                                 when (entry) {
                                     is SettingsEntry.Switch -> SegmentedSwitchItem(
                                         icon = entry.icon,
+                                        leadingContent = entry.leadingContent,
                                         title = entry.title,
                                         summary = entry.summary,
                                         checked = entry.checked,
@@ -351,7 +353,7 @@ private fun SettingsScaffoldMiuix(
                                         is SettingsEntry.Switch -> SwitchPreference(
                                             title = entry.title,
                                             summary = entry.summary,
-                                            startAction = entry.icon?.let { icon ->
+                                            startAction = entry.leadingContent ?: entry.icon?.let { icon ->
                                                 {
                                                     MiuixIcon(
                                                         imageVector = icon,

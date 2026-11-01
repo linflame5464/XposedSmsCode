@@ -5,13 +5,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +40,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.R
@@ -40,8 +53,11 @@ import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.compose.StyleTextButton
+import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -52,6 +68,9 @@ import top.yukonga.miuix.kmp.basic.SnackbarResult as MiuixSnackbarResult
 /** 记录页的不可变 UI 状态，Material 3 / MIUIX 两套皮肤共用。 */
 internal data class CodeRecordUiState(
     val records: List<SmsMsg> = emptyList(),
+    val appOptions: List<String> = emptyList(),
+    val searchQuery: String = "",
+    val selectedCompany: String? = null,
     val editing: Boolean = false,
     val selectedIds: Set<Long> = emptySet(),
     val isRefreshing: Boolean = true,
@@ -74,7 +93,9 @@ internal class CodeRecordActions(
     val onShowDetails: (SmsMsg) -> Unit,
     val onDismissDetails: () -> Unit,
     val onCopyCode: (SmsMsg) -> Unit,
-    val onCopySms: (SmsMsg) -> Unit
+    val onCopySms: (SmsMsg) -> Unit,
+    val onSearchChange: (String) -> Unit,
+    val onCompanyFilterChange: (String?) -> Unit,
 )
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -93,6 +114,34 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var detail by remember { mutableStateOf<SmsMsg?>(null) }
     var refreshToken by remember { mutableIntStateOf(0) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCompany by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val appOptions = remember(records) {
+        records.map { it.senderLabel() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
+    }
+    val visibleRecords = remember(records, searchQuery, selectedCompany) {
+        val tokens = searchQuery.trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+        records.filter { record ->
+            val matchesCompany = selectedCompany == null || record.senderLabel() == selectedCompany
+            val searchableText = listOf(
+                record.senderLabel(),
+                record.company.orEmpty(),
+                record.sender.orEmpty(),
+                record.smsCode.orEmpty(),
+                record.body.orEmpty(),
+            ).joinToString("\n")
+            val matchesQuery = tokens.all { token ->
+                searchableText.contains(token, ignoreCase = true)
+            }
+            matchesCompany && matchesQuery
+        }
+    }
 
     suspend fun notify(message: String, actionLabel: String? = null): Boolean =
         when (style) {
@@ -120,7 +169,7 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     }
 
     fun enterEdit() {
-        if (records.isNotEmpty()) {
+        if (visibleRecords.isNotEmpty()) {
             editing = true
         }
     }
@@ -152,10 +201,12 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     }
 
     fun toggleSelectAll() {
-        selectedIds = if (records.isNotEmpty() && records.all { it.id?.let(selectedIds::contains) == true }) {
+        selectedIds = if (visibleRecords.isNotEmpty() &&
+            visibleRecords.all { it.id?.let(selectedIds::contains) == true }
+        ) {
             emptySet()
         } else {
-            records.mapNotNull { it.id }.toSet()
+            visibleRecords.mapNotNull { it.id }.toSet()
         }
     }
 
@@ -196,6 +247,8 @@ fun CodeRecordScreen(onBack: () -> Unit) {
         records = try {
             withContext(Dispatchers.IO) {
                 DBManager.get(context).queryAllSmsMsg()
+            }.also {
+                delay(500)
             }
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
@@ -215,7 +268,10 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     }
 
     val state = CodeRecordUiState(
-        records = records,
+        records = visibleRecords,
+        appOptions = appOptions,
+        searchQuery = searchQuery,
+        selectedCompany = selectedCompany,
         editing = editing,
         selectedIds = selectedIds,
         isRefreshing = isRefreshing,
@@ -233,7 +289,9 @@ fun CodeRecordScreen(onBack: () -> Unit) {
         onShowDetails = { detail = it },
         onDismissDetails = { detail = null },
         onCopyCode = { copyCode(it) },
-        onCopySms = { copySms(it) }
+        onCopySms = { copySms(it) },
+        onSearchChange = { searchQuery = it },
+        onCompanyFilterChange = { selectedCompany = it },
     )
 
     when (style) {
@@ -248,6 +306,73 @@ fun CodeRecordScreen(onBack: () -> Unit) {
             actions = actions,
             snackbarHostState = miuixSnackbar
         )
+    }
+}
+
+@Composable
+internal fun CodeRecordFilterBar(
+    state: CodeRecordUiState,
+    actions: CodeRecordActions,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+    ) {
+        StyleTextField(
+            value = state.searchQuery,
+            onValueChange = actions.onSearchChange,
+            label = { Text(stringResource(R.string.record_search_label)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Box {
+            StyleTextButton(onClick = { expanded = true }) {
+                Text(
+                    state.selectedCompany
+                        ?: stringResource(R.string.record_filter_all_apps)
+                )
+                Icon(
+                    Icons.Rounded.ArrowDropDown,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.record_filter_all_apps)) },
+                    leadingIcon = if (state.selectedCompany == null) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        actions.onCompanyFilterChange(null)
+                        expanded = false
+                    },
+                )
+                state.appOptions.forEach { company ->
+                    DropdownMenuItem(
+                        text = { Text(company) },
+                        leadingIcon = if (state.selectedCompany == company) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            actions.onCompanyFilterChange(company)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 

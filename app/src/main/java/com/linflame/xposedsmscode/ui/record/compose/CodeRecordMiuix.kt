@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
@@ -202,6 +205,9 @@ internal fun MiuixCodeRecordScaffold(
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    item(key = "record_filter_bar") {
+                        CodeRecordFilterBar(state, actions)
+                    }
                     if (state.records.isEmpty()) {
                         item {
                             Box(
@@ -284,77 +290,100 @@ private fun MiuixRecordCard(
                 }
             ),
         cornerRadius = 20.dp,
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         colors = colors,
         onClick = onClick,
         onLongPress = onLongClick
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp),
+        ) {
             if (editing) {
                 Checkbox(
                     state = if (selected) ToggleableState.On else ToggleableState.Off,
                     onClick = onClick,
-                    modifier = Modifier.padding(end = 12.dp)
+                    modifier = Modifier.align(Alignment.CenterStart),
                 )
             }
-            SmsAppIcon(record, Modifier.padding(end = 12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = record.senderLabel(),
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = if (editing) 42.dp else 0.dp)
+                    .width(80.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SmsAppIcon(record, size = 36.dp)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = record.senderLabel(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    fontSize = 11.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            Layout(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight(),
+                content = {
                     Text(
                         text = date,
                         maxLines = 1,
                         fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
-                }
-                Spacer(modifier = Modifier.height(9.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MiuixTheme.colorScheme.secondaryContainer)
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = record.codeLabel(),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp,
-                            color = MiuixTheme.colorScheme.primary
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.click_to_copy),
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
                     if (record.hasBody()) {
                         TextButton(
                             text = stringResource(R.string.message_details),
                             onClick = onShowDetails,
                             minWidth = 0.dp,
-                            minHeight = 32.dp,
-                            insideMargin = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            minHeight = 0.dp,
+                            insideMargin = PaddingValues(0.dp),
                             colors = ButtonDefaults.textButtonColors(
                                 textColor = MiuixTheme.colorScheme.primary
                             ),
-                            textStyle = MiuixTheme.textStyles.button.copy(fontSize = 12.sp)
+                            textStyle = MiuixTheme.textStyles.button.copy(fontSize = 11.sp)
+                        )
+                    }
+                },
+            ) { measurables, constraints ->
+                val placeables = measurables.map { it.measure(Constraints()) }
+                val width = placeables.maxOfOrNull { it.width } ?: 0
+                val height = constraints.maxHeight
+                layout(width, height) {
+                    placeables.getOrNull(0)?.let { placeable ->
+                        placeable.placeRelative(
+                            width - placeable.width,
+                            height / 3 - placeable.height / 2,
+                        )
+                    }
+                    placeables.getOrNull(1)?.let { placeable ->
+                        placeable.placeRelative(
+                            width - placeable.width,
+                            2 * height / 3 - placeable.height / 2,
                         )
                     }
                 }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 16.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = record.codeLabel(),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                    color = MiuixTheme.colorScheme.primary
+                )
             }
         }
     }

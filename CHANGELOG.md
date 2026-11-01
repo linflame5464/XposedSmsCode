@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3
+
+- 参照 KernelSU 界面彻底重写，统一 Material 3 与 MIUIX 双风格，重新整理设置、记录、规则和弹窗体验
+- 新增设置、规则与验证码记录的导入导出，支持 JSON 备份和迁移
+- 新增系统应用固化：解除小米系统对第三方应用读取系统广播的限制，解决部分应用验证码延迟问题
+- 新增从最近任务隐藏等后台等功能
+- 新增验证码记录按应用筛选和关键词搜索
+
+### English
+
+- Fully rebuilt the UI around KernelSU: unified Material 3 and MIUIX styles, and reorganized settings, records, rules and dialogs
+- Added import and export for settings, rules and verification-code records, with JSON backup and migration
+- Added system-app persistence to remove Xiaomi's restriction on third-party apps reading system broadcasts and fix verification-code delays in some apps
+- Added background and privacy options such as hiding the app from recent tasks
+- Added filtering by app and keyword search for verification-code records
+
 ## 3.2
 
 - 参照 KernelSU 界面彻底重写，统一 Material 3 与 MIUIX 双风格，重新整理设置、记录、规则和弹窗体验

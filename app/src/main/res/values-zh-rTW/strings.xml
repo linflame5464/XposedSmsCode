@@ -37,7 +37,6 @@
   <string name="import_rules">匯入規則</string>
   <string name="channel_name_smscode_notification">驗證碼通知</string>
   <string name="code_notification_content">驗證碼：%s</string>
-  <string name="click_to_copy">點擊複製</string>
 
   <string name="tab_recognition">識別</string>
   <string name="tab_automation">自動化</string>
@@ -282,4 +281,7 @@
   <string name="rule_example_alnum_summary">適用於包含字母或數字的 4–8 位驗證碼</string>
   <string name="rule_example_bilibili_title">嗶哩嗶哩</string>
   <string name="rule_example_bilibili_summary">符合「【嗶哩嗶哩】驗證碼 583711」</string>
+  <string name="show_system_apps">系統應用</string>
+  <string name="record_search_label">搜尋驗證碼、簡訊或應用程式</string>
+  <string name="record_filter_all_apps">全部應用程式</string>
 </resources>

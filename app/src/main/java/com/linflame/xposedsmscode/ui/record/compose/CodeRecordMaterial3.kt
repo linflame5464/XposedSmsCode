@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
@@ -196,6 +199,9 @@ internal fun Material3CodeRecordScaffold(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item(key = "record_filter_bar") {
+                    CodeRecordFilterBar(state, actions)
+                }
                 if (state.records.isEmpty()) {
                     item {
                         Box(
@@ -268,73 +274,93 @@ private fun Material3RecordCard(
         onClick = onClick,
         onLongClick = onLongClick,
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.Top
+                .height(72.dp)
+                .padding(horizontal = 14.dp),
         ) {
             if (editing) {
                 Checkbox(
                     checked = selected,
                     onCheckedChange = null,
-                    modifier = Modifier.padding(end = 10.dp)
+                    modifier = Modifier.align(Alignment.CenterStart),
                 )
             }
-            SmsAppIcon(record, Modifier.padding(end = 12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = record.senderLabel(),
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = if (editing) 42.dp else 0.dp)
+                    .width(80.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SmsAppIcon(record, size = 36.dp)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = record.senderLabel(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Layout(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight(),
+                content = {
                     Text(
                         text = date,
                         maxLines = 1,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                Spacer(modifier = Modifier.height(9.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    ) {
-                        Text(
-                            text = record.codeLabel(),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.click_to_copy),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
                     if (record.hasBody()) {
                         TextButton(
                             onClick = onShowDetails,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.message_details),
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelSmall,
                             )
                         }
                     }
+                },
+            ) { measurables, constraints ->
+                val placeables = measurables.map { it.measure(Constraints()) }
+                val width = placeables.maxOfOrNull { it.width } ?: 0
+                val height = constraints.maxHeight
+                layout(width, height) {
+                    placeables.getOrNull(0)?.let { placeable ->
+                        placeable.placeRelative(
+                            width - placeable.width,
+                            height / 3 - placeable.height / 2,
+                        )
+                    }
+                    placeables.getOrNull(1)?.let { placeable ->
+                        placeable.placeRelative(
+                            width - placeable.width,
+                            2 * height / 3 - placeable.height / 2,
+                        )
+                    }
                 }
+            }
+            Surface(
+                modifier = Modifier.align(Alignment.Center),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            ) {
+                Text(
+                    text = record.codeLabel(),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                    fontSize = 16.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp
+                )
             }
         }
     }

@@ -56,6 +56,7 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -393,6 +394,7 @@ class CodeRulesActivity : StyledActivity() {
                     scope.launch {
                         try {
                             reloadRules()
+                            delay(500)
                         } finally {
                             refreshing = false
                         }
@@ -432,7 +434,12 @@ class CodeRulesActivity : StyledActivity() {
                 StyleIconButton(enabled = !busy && !refreshing && !editing, onClick = {
                     refreshing = true
                     scope.launch {
-                        try { reloadRules() } finally { refreshing = false }
+                        try {
+                            reloadRules()
+                            delay(500)
+                        } finally {
+                            refreshing = false
+                        }
                     }
                 }) { Icon(Icons.Rounded.Refresh, stringResource(R.string.record_action_refresh)) }
                 if (!editing) {

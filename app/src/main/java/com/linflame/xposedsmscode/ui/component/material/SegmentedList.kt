@@ -384,6 +384,7 @@ fun SegmentedListItem(
 @Composable
 fun SegmentedSwitchItem(
     icon: ImageVector? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     title: String,
     summary: String? = null,
     colors: ListItemColors = defaultSegmentedColors(),
@@ -403,7 +404,7 @@ fun SegmentedSwitchItem(
         interactionSource = interactionSource,
         colors = colors,
         headlineContent = { Text(title) },
-        leadingContent = icon?.let { { Icon(it, title) } },
+        leadingContent = leadingContent ?: icon?.let { { Icon(it, title) } },
         trailingContent = {
             ExpressiveSwitch(
                 checked = checked,

@@ -117,43 +117,62 @@ public final class SettingsBackup {
             return true;
         }
         if (expected == null) { reader.skipValue(); return false; }
-        if (expected instanceof Boolean && reader.peek() != JsonToken.BOOLEAN
-                || expected instanceof String && reader.peek() != JsonToken.STRING) {
+
+        if (expected instanceof Boolean) {
+            if (reader.peek() != JsonToken.BOOLEAN) {
+                throw new IllegalArgumentException("Invalid preference type: " + key);
+            }
+            boolean booleanValue = reader.nextBoolean();
+            importedBooleans.put(key, booleanValue);
+            editor.putBoolean(key, booleanValue);
+            return true;
+        }
+
+        if (expected instanceof String) {
+            String text;
+            if (reader.peek() == JsonToken.STRING) {
+                text = reader.nextString();
+            } else if (reader.peek() == JsonToken.NUMBER) {
+                // 旧备份可能把数字设置保存为 JSON number；按字符串配置读取。
+                text = reader.nextString();
+            } else {
+                throw new IllegalArgumentException("Invalid preference type: " + key);
+            }
+            if (PrefConst.KEY_UI_STYLE.equals(key) && !PrefConst.UI_STYLE_MIUIX.equals(text)
+                    && !PrefConst.UI_STYLE_MATERIAL3.equals(text)
+                    && !"material".equals(text)) throw new IllegalArgumentException("Invalid UI style");
+            if (PrefConst.KEY_SMSCODE_KEYWORDS.equals(key)) java.util.regex.Pattern.compile(text);
+            if (PrefConst.KEY_AUTO_INPUT_CODE_DELAY.equals(key) || PrefConst.KEY_NOTIFICATION_RETENTION_TIME.equals(key)) {
+                double number = Double.parseDouble(text);
+                if (!Double.isFinite(number) || number < 0) throw new IllegalArgumentException("Invalid duration");
+            }
+            editor.putString(key, text);
+            return true;
+        }
+
+        if (reader.peek() != JsonToken.NUMBER) {
             throw new IllegalArgumentException("Invalid preference type: " + key);
         }
-        switch (reader.peek()) {
-            case BOOLEAN:
-                boolean booleanValue = reader.nextBoolean();
-                importedBooleans.put(key, booleanValue);
-                editor.putBoolean(key, booleanValue);
-                return true;
-            case STRING:
-                String text = reader.nextString();
-                if (PrefConst.KEY_UI_STYLE.equals(key) && !PrefConst.UI_STYLE_MIUIX.equals(text)
-                        && !PrefConst.UI_STYLE_MATERIAL3.equals(text)
-                        && !"material".equals(text)) throw new IllegalArgumentException("Invalid UI style");
-                if (PrefConst.KEY_SMSCODE_KEYWORDS.equals(key)) java.util.regex.Pattern.compile(text);
-                if (PrefConst.KEY_AUTO_INPUT_CODE_DELAY.equals(key) || PrefConst.KEY_NOTIFICATION_RETENTION_TIME.equals(key)) {
-                    double number = Double.parseDouble(text);
-                    if (!Double.isFinite(number) || number < 0) throw new IllegalArgumentException("Invalid duration");
-                }
-                editor.putString(key, text);
-                return true;
-            case NUMBER: {
-                String number = reader.nextString();
-                if (number.contains(".")) {
-                    editor.putFloat(key, Float.parseFloat(number));
-                } else if (number.length() > 9) {
-                    editor.putLong(key, Long.parseLong(number));
-                } else {
-                    editor.putInt(key, Integer.parseInt(number));
-                }
-                return true;
+        String number = reader.nextString();
+        if (expected instanceof Integer) {
+            if (number.contains(".") || number.contains("e") || number.contains("E")) {
+                throw new IllegalArgumentException("Invalid integer preference: " + key);
             }
-            default:
-                reader.skipValue();
-                return false;
+            editor.putInt(key, Integer.parseInt(number));
+        } else if (expected instanceof Long) {
+            if (number.contains(".") || number.contains("e") || number.contains("E")) {
+                throw new IllegalArgumentException("Invalid long preference: " + key);
+            }
+            editor.putLong(key, Long.parseLong(number));
+        } else if (expected instanceof Float) {
+            float value = Float.parseFloat(number);
+            if (!Float.isFinite(value)) throw new IllegalArgumentException("Invalid float preference: " + key);
+            editor.putFloat(key, value);
+        } else {
+            reader.skipValue();
+            return false;
         }
+        return true;
     }
 
     private static SharedPreferences getPreferences(Context context) {

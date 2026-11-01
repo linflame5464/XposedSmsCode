@@ -34,7 +34,11 @@ internal object AppIconResolver {
             companyToPackage[normalizedCompany] = resolved
             resolved
         } ?: return null
+        return loadPackageIcon(context, packageName)
+    }
 
+    fun loadPackageIcon(context: Context, packageName: String?): ImageBitmap? {
+        if (packageName.isNullOrBlank()) return null
         synchronized(lock) {
             if (iconCache.containsKey(packageName)) {
                 return iconCache[packageName]
