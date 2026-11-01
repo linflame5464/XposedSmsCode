@@ -8,7 +8,6 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.linflame.xposedsmscode.BuildConfig;
-import com.linflame.xposedsmscode.common.constant.PrefConst;
 import com.linflame.xposedsmscode.common.utils.XLog;
 import com.linflame.xposedsmscode.common.utils.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;

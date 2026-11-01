@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.PreferenceRules
 import com.linflame.xposedsmscode.common.utils.SystemAppModule
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion

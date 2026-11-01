@@ -6,44 +6,67 @@ import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.common.utils.AppIconRuleStore
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.PreferenceRules
+import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
+import com.linflame.xposedsmscode.feature.backup.AllDataBackup
 import com.linflame.xposedsmscode.feature.backup.CodeRecordsBackup
 import com.linflame.xposedsmscode.feature.backup.SettingsBackup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeDialog
+import com.linflame.xposedsmscode.ui.compose.StyleDialog
+import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.record.compose.ComposeCodeRecordActivity
 import com.linflame.xposedsmscode.ui.screen.notification.hasNotificationPermission
+import com.linflame.xposedsmscode.ui.screen.settings.SimCardManagementActivity
+import com.linflame.xposedsmscode.ui.screen.settings.WebDavSettingsActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private enum class BackupScope { SETTINGS, RECORDS, ALL }
 
 @Composable
 fun DataScreen(
@@ -82,15 +105,31 @@ fun DataScreen(
             notify(context.getString(R.string.import_notification_permission_granted))
         }
     }
-    val exportSettings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runBackup({ context.getString(R.string.operation_success) }) {
-            SettingsBackup.exportSettings(context, uri)
+    var pendingScope by remember { mutableStateOf(BackupScope.ALL) }
+    var backupMenu by remember { mutableStateOf(false) }
+    var restoreMenu by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runBackup({ context.getString(R.string.operation_success) }) {
+            when (pendingScope) {
+                BackupScope.SETTINGS -> SettingsBackup.exportSettings(context, uri)
+                BackupScope.RECORDS -> CodeRecordsBackup.exportRecords(context, uri)
+                BackupScope.ALL -> AllDataBackup.exportAll(context, uri)
+            }
         }
     }
-    val importSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runBackup(
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runBackup(
             successMessage = {
-                val needsPermission = prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) &&
+                val needsPermission = pendingScope != BackupScope.RECORDS &&
+                        prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) &&
                         prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
                         !hasNotificationPermission(context)
                 if (needsPermission) {
@@ -101,24 +140,37 @@ fun DataScreen(
                 }
             },
             operation = {
-                (SettingsBackup.importSettings(context, uri) >= 0).also {
-                    if (it) {
-                        PrefSyncUtils.broadcastPreferences(context)
-                        applyLauncherIconVisibility(context)
-                    }
+                val success = when (pendingScope) {
+                    BackupScope.SETTINGS -> SettingsBackup.importSettings(context, uri) >= 0
+                    BackupScope.RECORDS -> CodeRecordsBackup.importRecords(context, uri) >= 0
+                    BackupScope.ALL -> AllDataBackup.importAll(context, uri) >= 0
                 }
+                if (success && pendingScope != BackupScope.RECORDS) {
+                    PrefSyncUtils.broadcastPreferences(context)
+                    applyLauncherIconVisibility(context)
+                    AppIconRuleStore.applyToRecords(context)
+                    SimCardDataBinder.bindExisting(context)
+                }
+                success
             }
         )
     }
-    val exportRecords = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runBackup({ context.getString(R.string.operation_success) }) {
-            CodeRecordsBackup.exportRecords(context, uri)
+
+    fun startBackup(scope: BackupScope) {
+        pendingScope = scope
+        backupMenu = false
+        val name = when (scope) {
+            BackupScope.SETTINGS -> "xposedsmscode-settings.json"
+            BackupScope.RECORDS -> "xposedsmscode-records.json"
+            BackupScope.ALL -> "xposedsmscode-all.json"
         }
+        exportLauncher.launch(name)
     }
-    val importRecords = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runBackup({ context.getString(R.string.operation_success) }) {
-            CodeRecordsBackup.importRecords(context, uri) >= 0
-        }
+
+    fun startRestore(scope: BackupScope) {
+        pendingScope = scope
+        restoreMenu = false
+        importLauncher.launch(arrayOf("application/json", "*/*"))
     }
 
     SettingsScaffold(
@@ -152,33 +204,43 @@ fun DataScreen(
                         icon = Icons.Rounded.History,
                         onClick = { ComposeCodeRecordActivity.start(context) },
                     ),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.sim_management_title),
+                        summary = stringResource(R.string.sim_management_summary),
+                        icon = Icons.Rounded.Phone,
+                        onClick = { SimCardManagementActivity.start(context) },
+                    ),
                 )
             ),
             SettingsGroup(
                 entries = listOf(
+                    SettingsEntry.Custom {
+                        BackupEntryRow(
+                            icon = Icons.Rounded.Save,
+                            title = stringResource(R.string.backup_data_title),
+                            summary = stringResource(R.string.backup_data_summary),
+                            onClick = {
+                                restoreMenu = false
+                                backupMenu = true
+                            },
+                        )
+                    },
+                    SettingsEntry.Custom {
+                        BackupEntryRow(
+                            icon = Icons.Rounded.Restore,
+                            title = stringResource(R.string.restore_data_title),
+                            summary = stringResource(R.string.restore_data_summary),
+                            onClick = {
+                                backupMenu = false
+                                restoreMenu = true
+                            },
+                        )
+                    },
                     SettingsEntry.Link(
-                        title = stringResource(R.string.export_settings_title),
-                        summary = stringResource(R.string.export_settings_summary),
-                        icon = Icons.Rounded.Save,
-                        onClick = { exportSettings.launch("xposedsmscode-settings.json") },
-                    ),
-                    SettingsEntry.Link(
-                        title = stringResource(R.string.import_settings_title),
-                        summary = stringResource(R.string.import_settings_summary),
-                        icon = Icons.Rounded.Restore,
-                        onClick = { importSettings.launch(arrayOf("application/json", "*/*")) },
-                    ),
-                    SettingsEntry.Link(
-                        title = stringResource(R.string.export_records_title),
-                        summary = stringResource(R.string.export_records_summary),
-                        icon = Icons.Rounded.FileDownload,
-                        onClick = { exportRecords.launch("xposedsmscode-records.json") },
-                    ),
-                    SettingsEntry.Link(
-                        title = stringResource(R.string.import_records_title),
-                        summary = stringResource(R.string.import_records_summary),
-                        icon = Icons.Rounded.FileUpload,
-                        onClick = { importRecords.launch(arrayOf("application/json", "*/*")) },
+                        title = stringResource(R.string.webdav_title),
+                        summary = stringResource(R.string.webdav_summary),
+                        icon = Icons.Rounded.Cloud,
+                        onClick = { WebDavSettingsActivity.start(context) },
                     ),
                 )
             ),
@@ -205,9 +267,110 @@ fun DataScreen(
         )
     )
 
+    if (backupMenu) {
+        BackupScopeDialog(
+            title = stringResource(R.string.backup_data_title),
+            description = stringResource(R.string.backup_data_summary),
+            onDismiss = { backupMenu = false },
+            onSelected = { startBackup(it) },
+        )
+    }
+    if (restoreMenu) {
+        BackupScopeDialog(
+            title = stringResource(R.string.restore_data_title),
+            description = stringResource(R.string.restore_data_summary),
+            onDismiss = { restoreMenu = false },
+            onSelected = { startRestore(it) },
+        )
+    }
+
     if (showPrivacy) {
         PrivacyNoticeDialog(context) { showPrivacy = false }
     }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BackupEntryRow(
+    icon: ImageVector,
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun BackupScopeDialog(
+    title: String,
+    description: String,
+    onDismiss: () -> Unit,
+    onSelected: (BackupScope) -> Unit,
+) {
+    StyleDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                StyleTextButton(
+                    onClick = { onSelected(BackupScope.SETTINGS) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.backup_scope_settings))
+                }
+                StyleTextButton(
+                    onClick = { onSelected(BackupScope.RECORDS) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.backup_scope_records))
+                }
+                StyleTextButton(
+                    onClick = { onSelected(BackupScope.ALL) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.backup_scope_all))
+                }
+            }
+        },
+        confirmButton = {
+            StyleTextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 private fun applyLauncherIconVisibility(context: Context) {

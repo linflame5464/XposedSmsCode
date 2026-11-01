@@ -13,23 +13,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,27 +33,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -69,7 +55,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 val LocalListItemShapes = compositionLocalOf<ListItemShapes?> { null }
@@ -254,18 +239,6 @@ fun SegmentedColumn(
     }
 }
 
-@Composable
-fun SegmentedItem(
-    index: Int,
-    count: Int,
-    content: @Composable () -> Unit,
-) {
-    CompositionLocalProvider(
-        LocalListItemShapes provides defaultSingleSegmentedShape(index, count),
-    ) {
-        content()
-    }
-}
 
 @Composable
 fun SegmentedItemContainer(
@@ -493,161 +466,4 @@ fun SegmentedDropdownItem(
     }
 }
 
-@Composable
-fun SegmentedRadioItem(
-    title: String,
-    summary: String? = null,
-    colors: ListItemColors = defaultSegmentedColors(),
-    selected: Boolean,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val haptic = LocalHapticFeedback.current
-
-    SegmentedListItem(
-        selected = selected,
-        onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-            onClick()
-        },
-        enabled = enabled,
-        colors = colors,
-        headlineContent = { Text(title) },
-        leadingContent = {
-            RadioButton(
-                selected = selected,
-                onClick = null,
-                enabled = enabled
-            )
-        },
-        supportingContent = summary?.let { { Text(it) } }
-    )
-}
-
-@Composable
-fun SegmentedCheckboxItem(
-    title: String,
-    summary: String? = null,
-    colors: ListItemColors = defaultSegmentedColors(),
-    checked: Boolean,
-    enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-
-    SegmentedListItem(
-        checked = checked,
-        onCheckedChange = {
-            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-            onCheckedChange(it)
-        },
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        headlineContent = { Text(title) },
-        leadingContent = {
-            Checkbox(
-                checked = checked,
-                enabled = enabled,
-                onCheckedChange = null,
-                interactionSource = interactionSource,
-                modifier = Modifier.size(24.dp)
-            )
-        },
-        supportingContent = summary?.let { { Text(it) } }
-    )
-}
-
-@Composable
-fun SegmentedTextField(
-    modifier: Modifier = Modifier,
-    label: String = "",
-    value: String,
-    onValueChange: (String) -> Unit,
-    enabled: Boolean = true,
-    readOnly: Boolean = false,
-    colors: ListItemColors = defaultSegmentedColors(),
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    singleLine: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    minLines: Int = 1,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    onTextLayout: (TextLayoutResult) -> Unit = {},
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    cursorBrush: Brush = SolidColor(colorScheme.primary),
-    placeholder: @Composable (() -> Unit)? = { Text("-") },
-    leadingContent: @Composable (() -> Unit)? = null,
-    trailingContent: @Composable (() -> Unit)? = null,
-    supportingContent: @Composable (() -> Unit)? = null,
-    isError: Boolean = false
-) {
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val coroutineScope = rememberCoroutineScope()
-    val focusRequester = remember { FocusRequester() }
-
-    SegmentedListItem(
-        modifier = modifier
-            .bringIntoViewRequester(bringIntoViewRequester)
-            .focusRequester(focusRequester),
-        colors = colors,
-        onClick = { focusRequester.requestFocus() },
-        leadingContent = leadingContent,
-        supportingContent = supportingContent,
-        trailingContent = trailingContent,
-        headlineContent = {
-            Column {
-                if (label.isNotEmpty()) {
-                    Text(text = label, color = if (isError) colorScheme.error else colors.contentColor)
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onFocusChanged {
-                            if (it.isFocused) {
-                                coroutineScope.launch {
-                                    bringIntoViewRequester.bringIntoView()
-                                }
-                            }
-                        },
-                    enabled = enabled,
-                    readOnly = readOnly,
-                    textStyle = textStyle.copy(
-                        colors.supportingContentColor,
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                        lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
-                    ),
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    singleLine = singleLine,
-                    maxLines = maxLines,
-                    minLines = minLines,
-                    visualTransformation = visualTransformation,
-                    onTextLayout = onTextLayout,
-                    interactionSource = interactionSource,
-                    cursorBrush = cursorBrush,
-                    decorationBox = { innerTextField ->
-                        if (value.isEmpty() && placeholder != null) {
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                CompositionLocalProvider(
-                                    LocalContentColor provides colors.supportingContentColor
-                                ) {
-                                    ProvideTextStyle(value = MaterialTheme.typography.bodyMedium) {
-                                        placeholder()
-                                    }
-                                }
-                            }
-                        }
-                        innerTextField()
-                    }
-                )
-            }
-        }
-    )
-}
 

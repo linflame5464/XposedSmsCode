@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 13+ 由 App 自身发送验证码通知需要该权限（运行时申请） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -25,6 +27,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/AppNoActionBarTheme"
         tools:ignore="GoogleAppIndexingWarning,UnusedAttribute">
 
@@ -77,6 +80,25 @@
             android:name="com.linflame.xposedsmscode.ui.screen.settings.SponsorActivity"
             android:exported="false"
             android:label="@string/donation_title" />
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.screen.settings.SimCardManagementActivity"
+            android:exported="false"
+            android:label="@string/sim_management_title" />
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.screen.settings.WebDavSettingsActivity"
+            android:exported="false"
+            android:label="@string/webdav_title" />
+
+        <activity
+            android:name="com.linflame.xposedsmscode.ui.record.compose.RecordCleanupActivity"
+            android:exported="false"
+            android:label="@string/record_cleanup_title" />
+
+        <receiver
+            android:name="com.linflame.xposedsmscode.feature.backup.WebDavSyncReceiver"
+            android:exported="false" />
 
         <activity
             android:name="com.linflame.xposedsmscode.ui.rule.CodeRulesActivity"

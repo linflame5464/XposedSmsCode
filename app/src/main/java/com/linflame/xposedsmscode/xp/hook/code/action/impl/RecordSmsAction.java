@@ -43,6 +43,11 @@ public class RecordSmsAction extends CallableAction {
             values.put(SmsMsgDao.Properties.Date.columnName, smsMsg.getDate());
             values.put(SmsMsgDao.Properties.Sender.columnName, smsMsg.getSender());
             values.put(SmsMsgDao.Properties.SmsCode.columnName, smsMsg.getSmsCode());
+            values.put(SmsMsgDao.Properties.SimSlot.columnName, smsMsg.getSimSlot());
+            values.put(SmsMsgDao.Properties.SubId.columnName, smsMsg.getSubId());
+            values.put(SmsMsgDao.Properties.SimNumber.columnName, smsMsg.getSimNumber());
+            values.put(SmsMsgDao.Properties.Favorite.columnName, smsMsg.isFavorite() ? 1 : 0);
+            values.put(SmsMsgDao.Properties.IconPackage.columnName, smsMsg.getIconPackage());
 
             Context ctx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
             if (ctx == null) return;

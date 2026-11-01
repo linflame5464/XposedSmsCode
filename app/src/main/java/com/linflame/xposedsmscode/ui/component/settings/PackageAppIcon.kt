@@ -1,7 +1,6 @@
 package com.linflame.xposedsmscode.ui.component.settings
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -44,8 +43,7 @@ fun PackageAppIcon(
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(11.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer),
+            .clip(RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = icon

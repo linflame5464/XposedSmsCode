@@ -28,6 +28,11 @@ public class SmsMsgDao extends AbstractDao<SmsMsg, Long> {
         public final static Property Date = new Property(3, long.class, "date", false, "DATE");
         public final static Property Company = new Property(4, String.class, "company", false, "COMPANY");
         public final static Property SmsCode = new Property(5, String.class, "smsCode", false, "SMS_CODE");
+        public final static Property SimSlot = new Property(6, Integer.class, "simSlot", false, "SIM_SLOT");
+        public final static Property SubId = new Property(7, Integer.class, "subId", false, "SUB_ID");
+        public final static Property SimNumber = new Property(8, String.class, "simNumber", false, "SIM_NUMBER");
+        public final static Property Favorite = new Property(9, boolean.class, "favorite", false, "FAVORITE");
+        public final static Property IconPackage = new Property(10, String.class, "iconPackage", false, "ICON_PACKAGE");
     }
 
 
@@ -48,7 +53,12 @@ public class SmsMsgDao extends AbstractDao<SmsMsg, Long> {
                 "\"BODY\" TEXT," + // 2: body
                 "\"DATE\" INTEGER NOT NULL ," + // 3: date
                 "\"COMPANY\" TEXT," + // 4: company
-                "\"SMS_CODE\" TEXT);"); // 5: smsCode
+                "\"SMS_CODE\" TEXT," + // 5: smsCode
+                "\"SIM_SLOT\" INTEGER," + // 6: simSlot
+                "\"SUB_ID\" INTEGER," + // 7: subId
+                "\"SIM_NUMBER\" TEXT," + // 8: simNumber
+                "\"FAVORITE\" INTEGER NOT NULL DEFAULT 0," + // 9: favorite
+                "\"ICON_PACKAGE\" TEXT);"); // 10: iconPackage
     }
 
     /** Drops the underlying database table. */
@@ -86,6 +96,15 @@ public class SmsMsgDao extends AbstractDao<SmsMsg, Long> {
         if (smsCode != null) {
             stmt.bindString(6, smsCode);
         }
+        Integer simSlot = entity.getSimSlot();
+        if (simSlot != null) stmt.bindLong(7, simSlot);
+        Integer subId = entity.getSubId();
+        if (subId != null) stmt.bindLong(8, subId);
+        String simNumber = entity.getSimNumber();
+        if (simNumber != null) stmt.bindString(9, simNumber);
+        stmt.bindLong(10, entity.isFavorite() ? 1L : 0L);
+        String iconPackage = entity.getIconPackage();
+        if (iconPackage != null) stmt.bindString(11, iconPackage);
     }
 
     @Override
@@ -117,6 +136,15 @@ public class SmsMsgDao extends AbstractDao<SmsMsg, Long> {
         if (smsCode != null) {
             stmt.bindString(6, smsCode);
         }
+        Integer simSlot = entity.getSimSlot();
+        if (simSlot != null) stmt.bindLong(7, simSlot);
+        Integer subId = entity.getSubId();
+        if (subId != null) stmt.bindLong(8, subId);
+        String simNumber = entity.getSimNumber();
+        if (simNumber != null) stmt.bindString(9, simNumber);
+        stmt.bindLong(10, entity.isFavorite() ? 1L : 0L);
+        String iconPackage = entity.getIconPackage();
+        if (iconPackage != null) stmt.bindString(11, iconPackage);
     }
 
     @Override
@@ -132,7 +160,12 @@ public class SmsMsgDao extends AbstractDao<SmsMsg, Long> {
             cursor.isNull(offset + 2) ? null : cursor.getString(offset + 2), // body
             cursor.getLong(offset + 3), // date
             cursor.isNull(offset + 4) ? null : cursor.getString(offset + 4), // company
-            cursor.isNull(offset + 5) ? null : cursor.getString(offset + 5) // smsCode
+            cursor.isNull(offset + 5) ? null : cursor.getString(offset + 5), // smsCode
+            cursor.isNull(offset + 6) ? null : cursor.getInt(offset + 6), // simSlot
+            cursor.isNull(offset + 7) ? null : cursor.getInt(offset + 7), // subId
+            cursor.isNull(offset + 8) ? null : cursor.getString(offset + 8), // simNumber
+            cursor.getInt(offset + 9) != 0, // favorite
+            cursor.isNull(offset + 10) ? null : cursor.getString(offset + 10) // iconPackage
         );
         return entity;
     }
@@ -145,6 +178,11 @@ public class SmsMsgDao extends AbstractDao<SmsMsg, Long> {
         entity.setDate(cursor.getLong(offset + 3));
         entity.setCompany(cursor.isNull(offset + 4) ? null : cursor.getString(offset + 4));
         entity.setSmsCode(cursor.isNull(offset + 5) ? null : cursor.getString(offset + 5));
+        entity.setSimSlot(cursor.isNull(offset + 6) ? null : cursor.getInt(offset + 6));
+        entity.setSubId(cursor.isNull(offset + 7) ? null : cursor.getInt(offset + 7));
+        entity.setSimNumber(cursor.isNull(offset + 8) ? null : cursor.getString(offset + 8));
+        entity.setFavorite(cursor.getInt(offset + 9) != 0);
+        entity.setIconPackage(cursor.isNull(offset + 10) ? null : cursor.getString(offset + 10));
      }
     
     @Override

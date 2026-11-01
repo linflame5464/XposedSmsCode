@@ -1,12 +1,9 @@
 package com.linflame.xposedsmscode.common.utils;
 
 import android.annotation.SuppressLint;
-import android.content.Context;
 import android.os.Environment;
 
 import java.io.File;
-
-import androidx.core.content.ContextCompat;
 
 import com.linflame.xposedsmscode.BuildConfig;
 
@@ -22,52 +19,6 @@ public class StorageUtils {
     public static boolean isSDCardMounted() {
         String state = Environment.getExternalStorageState();
         return Environment.MEDIA_MOUNTED.equals(state);
-    }
-
-    /**
-     * 获取日志路径
-     */
-    public static File getLogDir(Context context) {
-        if (isSDCardMounted()) {
-            return context.getExternalFilesDir("log");
-        } else {
-            return new File(context.getFilesDir(), "log");
-        }
-    }
-
-    /**
-     * 获取Crash日志路径
-     */
-    public static File getCrashLogDir(Context context) {
-        if (isSDCardMounted()) {
-            return context.getExternalFilesDir("crash");
-        } else {
-            return new File(context.getFilesDir(), "crash");
-        }
-    }
-
-    /**
-     * Get sdcard directory
-     *
-     * @return SD card directory
-     */
-    public static File getSDCardDir() {
-        return Environment.getExternalStorageDirectory();
-    }
-
-    /**
-     * get sdcard public documents directory
-     *
-     * @return SD card public documents directory
-     */
-    public static File getPublicDocumentsDir() {
-        return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
-    }
-
-    public static File getSharedPreferencesFile(Context context, String preferencesName) {
-        File dataDir = ContextCompat.getDataDir(context);
-        File prefsDir = new File(dataDir, "shared_prefs");
-        return new File(prefsDir, preferencesName + ".xml");
     }
 
     /**
@@ -123,25 +74,6 @@ public class StorageUtils {
             file.setExecutable(true, false);
             file.setWritable(true, false);
             file.setReadable(true, false);
-            file = file.getParentFile();
-            if (file == null) {
-                break;
-            }
-        }
-    }
-
-    /**
-     * Set file world readable
-     */
-    @SuppressLint("SetWorldReadable")
-    public static void setFileWorldReadable(File file, int parentDepth) {
-        if (!file.exists()) {
-            return;
-        }
-
-        for (int i = 0; i < parentDepth; i++) {
-            file.setReadable(true, false);
-            file.setExecutable(true, false);
             file = file.getParentFile();
             if (file == null) {
                 break;

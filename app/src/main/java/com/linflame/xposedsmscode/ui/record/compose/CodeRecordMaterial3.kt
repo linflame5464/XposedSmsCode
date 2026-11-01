@@ -23,7 +23,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,13 +47,18 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,17 +69,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.common.utils.SimSlotUtils
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveDialog
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold
 import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
 import com.linflame.xposedsmscode.ui.component.material.expressiveTopAppBarColors
+import com.linflame.xposedsmscode.ui.theme.LocalColorMode
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Messages
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,6 +96,8 @@ internal fun Material3CodeRecordScaffold(
     val detailFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     val title = if (state.editing) {
         stringResource(R.string.record_selected_count, state.selectedIds.size)
+    } else if (state.favoritesOnly) {
+        stringResource(R.string.favorites_folder)
     } else {
         stringResource(R.string.smscode_records)
     }
@@ -94,6 +109,7 @@ internal fun Material3CodeRecordScaffold(
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val haptic = LocalHapticFeedback.current
+    var overflowExpanded by remember { mutableStateOf(false) }
     ExpressiveScaffold(
         topBar = {
             LargeFlexibleTopAppBar(
@@ -120,58 +136,105 @@ internal fun Material3CodeRecordScaffold(
                     )
                 },
                 actions = {
-                    if (state.editing) {
-                        IconButton(
-                            onClick = actions.onToggleSelectAll,
-                            enabled = state.records.isNotEmpty()
-                        ) {
+                    Box {
+                        IconButton(onClick = { overflowExpanded = true }) {
                             Icon(
-                                imageVector = MiuixIcons.SelectAll,
-                                contentDescription = if (state.allSelected) {
-                                    stringResource(R.string.record_action_deselect_all)
-                                } else {
-                                    stringResource(R.string.action_select_all)
-                                }
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.record_action_more),
                             )
                         }
-                        IconButton(
-                            onClick = actions.onDelete,
-                            enabled = state.selectedIds.isNotEmpty()
+                        DropdownMenu(
+                            expanded = overflowExpanded,
+                            onDismissRequest = { overflowExpanded = false },
                         ) {
-                            Icon(
-                                imageVector = MiuixIcons.Delete,
-                                contentDescription = stringResource(R.string.action_delete),
-                                tint = if (state.selectedIds.isNotEmpty()) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                        IconButton(onClick = actions.onExitEdit) {
-                            Icon(
-                                imageVector = MiuixIcons.Close,
-                                contentDescription = stringResource(R.string.record_action_close)
-                            )
-                        }
-                    } else {
-                        IconButton(
-                            onClick = actions.onRefresh,
-                            enabled = !state.isRefreshing
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Refresh,
-                                contentDescription = stringResource(R.string.record_action_refresh)
-                            )
-                        }
-                        IconButton(
-                            onClick = actions.onEnterEdit,
-                            enabled = state.records.isNotEmpty()
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.SelectAll,
-                                contentDescription = stringResource(R.string.record_action_edit)
-                            )
+                            if (state.editing) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (state.allSelected) R.string.record_action_deselect_all
+                                                else R.string.action_select_all
+                                            )
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.SelectAll, contentDescription = null)
+                                    },
+                                    enabled = state.records.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onToggleSelectAll()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_assign_card)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Phone, contentDescription = null)
+                                    },
+                                    enabled = state.selectedIds.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onAssignSim()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_delete_selected)) },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.Delete, contentDescription = null)
+                                    },
+                                    enabled = state.selectedIds.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onDelete()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_exit_edit)) },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.Close, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onExitEdit()
+                                    },
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.favorites_folder)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (state.favoritesOnly) Icons.Rounded.Star
+                                            else Icons.Rounded.StarBorder,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onToggleFavoritesView()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_clear_records)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onCleanup()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_batch_select)) },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.SelectAll, contentDescription = null)
+                                    },
+                                    enabled = state.records.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onEnterEdit()
+                                    },
+                                )
+                            }
                         }
                     }
                 },
@@ -262,9 +325,16 @@ private fun Material3RecordCard(
     onLongClick: () -> Unit,
     onShowDetails: () -> Unit
 ) {
+    val monet = LocalColorMode.current >= 3
     val containerColor = when {
         selected -> MaterialTheme.colorScheme.primaryContainer
+        monet -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
         else -> MaterialTheme.colorScheme.surfaceBright
+    }
+    val simLabel = if (record.simSlot != null) {
+        SimSlotUtils.label(LocalContext.current, record.simSlot)
+    } else {
+        ""
     }
 
     com.linflame.xposedsmscode.ui.component.material.TonalCard(
@@ -277,7 +347,7 @@ private fun Material3RecordCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .height(if (record.simSlot == null) 72.dp else 84.dp)
                 .padding(horizontal = 14.dp),
         ) {
             if (editing) {
@@ -304,6 +374,17 @@ private fun Material3RecordCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (simLabel.isNotEmpty()) {
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        text = simLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Layout(
                 modifier = Modifier
@@ -311,19 +392,18 @@ private fun Material3RecordCard(
                     .fillMaxHeight(),
                 content = {
                     Text(
-                        text = date,
+                        text = if (record.isFavorite()) "★ $date" else date,
                         maxLines = 1,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (record.hasBody()) {
-                        TextButton(
-                            onClick = onShowDetails,
-                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                        ) {
+                        IconButton(onClick = onShowDetails) {
                             Text(
-                                text = stringResource(R.string.message_details),
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "⋯",
+                                fontSize = 20.sp,
+                                lineHeight = 18.sp,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -406,45 +486,65 @@ private fun Material3RecordDetailsDialog(
     ExpressiveDialog(
         onDismissRequest = onDismiss,
         title = {
-            Column {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
                     text = record.senderLabel(),
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = date,
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
+                val simRemark = if (record.simSlot != null) {
+                    SimSlotUtils.label(LocalContext.current, record.simSlot)
+                } else {
+                    ""
+                }
+                if (simRemark.isNotEmpty()) {
+                    Text(
+                        text = simRemark,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         },
         text = {
             Column(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ) {
-                    Text(
-                        text = record.codeLabel(),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                }
+                Text(
+                    text = record.codeLabel(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                )
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = record.body.orEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyMedium,
-                    lineHeight = 22.sp
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Start,
                 )
             }
         },

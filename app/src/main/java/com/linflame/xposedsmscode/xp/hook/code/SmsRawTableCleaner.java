@@ -4,7 +4,6 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
@@ -12,9 +11,7 @@ import android.provider.Telephony;
 import android.telephony.SmsMessage;
 import android.text.TextUtils;
 
-import com.linflame.xposedsmscode.common.utils.SmsCodeUtils;
 import com.linflame.xposedsmscode.common.utils.XLog;
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -33,8 +30,9 @@ import java.util.List;
  * <ol>
  *     <li>拦截成功时，按系统自己给出的删除条件（{@code mDeleteWhere}）删除 raw 记录；</li>
  *     <li>条件拿不到（部分 ROM 改了字段名）时，按短信内容在 raw 表里兜底匹配删除；</li>
- *     <li>手机进程启动时，扫一遍 raw 表，把上一版本残留下来的验证码短信先清掉，
- *     避免它们被系统重新派发。</li>
+ *     <li>手机进程启动时以及最多每 24 小时清理一次 3 天前的 raw 表记录，
+ *     避免 raw 表长期积累；已经处理过的短信由 {@link ProcessedSmsStore}
+ *     指纹跳过，不再按验证码内容提前删除。</li>
  * </ol>
  *
  * <p>注意：这里只使用普通的反射与 ContentResolver，不依赖 Xposed API，
@@ -58,15 +56,11 @@ public final class SmsRawTableCleaner {
     /** 按内容兜底匹配时，raw 行文本短于该长度则要求完全相等，避免误删 */
     private static final int MIN_FUZZY_BODY_LENGTH = 6;
 
-    /**
-     * 开机清理时只处理“收到超过这么久”的记录：刚开机时真正正在接收的短信
-     * （例如关机期间到达、开机后马上派发的）留给正常的拦截流程处理，
-     * 避免把还没提取过的验证码直接删掉。
-     */
-    private static final long PENDING_GRACE_MS = 60 * 1000L;
-
-    private static final Object STARTUP_LOCK = new Object();
-    private static boolean sStartupSweepDone = false;
+    /** raw 表只保留最近 3 天，避免长期积累 */
+    private static final long RAW_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000;
+    private static final long RAW_CLEAN_INTERVAL_MS = 24L * 60 * 60 * 1000;
+    private static final Object RAW_CLEAN_LOCK = new Object();
+    private static long sLastRawCleanMs = 0L;
 
     private SmsRawTableCleaner() {
     }
@@ -115,29 +109,21 @@ public final class SmsRawTableCleaner {
     }
 
     // ---------------------------------------------------------------------
-    // 2. 手机进程启动时清理历史遗留数据（阻止开机重放）
+    // 2. 定期清理 raw 表历史数据（不按验证码特征删除）
     // ---------------------------------------------------------------------
 
     /**
-     * 手机进程启动时清理 raw 表中残留的验证码短信。
-     *
-     * <p>只清理“能被识别为验证码短信”的记录，其它待派发短信保持原样，
-     * 因此不会影响普通短信的正常接收；并且仅在“拦截验证码短信”打开时执行。</p>
-     *
-     * @return 被清理的记录数
+     * 只删除 3 天前的 raw 表记录，保留最近尚未派发的短信。
+     * 已处理短信的去重由 {@link ProcessedSmsStore} 指纹负责，不再按内容删除。
      */
-    public static int purgePendingCodeSms(Context context, SharedPreferences sp) {
-        if (context == null || sp == null) {
-            return 0;
-        }
-        if (!XSPUtils.blockSmsEnabled(sp)) {
-            return 0;
-        }
-        // 每个进程只扫一次；清理失败时保持未完成状态，下次调用可以重试
-        synchronized (STARTUP_LOCK) {
-            if (sStartupSweepDone) {
+    public static int purgeOldRawRows(Context context) {
+        if (context == null) return 0;
+        long now = System.currentTimeMillis();
+        synchronized (RAW_CLEAN_LOCK) {
+            if (now - sLastRawCleanMs < RAW_CLEAN_INTERVAL_MS) {
                 return 0;
             }
+            sLastRawCleanMs = now;
         }
 
         int rows = 0;
@@ -145,56 +131,30 @@ public final class SmsRawTableCleaner {
         try {
             ContentResolver resolver = context.getContentResolver();
             List<String> ids = new ArrayList<>();
-            long staleBefore = System.currentTimeMillis() - PENDING_GRACE_MS;
-
-            Cursor cursor = queryRawRows(resolver, new String[]{COL_ID, COL_ADDRESS, COL_BODY, COL_DATE});
+            long before = now - RAW_MAX_AGE_MS;
+            Cursor cursor = queryRawRows(resolver, new String[]{COL_ID, COL_DATE});
             if (cursor != null) {
                 try {
                     int idIndex = cursor.getColumnIndex(COL_ID);
-                    int bodyIndex = cursor.getColumnIndex(COL_BODY);
                     int dateIndex = cursor.getColumnIndex(COL_DATE);
                     while (cursor.moveToNext()) {
-                        String body = bodyIndex >= 0 ? cursor.getString(bodyIndex) : null;
-                        if (TextUtils.isEmpty(body)) {
-                            continue;
-                        }
-                        if (dateIndex >= 0) {
-                            long date = cursor.getLong(dateIndex);
-                            if (date > staleBefore) {
-                                // 刚收到的短信，交给正常的拦截流程处理
-                                continue;
-                            }
-                        }
-                        String code;
-                        try {
-                            code = SmsCodeUtils.parseSmsCodeIfExists(context, body, sp);
-                        } catch (Throwable t) {
-                            continue;
-                        }
-                        if (TextUtils.isEmpty(code)) {
-                            continue;
-                        }
+                        if (dateIndex < 0) continue;
+                        long date = cursor.getLong(dateIndex);
+                        if (date > 0 && date < 100000000000L) date *= 1000L;
+                        if (date <= 0 || date >= before) continue;
                         String id = idIndex >= 0 ? cursor.getString(idIndex) : null;
-                        if (!TextUtils.isEmpty(id)) {
-                            ids.add(id);
-                        }
+                        if (!TextUtils.isEmpty(id)) ids.add(id);
                     }
                 } finally {
                     cursor.close();
                 }
             }
-
-            if (ids.isEmpty()) {
-                XLog.d("No stale undelivered code SMS in raw table");
-                sStartupSweepDone = true;
-                return 0;
+            if (!ids.isEmpty()) {
+                rows = deleteRawRows(resolver, buildIdSelection(ids.size()), ids.toArray(new String[0]));
+                XLog.i("Purged %d raw SMS row(s) older than 3 days", rows);
             }
-
-            rows = deleteRawRows(resolver, buildIdSelection(ids.size()), ids.toArray(new String[0]));
-            XLog.i("Purged %d stale undelivered code SMS before boot re-dispatch", rows);
-            sStartupSweepDone = true;
         } catch (Throwable t) {
-            XLog.e("Failed to purge stale undelivered code SMS", t);
+            XLog.w("Purge old raw SMS rows failed: %s", t.getMessage());
         } finally {
             Binder.restoreCallingIdentity(token);
         }

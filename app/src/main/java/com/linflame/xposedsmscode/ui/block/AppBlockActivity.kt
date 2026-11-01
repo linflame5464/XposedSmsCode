@@ -4,20 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -135,17 +131,6 @@ class AppBlockActivity : StyledActivity() {
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                 })))
             }
-            add(
-                SettingsGroup(
-                    entries = listOf(
-                        SettingsEntry.Switch(
-                            title = stringResource(R.string.only_disabled, blocked.size),
-                            checked = onlyBlocked,
-                            onCheckedChange = { onlyBlocked = it },
-                        )
-                    )
-                )
-            )
             visibleApps.forEach { app ->
                 add(
                     SettingsGroup(
@@ -167,7 +152,7 @@ class AppBlockActivity : StyledActivity() {
                                                         AppInfo(app.packageName, app.label, true)
                                                     )
                                                 } else {
-                                                    db.removeBlockedApps(listOf(app)).blockingFirst()
+                                                    db.removeBlockedApps(listOf(app))
                                                 }
                                                 com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
                                                     com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
@@ -208,37 +193,43 @@ class AppBlockActivity : StyledActivity() {
                 }
             },
             actions = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box {
-                        StyleIconButton(onClick = { systemMenuExpanded = true }) {
-                            Icon(
-                                Icons.Rounded.FilterList,
-                                stringResource(R.string.show_system_apps),
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = systemMenuExpanded,
-                            onDismissRequest = { systemMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.show_system_apps)) },
-                                leadingIcon = if (showSystemApps) {
-                                    { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                } else {
-                                    null
-                                },
-                                onClick = {
-                                    showSystemApps = !showSystemApps
-                                    systemMenuExpanded = false
-                                },
-                            )
-                        }
+                Box {
+                    StyleIconButton(onClick = { systemMenuExpanded = true }) {
+                        Icon(
+                            Icons.Rounded.FilterList,
+                            stringResource(R.string.show_system_apps),
+                        )
                     }
-                    StyleIconButton(enabled = !refreshing, onClick = { refresh() }) {
-                        Icon(Icons.Rounded.Refresh, stringResource(R.string.record_action_refresh))
+                    DropdownMenu(
+                        expanded = systemMenuExpanded,
+                        onDismissRequest = { systemMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.show_system_apps)) },
+                            trailingIcon = {
+                                Switch(
+                                    checked = showSystemApps,
+                                    onCheckedChange = null,
+                                )
+                            },
+                            onClick = {
+                                showSystemApps = !showSystemApps
+                                systemMenuExpanded = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.only_disabled, blocked.size)) },
+                            trailingIcon = {
+                                Switch(
+                                    checked = onlyBlocked,
+                                    onCheckedChange = null,
+                                )
+                            },
+                            onClick = {
+                                onlyBlocked = !onlyBlocked
+                                systemMenuExpanded = false
+                            },
+                        )
                     }
                 }
             },

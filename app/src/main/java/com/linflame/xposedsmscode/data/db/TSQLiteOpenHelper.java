@@ -24,8 +24,9 @@ public class TSQLiteOpenHelper extends DaoMaster.OpenHelper{
     @SuppressWarnings("unchecked")
     @Override
     public void onUpgrade(Database db, int oldVersion, int newVersion) {
-        super.onUpgrade(db, oldVersion, newVersion);
-
+        // Do not call super.onUpgrade: DaoMaster.OpenHelper drops every table there.
+        // MigrationHelper recreates tables while copying existing rows, preserving
+        // history and favorites across schema upgrades.
         MigrationHelper.migrate(db, new MigrationHelper.ReCreateAllTableListener() {
             @Override
             public void onCreateAllTables(Database db, boolean ifNotExists) {

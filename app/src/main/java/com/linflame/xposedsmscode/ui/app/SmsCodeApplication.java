@@ -13,6 +13,8 @@ import com.linflame.xposedsmscode.common.utils.NotificationUtils;
 import com.linflame.xposedsmscode.common.utils.PrefDefaults;
 import com.linflame.xposedsmscode.common.utils.PreferenceRules;
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils;
+import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler;
+import com.linflame.xposedsmscode.feature.record.RecordCleaner;
 import com.linflame.xposedsmscode.ui.record.CodeRecordRestoreManager;
 
 import java.util.concurrent.ExecutorService;
@@ -69,6 +71,10 @@ public class SmsCodeApplication extends Application {
             recovery.execute(() -> CodeRecordRestoreManager.importToDatabase(this));
             recovery.shutdown();
         }
+        ExecutorService cleanup = Executors.newSingleThreadExecutor();
+        cleanup.execute(() -> RecordCleaner.INSTANCE.cleanupScheduled(this));
+        cleanup.shutdown();
+        WebDavSyncScheduler.INSTANCE.schedule(this);
         PrefSyncUtils.broadcastPreferences(this);
     }
 }

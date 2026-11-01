@@ -13,7 +13,12 @@ import com.linflame.xposedsmscode.common.utils.XLog;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 导出 / 导入模块的设置项（SharedPreferences）。
@@ -33,12 +38,31 @@ public final class SettingsBackup {
             writer.name(BackupConst.KEY_VERSION).value(BackupConst.BACKUP_VERSION);
             writer.name(BackupConst.KEY_SETTINGS).beginObject();
             for (Map.Entry<String, ?> entry : sp.getAll().entrySet()) {
+                if (isSimSettingKey(entry.getKey())) continue;
                 if (supportedSettings.containsKey(entry.getKey())
                         || "ui_night_mode".equals(entry.getKey())) {
                     writeValue(writer, entry.getKey(), entry.getValue());
                 }
             }
             writer.endObject();
+            writer.name(BackupConst.KEY_SIM_CARDS).beginArray();
+            for (int slot = 0; slot < 2; slot++) {
+                String prefix = getString(sp, prefixKey(slot));
+                String number = getString(sp, numberKey(slot));
+                String remark = getString(sp, remarkKey(slot));
+                String full = prefix + number;
+                if (full.isEmpty() && remark.isEmpty()) continue;
+                writer.beginObject();
+                writer.name(BackupConst.KEY_SLOT).value(slot);
+                if (!full.isEmpty()) {
+                    writer.name(BackupConst.KEY_SAVER).value(full);
+                    writer.name(BackupConst.KEY_PREFIX).value(prefix);
+                    writer.name(BackupConst.KEY_NUMBER).value(number);
+                }
+                if (!remark.isEmpty()) writer.name(BackupConst.KEY_SIM_REMARK).value(remark);
+                writer.endObject();
+            }
+            writer.endArray();
             writer.endObject();
             return true;
         } catch (Throwable t) {
@@ -53,7 +77,8 @@ public final class SettingsBackup {
     public static int importSettings(Context context, Uri uri) {
         SharedPreferences prefs = getPreferences(context);
         SharedPreferences.Editor editor = prefs.edit();
-        Map<String, Boolean> importedBooleans = new java.util.HashMap<>();
+        Map<String, Boolean> importedBooleans = new HashMap<>();
+        List<SimCardBackup> simCards = new ArrayList<>();
         int count = 0;
         try (JsonReader reader = new JsonReader(new InputStreamReader(
                 context.getContentResolver().openInputStream(uri), StandardCharsets.UTF_8))) {
@@ -71,11 +96,14 @@ public final class SettingsBackup {
                         }
                     }
                     reader.endObject();
+                } else if (BackupConst.KEY_SIM_CARDS.equals(name)) {
+                    readSimCards(reader, simCards);
                 } else {
                     reader.skipValue();
                 }
             }
             reader.endObject();
+            applySimCards(context, editor, simCards);
             boolean blockSms = importedBooleans.containsKey(PrefConst.KEY_BLOCK_SMS)
                     ? importedBooleans.get(PrefConst.KEY_BLOCK_SMS)
                     : prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false);
@@ -107,6 +135,10 @@ public final class SettingsBackup {
 
     private static boolean readValue(JsonReader reader, String key, SharedPreferences.Editor editor, Map<String, Boolean> importedBooleans)
             throws Exception {
+        if (isSimSettingKey(key)) {
+            reader.skipValue();
+            return false;
+        }
         android.os.Bundle defaults = com.linflame.xposedsmscode.common.utils.PrefDefaults.newBundle();
         Object expected = defaults.get(key);
         if ("ui_night_mode".equals(key)) {
@@ -173,6 +205,182 @@ public final class SettingsBackup {
             return false;
         }
         return true;
+    }
+
+    private static boolean isSimSettingKey(String key) {
+        return PrefConst.KEY_SIM_SLOT1_REMARK.equals(key)
+                || PrefConst.KEY_SIM_SLOT2_REMARK.equals(key)
+                || PrefConst.KEY_SIM_SLOT1_PREFIX.equals(key)
+                || PrefConst.KEY_SIM_SLOT2_PREFIX.equals(key)
+                || PrefConst.KEY_SIM_SLOT1_NUMBER.equals(key)
+                || PrefConst.KEY_SIM_SLOT2_NUMBER.equals(key);
+    }
+
+    private static String remarkKey(int slot) {
+        return slot == 0 ? PrefConst.KEY_SIM_SLOT1_REMARK : PrefConst.KEY_SIM_SLOT2_REMARK;
+    }
+
+    private static String prefixKey(int slot) {
+        return slot == 0 ? PrefConst.KEY_SIM_SLOT1_PREFIX : PrefConst.KEY_SIM_SLOT2_PREFIX;
+    }
+
+    private static String numberKey(int slot) {
+        return slot == 0 ? PrefConst.KEY_SIM_SLOT1_NUMBER : PrefConst.KEY_SIM_SLOT2_NUMBER;
+    }
+
+    private static String getString(SharedPreferences prefs, String key) {
+        return key == null ? "" : prefs.getString(key, "").trim();
+    }
+
+    private static void readSimCards(JsonReader reader, List<SimCardBackup> out) throws Exception {
+        reader.beginArray();
+        while (reader.hasNext()) {
+            SimCardBackup card = new SimCardBackup();
+            reader.beginObject();
+            while (reader.hasNext()) {
+                String name = reader.nextName();
+                switch (name) {
+                    case BackupConst.KEY_SLOT:
+                        card.slot = reader.nextInt();
+                        break;
+                    case BackupConst.KEY_SAVER:
+                        card.saver = nextString(reader);
+                        break;
+                    case BackupConst.KEY_PREFIX:
+                        card.prefix = nextString(reader);
+                        break;
+                    case BackupConst.KEY_NUMBER:
+                        card.number = nextString(reader);
+                        break;
+                    case BackupConst.KEY_SIM_REMARK:
+                        card.remark = nextString(reader);
+                        break;
+                    default:
+                        reader.skipValue();
+                        break;
+                }
+            }
+            reader.endObject();
+            if (card.slot >= 0 || card.fullNumber().length() > 0 || card.remark != null) {
+                out.add(card);
+            }
+        }
+        reader.endArray();
+    }
+
+    /**
+     * 导入 SIM 卡信息：
+     * 1. 手机号码优先匹配，号码相同即使备注不同也视为同一张卡；
+     * 2. 本机已有备注时保留本机备注，本机没有备注才使用备份备注；
+     * 3. 没有匹配时才按原卡槽/空闲卡槽落位，避免产生重复卡。
+     */
+    private static void applySimCards(Context context, SharedPreferences.Editor editor,
+            List<SimCardBackup> cards) {
+        if (cards.isEmpty()) return;
+        SharedPreferences prefs = getPreferences(context);
+        Map<Integer, String> localRemarks = new HashMap<>();
+        Map<Integer, String> localPrefixes = new HashMap<>();
+        Map<Integer, String> localNumbers = new HashMap<>();
+        for (int slot = 0; slot < 2; slot++) {
+            String remark = getString(prefs, remarkKey(slot));
+            String prefix = getString(prefs, prefixKey(slot));
+            String number = getString(prefs, numberKey(slot));
+            if (!remark.isEmpty()) localRemarks.put(slot, remark);
+            if (!prefix.isEmpty()) localPrefixes.put(slot, prefix);
+            if (!number.isEmpty()) localNumbers.put(slot, number);
+        }
+
+        Set<Integer> usedSlots = new HashSet<>();
+        Set<String> seenNumbers = new HashSet<>();
+        for (SimCardBackup card : cards) {
+            String full = card.fullNumber();
+            String digits = digits(full);
+            String remark = trim(card.remark);
+            if (!digits.isEmpty() && !seenNumbers.add(digits)) continue;
+
+            int target = -1;
+            if (!digits.isEmpty()) {
+                for (int slot = 0; slot < 2; slot++) {
+                    String localNumber = localNumbers.get(slot);
+                    if (localNumber != null && sameNumber(digits, localNumber)) {
+                        target = slot;
+                        break;
+                    }
+                }
+            }
+            if (target < 0 && card.slot >= 0 && card.slot < 2) {
+                String localNumber = localNumbers.get(card.slot);
+                // 原卡槽已有另一张号码不同的卡时不能覆盖。
+                if (localNumber == null) target = card.slot;
+            }
+            if (target < 0 && digits.isEmpty() && !remark.isEmpty()) {
+                for (int slot = 0; slot < 2; slot++) {
+                    if (remark.equalsIgnoreCase(trim(localRemarks.get(slot)))) {
+                        target = slot;
+                        break;
+                    }
+                }
+            }
+            if (target < 0) {
+                for (int slot = 0; slot < 2; slot++) {
+                    if (!usedSlots.contains(slot) && !localNumbers.containsKey(slot)
+                            && !localRemarks.containsKey(slot)) {
+                        target = slot;
+                        break;
+                    }
+                }
+            }
+            if (target < 0 || usedSlots.contains(target)) continue;
+            usedSlots.add(target);
+
+            // 本机备注优先；本机没有备注才采用备份备注。
+            if (!localRemarks.containsKey(target) && !remark.isEmpty()) {
+                editor.putString(remarkKey(target), remark);
+            }
+            if (!localNumbers.containsKey(target) && !digits.isEmpty()) {
+                String prefix = trim(card.prefix);
+                String number = trim(card.number);
+                if (number.isEmpty()) number = full;
+                editor.putString(prefixKey(target), prefix);
+                editor.putString(numberKey(target), number);
+            }
+        }
+    }
+
+    private static String trim(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static String digits(String value) {
+        String digits = trim(value).replaceAll("[^0-9]", "");
+        return digits.length() > 11 ? digits.substring(digits.length() - 11) : digits;
+    }
+
+    private static boolean sameNumber(String a, String b) {
+        String da = digits(a);
+        String db = digits(b);
+        return !da.isEmpty() && da.equals(db);
+    }
+
+    private static String nextString(JsonReader reader) throws Exception {
+        if (reader.peek() == JsonToken.NULL) {
+            reader.nextNull();
+            return null;
+        }
+        return reader.nextString();
+    }
+
+    private static final class SimCardBackup {
+        int slot = -1;
+        String saver;
+        String prefix;
+        String number;
+        String remark;
+
+        String fullNumber() {
+            if (saver != null && !saver.trim().isEmpty()) return saver.trim();
+            return trim(prefix) + trim(number);
+        }
     }
 
     private static SharedPreferences getPreferences(Context context) {

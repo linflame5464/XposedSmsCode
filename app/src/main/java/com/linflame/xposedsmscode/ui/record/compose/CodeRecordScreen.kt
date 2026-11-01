@@ -1,9 +1,13 @@
 package com.linflame.xposedsmscode.ui.record.compose
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -44,17 +50,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.common.utils.AppIconRuleStore
 import com.linflame.xposedsmscode.common.utils.ClipboardUtils
+import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
+import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
+import com.linflame.xposedsmscode.common.utils.SimSlotUtils
+import com.linflame.xposedsmscode.common.utils.SmsCodeUtils
 import com.linflame.xposedsmscode.common.utils.XLog
 import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextField
+import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -65,12 +79,20 @@ import top.yukonga.miuix.kmp.basic.SnackbarDuration as MiuixSnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHostState as MiuixSnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult as MiuixSnackbarResult
 
+internal data class SimFilterOption(
+    val slot: Int,
+    val label: String,
+)
+
 /** 记录页的不可变 UI 状态，Material 3 / MIUIX 两套皮肤共用。 */
 internal data class CodeRecordUiState(
     val records: List<SmsMsg> = emptyList(),
     val appOptions: List<String> = emptyList(),
+    val simOptions: List<SimFilterOption> = emptyList(),
     val searchQuery: String = "",
     val selectedCompany: String? = null,
+    val selectedSimSlot: Int? = null,
+    val favoritesOnly: Boolean = false,
     val editing: Boolean = false,
     val selectedIds: Set<Long> = emptySet(),
     val isRefreshing: Boolean = true,
@@ -96,6 +118,10 @@ internal class CodeRecordActions(
     val onCopySms: (SmsMsg) -> Unit,
     val onSearchChange: (String) -> Unit,
     val onCompanyFilterChange: (String?) -> Unit,
+    val onSimFilterChange: (Int?) -> Unit,
+    val onAssignSim: () -> Unit,
+    val onCleanup: () -> Unit,
+    val onToggleFavoritesView: () -> Unit,
 )
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -116,19 +142,47 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     var refreshToken by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCompany by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedSimSlot by rememberSaveable { mutableStateOf<Int?>(null) }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var assignDialog by remember { mutableStateOf(false) }
+    var actionRecord by remember { mutableStateOf<SmsMsg?>(null) }
+    var editRecord by remember { mutableStateOf<SmsMsg?>(null) }
+    var editIconPicker by remember { mutableStateOf(false) }
+    var draftCompany by remember { mutableStateOf<String?>(null) }
+    var draftIconLabel by remember { mutableStateOf<String?>(null) }
+    var draftIconPackage by remember { mutableStateOf<String?>(null) }
+    var draftSimSlot by remember { mutableStateOf<Int?>(null) }
+    val prefs = remember {
+        context.getSharedPreferences(com.linflame.xposedsmscode.common.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+    }
+    val preferenceRevision = rememberPreferenceRevision(prefs)
 
+    val simOptions = remember(records, preferenceRevision) {
+        val slots = records.mapNotNull { it.simSlot }.distinct().sorted()
+        buildList {
+            slots.forEach { slot ->
+                add(SimFilterOption(slot, SimSlotUtils.label(context, slot)))
+            }
+            if (records.any { it.simSlot == null }) {
+                add(SimFilterOption(SimSlotUtils.UNKNOWN_SLOT, SimSlotUtils.label(context, null)))
+            }
+        }
+    }
     val appOptions = remember(records) {
         records.map { it.senderLabel() }
             .filter { it.isNotBlank() }
             .distinct()
             .sorted()
     }
-    val visibleRecords = remember(records, searchQuery, selectedCompany) {
+    val visibleRecords = remember(records, searchQuery, selectedCompany, selectedSimSlot, favoritesOnly) {
         val tokens = searchQuery.trim()
             .split(Regex("\\s+"))
             .filter { it.isNotEmpty() }
         records.filter { record ->
+            val matchesFavorite = !favoritesOnly || record.isFavorite()
             val matchesCompany = selectedCompany == null || record.senderLabel() == selectedCompany
+            val matchesSim = selectedSimSlot == null ||
+                (record.simSlot ?: SimSlotUtils.UNKNOWN_SLOT) == selectedSimSlot
             val searchableText = listOf(
                 record.senderLabel(),
                 record.company.orEmpty(),
@@ -139,7 +193,7 @@ fun CodeRecordScreen(onBack: () -> Unit) {
             val matchesQuery = tokens.all { token ->
                 searchableText.contains(token, ignoreCase = true)
             }
-            matchesCompany && matchesQuery
+            matchesFavorite && matchesCompany && matchesSim && matchesQuery
         }
     }
 
@@ -196,8 +250,54 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     }
 
     fun onItemLongClick(record: SmsMsg) {
-        editing = true
-        record.id?.let { selectedIds = selectedIds + it }
+        if (editing) {
+            toggleSelection(record)
+        } else {
+            actionRecord = record
+        }
+    }
+
+    fun toggleFavorite(record: SmsMsg) {
+        val target = !record.isFavorite()
+        record.setFavorite(target)
+        records = records.map { if (it.id == record.id) record else it }
+        scope.launch {
+            val success = runCatching {
+                withContext(Dispatchers.IO) { DBManager.get(context).updateSmsMsg(record) }
+            }.isSuccess
+            if (!success) {
+                record.setFavorite(!target)
+                records = records.map { if (it.id == record.id) record else it }
+            }
+            refresh()
+            notify(
+                context.getString(
+                    if (target) R.string.favorite_added else R.string.favorite_removed
+                )
+            )
+        }
+    }
+
+    fun deleteSingle(record: SmsMsg) {
+        records = records.filterNot { it.id == record.id }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { DBManager.get(context).removeSmsMsgList(listOf(record)) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                records = (records + record).sortedByDescending { it.date }
+                notify(context.getString(R.string.delete_failed))
+                return@launch
+            }
+            val undo = notify(
+                context.getString(R.string.some_items_removed, 1),
+                context.getString(R.string.revoke),
+            )
+            if (undo) {
+                withContext(Dispatchers.IO) { DBManager.get(context).addSmsMsgList(listOf(record)) }
+                refresh()
+            }
+        }
     }
 
     fun toggleSelectAll() {
@@ -212,12 +312,19 @@ fun CodeRecordScreen(onBack: () -> Unit) {
 
     fun deleteSelected() {
         val ids = selectedIds
-        val items = records.filter { it.id?.let(ids::contains) == true }
+        val selected = records.filter { it.id?.let(ids::contains) == true }
+        val items = selected.filterNot { it.isFavorite() }
         if (items.isEmpty()) {
+            if (selected.any { it.isFavorite() }) {
+                scope.launch { notify(context.getString(R.string.favorite_protected)) }
+            }
             exitEdit()
             return
         }
-        records = records.filterNot { it.id?.let(ids::contains) == true }
+        val protectedCount = selected.count { it.isFavorite() }
+        records = records.filterNot { item ->
+            item.id?.let(ids::contains) == true && !item.isFavorite()
+        }
         editing = false
         selectedIds = emptySet()
         scope.launch {
@@ -228,6 +335,9 @@ fun CodeRecordScreen(onBack: () -> Unit) {
                 records = (records + items).distinctBy { it.id }.sortedByDescending { it.date }
                 notify(context.getString(R.string.delete_failed))
                 return@launch
+            }
+            if (protectedCount > 0) {
+                notify(context.getString(R.string.favorite_protected))
             }
             val undo = notify(
                 context.getString(R.string.some_items_removed, items.size),
@@ -246,6 +356,11 @@ fun CodeRecordScreen(onBack: () -> Unit) {
         isRefreshing = true
         records = try {
             withContext(Dispatchers.IO) {
+                // 恢复设置/云端后把已保存的自定义图标规则重新应用到历史记录。
+                AppIconRuleStore.applyToRecords(context)
+                // 用户之前已经设置过卡槽号码时，打开历史记录补全旧记录。
+                SimCardDataBinder.bindExisting(context)
+                com.linflame.xposedsmscode.feature.record.RecordCleaner.cleanupScheduled(context)
                 DBManager.get(context).queryAllSmsMsg()
             }.also {
                 delay(500)
@@ -270,8 +385,11 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     val state = CodeRecordUiState(
         records = visibleRecords,
         appOptions = appOptions,
+        simOptions = simOptions,
         searchQuery = searchQuery,
         selectedCompany = selectedCompany,
+        selectedSimSlot = selectedSimSlot,
+        favoritesOnly = favoritesOnly,
         editing = editing,
         selectedIds = selectedIds,
         isRefreshing = isRefreshing,
@@ -292,6 +410,10 @@ fun CodeRecordScreen(onBack: () -> Unit) {
         onCopySms = { copySms(it) },
         onSearchChange = { searchQuery = it },
         onCompanyFilterChange = { selectedCompany = it },
+        onSimFilterChange = { selectedSimSlot = it },
+        onAssignSim = { assignDialog = true },
+        onCleanup = { RecordCleanupActivity.start(context) },
+        onToggleFavoritesView = { favoritesOnly = !favoritesOnly },
     )
 
     when (style) {
@@ -307,6 +429,252 @@ fun CodeRecordScreen(onBack: () -> Unit) {
             snackbarHostState = miuixSnackbar
         )
     }
+
+    if (assignDialog) {
+        StyleDialog(
+            onDismissRequest = { assignDialog = false },
+            title = { Text(stringResource(R.string.record_assign_sim_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 1).forEach { slot ->
+                        val label = SimSlotUtils.label(context, slot)
+                        StyleTextButton(
+                            onClick = {
+                                val targets = visibleRecords.filter {
+                                    it.id != null && selectedIds.contains(it.id)
+                                }
+                                SimCardDataBinder.assign(context, targets, slot)
+                                assignDialog = false
+                                refresh()
+                                exitEdit()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(label)
+                        }
+                    }
+                    StyleTextButton(
+                        onClick = {
+                            val targets = visibleRecords.filter {
+                                it.id != null && selectedIds.contains(it.id)
+                            }
+                            SimCardDataBinder.assign(context, targets, null)
+                            assignDialog = false
+                            refresh()
+                            exitEdit()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.record_assign_clear))
+                    }
+                }
+            },
+            confirmButton = {
+                StyleTextButton(onClick = { assignDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    actionRecord?.let { record ->
+        StyleDialog(
+            onDismissRequest = { actionRecord = null },
+            title = { Text(record.senderLabel()) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StyleTextButton(
+                        onClick = {
+                            actionRecord = null
+                            deleteSingle(record)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.action_delete))
+                    }
+                    StyleTextButton(
+                        onClick = {
+                            actionRecord = null
+                            toggleFavorite(record)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (record.isFavorite()) R.string.favorite_remove
+                                else R.string.favorite_add
+                            )
+                        )
+                    }
+                    StyleTextButton(
+                        onClick = {
+                            actionRecord = null
+                            editing = true
+                            record.id?.let { selectedIds = selectedIds + it }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.record_multi_select))
+                    }
+                    StyleTextButton(
+                        onClick = {
+                            actionRecord = null
+                            editRecord = record
+                            draftCompany = record.company
+                            draftIconPackage = record.iconPackage
+                            draftIconLabel = record.iconPackage?.let {
+                                appLabel(context, it)
+                            } ?: record.company
+                            draftSimSlot = record.simSlot
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.record_edit_title))
+                    }
+                }
+            },
+            confirmButton = {
+                StyleTextButton(onClick = { actionRecord = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (!editIconPicker) editRecord?.let { record ->
+        StyleDialog(
+            onDismissRequest = { editRecord = null },
+            title = { Text(stringResource(R.string.record_edit_title)) },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = record.senderLabel(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    StyleTextButton(
+                        onClick = { editIconPicker = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            context.getString(
+                                R.string.record_edit_icon,
+                                draftIconLabel ?: context.getString(R.string.record_edit_icon_default),
+                            )
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.record_edit_sim),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    listOf(0, 1).forEach { slot ->
+                        StyleTextButton(
+                            onClick = { draftSimSlot = slot },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                (if (draftSimSlot == slot) "✓ " else "") +
+                                    SimSlotUtils.label(context, slot)
+                            )
+                        }
+                    }
+                    StyleTextButton(
+                        onClick = { draftSimSlot = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            (if (draftSimSlot == null) "✓ " else "") +
+                                context.getString(R.string.record_assign_clear)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                StyleTextButton(onClick = {
+                    val target = editRecord ?: return@StyleTextButton
+                    // 归类依据是短信原文解析出的应用名，而不是发送号码。
+                    val sourceName = SmsCodeUtils.parseCompany(target.body).trim()
+                        .ifBlank { target.company.orEmpty().trim() }
+                    val targets = if (sourceName.isEmpty()) {
+                        listOf(target)
+                    } else {
+                        records.filter { record ->
+                            val parsed = SmsCodeUtils.parseCompany(record.body).trim()
+                                .ifBlank { record.company.orEmpty().trim() }
+                            parsed == sourceName
+                        }.ifEmpty { listOf(target) }
+                    }
+                    if (draftIconPackage != null ||
+                        (!draftCompany.isNullOrBlank() && draftCompany != sourceName)
+                    ) {
+                        AppIconRuleStore.save(
+                            prefs,
+                            sourceName,
+                            draftIconPackage,
+                            draftCompany.orEmpty(),
+                        )
+                    } else {
+                        AppIconRuleStore.remove(prefs, sourceName)
+                    }
+                    PrefSyncUtils.broadcastPreferences(context)
+                    targets.forEach {
+                        it.company = draftCompany
+                        it.iconPackage = draftIconPackage
+                    }
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            // 同一应用可能由不同 SIM 卡接收，电话归属只改当前记录。
+                            SimCardDataBinder.assign(context, listOf(target), draftSimSlot)
+                            val db = DBManager.get(context)
+                            targets.forEach { record ->
+                                record.id?.let { id ->
+                                    db.updateSmsMsgAppearance(
+                                        id,
+                                        draftCompany,
+                                        draftIconPackage,
+                                    )
+                                }
+                            }
+                        }
+                        AppIconResolver.bumpIconRevision()
+                        editRecord = null
+                        refresh()
+                    }
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                StyleTextButton(onClick = { editRecord = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (editIconPicker) {
+        AppIconPickerDialog(
+            currentPackage = draftIconPackage,
+            seedQuery = draftCompany.orEmpty(),
+            onDismiss = { editIconPicker = false },
+            onClear = {
+                draftIconPackage = null
+                val reparsed = SmsCodeUtils.parseCompany(editRecord?.body.orEmpty())
+                draftCompany = reparsed.ifBlank { draftCompany }
+                draftIconLabel = draftCompany
+                editIconPicker = false
+            },
+            onSelected = { packageName, label ->
+                draftIconPackage = packageName
+                draftCompany = label
+                draftIconLabel = label
+                editIconPicker = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -314,7 +682,11 @@ internal fun CodeRecordFilterBar(
     state: CodeRecordUiState,
     actions: CodeRecordActions,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var appExpanded by remember { mutableStateOf(false) }
+    var simExpanded by remember { mutableStateOf(false) }
+    val selectedSimLabel = state.selectedSimSlot?.let { slot ->
+        state.simOptions.firstOrNull { it.slot == slot }?.label
+    }
 
     Column(
         modifier = Modifier
@@ -329,47 +701,106 @@ internal fun CodeRecordFilterBar(
             singleLine = true,
         )
         Spacer(Modifier.height(8.dp))
-        Box {
-            StyleTextButton(onClick = { expanded = true }) {
-                Text(
-                    state.selectedCompany
-                        ?: stringResource(R.string.record_filter_all_apps)
-                )
-                Icon(
-                    Icons.Rounded.ArrowDropDown,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.record_filter_all_apps)) },
-                    leadingIcon = if (state.selectedCompany == null) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        actions.onCompanyFilterChange(null)
-                        expanded = false
-                    },
-                )
-                state.appOptions.forEach { company ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f)) {
+                StyleTextButton(
+                    onClick = { appExpanded = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = state.selectedCompany
+                            ?: stringResource(R.string.record_filter_all_apps),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        Icons.Rounded.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = appExpanded,
+                    onDismissRequest = { appExpanded = false },
+                ) {
                     DropdownMenuItem(
-                        text = { Text(company) },
-                        leadingIcon = if (state.selectedCompany == company) {
+                        text = { Text(stringResource(R.string.record_filter_all_apps)) },
+                        leadingIcon = if (state.selectedCompany == null) {
                             { Icon(Icons.Rounded.Check, contentDescription = null) }
                         } else {
                             null
                         },
                         onClick = {
-                            actions.onCompanyFilterChange(company)
-                            expanded = false
+                            actions.onCompanyFilterChange(null)
+                            appExpanded = false
                         },
                     )
+                    state.appOptions.forEach { company ->
+                        DropdownMenuItem(
+                            text = { Text(company) },
+                            leadingIcon = if (state.selectedCompany == company) {
+                                { Icon(Icons.Rounded.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                actions.onCompanyFilterChange(company)
+                                appExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                StyleTextButton(
+                    onClick = { simExpanded = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = selectedSimLabel
+                            ?: stringResource(R.string.record_filter_all_sims),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        Icons.Rounded.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = simExpanded,
+                    onDismissRequest = { simExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.record_filter_all_sims)) },
+                        leadingIcon = if (state.selectedSimSlot == null) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            actions.onSimFilterChange(null)
+                            simExpanded = false
+                        },
+                    )
+                    state.simOptions.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            leadingIcon = if (state.selectedSimSlot == option.slot) {
+                                { Icon(Icons.Rounded.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                actions.onSimFilterChange(option.slot)
+                                simExpanded = false
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -379,18 +810,28 @@ internal fun CodeRecordFilterBar(
 @Composable
 internal fun SmsAppIcon(record: SmsMsg, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(initialValue = null, record.company) {
+    val iconRevision = AppIconResolver.iconRevision
+    val icon by produceState<ImageBitmap?>(
+        initialValue = null,
+        record.iconPackage,
+        record.company,
+        iconRevision,
+    ) {
         value = withContext(Dispatchers.IO) {
             withTimeoutOrNull(5_000) {
-                AppIconResolver.loadIcon(context, record.company)
+                val packageName = record.iconPackage
+                if (!packageName.isNullOrBlank()) {
+                    AppIconResolver.loadPackageIcon(context, packageName)
+                } else {
+                    AppIconResolver.loadIcon(context, record.company)
+                }
             }
         }
     }
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer),
+            .clip(RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {
@@ -406,6 +847,198 @@ internal fun SmsAppIcon(record: SmsMsg, modifier: Modifier = Modifier, size: Dp 
                 contentDescription = record.company ?: record.sender,
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+private fun appLabel(context: Context, packageName: String): String = runCatching {
+    val manager = context.packageManager
+    manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+}.getOrDefault(packageName)
+
+private data class AppIconChoice(
+    val packageName: String,
+    val label: String,
+)
+
+private fun appNameScore(query: String, label: String, packageName: String): Double {
+    val q = normalizeAppName(query)
+    if (q.isEmpty()) return 0.0
+    val l = normalizeAppName(label)
+    if (l.isEmpty()) return 0.0
+    if (l == q) return 1.0
+    if (l.contains(q) || q.contains(l)) return 0.95
+    if (normalizeAppName(packageName).contains(q)) return 0.9
+
+    val lcs = longestCommonSubsequence(q, l)
+    val ratio = lcs.toDouble() / maxOf(q.length, l.length)
+    val qPairs = q.windowed(2, 1).toSet()
+    val lPairs = l.windowed(2, 1).toSet()
+    val common = qPairs.intersect(lPairs).size
+    val dice = if (qPairs.isEmpty() || lPairs.isEmpty()) 0.0
+    else 2.0 * common / (qPairs.size + lPairs.size)
+    return maxOf(ratio, dice) * 0.9
+}
+
+private fun normalizeAppName(value: String?): String =
+    value.orEmpty().lowercase().filter { it.isLetterOrDigit() }
+
+private fun longestCommonSubsequence(a: String, b: String): Int {
+    if (a.isEmpty() || b.isEmpty()) return 0
+    var previous = IntArray(b.length + 1)
+    var current = IntArray(b.length + 1)
+    for (i in 1..a.length) {
+        for (j in 1..b.length) {
+            current[j] = if (a[i - 1] == b[j - 1]) {
+                previous[j - 1] + 1
+            } else {
+                maxOf(previous[j], current[j - 1])
+            }
+        }
+        val swap = previous
+        previous = current
+        current = swap
+        current.fill(0)
+    }
+    return previous[b.length]
+}
+
+@Composable
+private fun AppIconPickerDialog(
+    currentPackage: String?,
+    seedQuery: String,
+    onDismiss: () -> Unit,
+    onClear: () -> Unit,
+    onSelected: (String, String) -> Unit,
+) {
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    val apps by produceState(initialValue = emptyList<AppIconChoice>()) {
+        value = withContext(Dispatchers.IO) {
+            val manager = context.packageManager
+            manager.getInstalledApplications(PackageManager.GET_META_DATA)
+                .mapNotNull { info ->
+                    val packageName = info.packageName ?: return@mapNotNull null
+                    val label = info.loadLabel(manager).toString().trim()
+                    if (label.isEmpty()) return@mapNotNull null
+                    AppIconChoice(packageName, label)
+                }
+                .distinctBy { it.packageName }
+                .sortedBy { it.label.lowercase() }
+        }
+    }
+    val filteredApps = remember(apps, query, seedQuery) {
+        val typed = query.trim()
+        val effective = if (typed.isNotEmpty()) typed else seedQuery.trim()
+        val base = if (typed.isEmpty()) {
+            apps
+        } else {
+            apps.filter {
+                it.label.contains(typed, ignoreCase = true) ||
+                    it.packageName.contains(typed, ignoreCase = true) ||
+                    appNameScore(effective, it.label, it.packageName) >= 0.3
+            }
+        }
+        val scored = base.map { app ->
+            app to appNameScore(effective, app.label, app.packageName)
+        }
+        val top = scored
+            .filter { it.second > 0.0 }
+            .sortedWith(compareByDescending<Pair<AppIconChoice, Double>> { it.second }
+                .thenBy { it.first.label.lowercase() })
+            .take(10)
+            .map { it.first }
+        val topPackages = top.mapTo(HashSet()) { it.packageName }
+        top + base
+            .filterNot { it.packageName in topPackages }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    StyleDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.record_edit_icon_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                StyleTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.record_edit_icon_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                StyleTextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.record_edit_icon_default))
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(360.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(filteredApps, key = { it.packageName }) { app ->
+                        val selected = app.packageName == currentPackage
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .clickable { onSelected(app.packageName, app.label) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppChoiceIcon(app.packageName)
+                            Spacer(Modifier.size(12.dp))
+                            Text(
+                                text = (if (app.packageName == currentPackage) "✓ " else "") + app.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            StyleTextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun AppChoiceIcon(packageName: String) {
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(initialValue = null, packageName) {
+        value = withContext(Dispatchers.IO) {
+            withTimeoutOrNull(5_000) {
+                AppIconResolver.loadPackageIcon(context, packageName)
+            }
+        }
+    }
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) {
+            Image(
+                bitmap = icon!!,
+                contentDescription = packageName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.Sms,
+                contentDescription = packageName,
+                modifier = Modifier.size(18.dp),
             )
         }
     }

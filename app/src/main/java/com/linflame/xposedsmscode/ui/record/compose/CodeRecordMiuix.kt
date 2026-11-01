@@ -20,9 +20,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +42,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
@@ -40,8 +52,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.common.utils.SimSlotUtils
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
+import com.linflame.xposedsmscode.ui.theme.LocalColorMode
+import com.linflame.xposedsmscode.ui.theme.isInDarkTheme
 import com.linflame.xposedsmscode.ui.util.BlurredBar
 import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Button
@@ -66,7 +81,6 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Messages
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -84,6 +98,8 @@ internal fun MiuixCodeRecordScaffold(
     val detailFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     val title = if (state.editing) {
         stringResource(R.string.record_selected_count, state.selectedIds.size)
+    } else if (state.favoritesOnly) {
+        stringResource(R.string.favorites_folder)
     } else {
         stringResource(R.string.smscode_records)
     }
@@ -95,7 +111,9 @@ internal fun MiuixCodeRecordScaffold(
 
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
-    val barColor = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.background
+    val pageBackground = if (isInDarkTheme()) Color.Black else MiuixTheme.colorScheme.background
+    val barColor = pageBackground
+    var overflowExpanded by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val refreshTexts = listOf(
         stringResource(R.string.refresh_pulling),
@@ -105,7 +123,7 @@ internal fun MiuixCodeRecordScaffold(
     )
 
     Scaffold(
-        containerColor = MiuixTheme.colorScheme.background,
+        containerColor = pageBackground,
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
@@ -123,62 +141,106 @@ internal fun MiuixCodeRecordScaffold(
                     }
                 },
                 actions = {
-                    if (state.editing) {
-                        IconButton(
-                            onClick = actions.onToggleSelectAll,
-                            enabled = state.records.isNotEmpty()
-                        ) {
+                    Box {
+                        IconButton(onClick = { overflowExpanded = true }) {
                             Icon(
-                                imageVector = MiuixIcons.SelectAll,
-                                contentDescription = if (state.allSelected) {
-                                    stringResource(R.string.record_action_deselect_all)
-                                } else {
-                                    stringResource(R.string.action_select_all)
-                                },
-                                tint = MiuixTheme.colorScheme.onSurface
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.record_action_more),
+                                tint = MiuixTheme.colorScheme.onSurface,
                             )
                         }
-                        IconButton(
-                            onClick = actions.onDelete,
-                            enabled = state.selectedIds.isNotEmpty()
+                        DropdownMenu(
+                            expanded = overflowExpanded,
+                            onDismissRequest = { overflowExpanded = false },
                         ) {
-                            Icon(
-                                imageVector = MiuixIcons.Delete,
-                                contentDescription = stringResource(R.string.action_delete),
-                                tint = if (state.selectedIds.isNotEmpty()) {
-                                    MiuixTheme.colorScheme.error
-                                } else {
-                                    MiuixTheme.colorScheme.disabledOnSurface
-                                }
-                            )
-                        }
-                        IconButton(onClick = actions.onExitEdit) {
-                            Icon(
-                                imageVector = MiuixIcons.Close,
-                                contentDescription = stringResource(R.string.record_action_close),
-                                tint = MiuixTheme.colorScheme.onSurface
-                            )
-                        }
-                    } else {
-                        IconButton(
-                            onClick = actions.onRefresh,
-                            enabled = !state.isRefreshing
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Refresh,
-                                contentDescription = stringResource(R.string.record_action_refresh),
-                                tint = MiuixTheme.colorScheme.onSurface
-                            )
-                        }
-                        IconButton(
-                            onClick = actions.onEnterEdit,
-                            enabled = state.records.isNotEmpty()
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.SelectAll,
-                                contentDescription = stringResource(R.string.record_action_edit),
-                                tint = MiuixTheme.colorScheme.onSurface
-                            )
+                            if (state.editing) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (state.allSelected) R.string.record_action_deselect_all
+                                                else R.string.action_select_all
+                                            )
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.SelectAll, contentDescription = null)
+                                    },
+                                    enabled = state.records.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onToggleSelectAll()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_assign_card)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.Phone, contentDescription = null)
+                                    },
+                                    enabled = state.selectedIds.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onAssignSim()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_delete_selected)) },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.Delete, contentDescription = null)
+                                    },
+                                    enabled = state.selectedIds.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onDelete()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_exit_edit)) },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.Close, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onExitEdit()
+                                    },
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.favorites_folder)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (state.favoritesOnly) Icons.Rounded.Star
+                                            else Icons.Rounded.StarBorder,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onToggleFavoritesView()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_clear_records)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onCleanup()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.record_action_batch_select)) },
+                                    leadingIcon = {
+                                        Icon(MiuixIcons.SelectAll, contentDescription = null)
+                                    },
+                                    enabled = state.records.isNotEmpty(),
+                                    onClick = {
+                                        overflowExpanded = false
+                                        actions.onEnterEdit()
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -233,7 +295,7 @@ internal fun MiuixCodeRecordScaffold(
                                 selected = selected,
                                 onClick = { actions.onItemClick(record) },
                                 onLongClick = { actions.onItemLongClick(record) },
-                                onShowDetails = { actions.onShowDetails(record) }
+                                onShowDetails = { actions.onShowDetails(record) },
                             )
                         }
                     }
@@ -252,7 +314,7 @@ internal fun MiuixCodeRecordScaffold(
                     onCopySms = {
                         actions.onCopySms(record)
                         actions.onDismissDetails()
-                    }
+                    },
                 )
             }
         }
@@ -267,15 +329,30 @@ private fun MiuixRecordCard(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onShowDetails: () -> Unit
+    onShowDetails: () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
+    val simLabel = if (record.simSlot != null) {
+        SimSlotUtils.label(LocalContext.current, record.simSlot)
+    } else {
+        ""
+    }
+    val dark = isInDarkTheme()
+    val monet = LocalColorMode.current >= 3
+    val primary = MiuixTheme.colorScheme.primary
+    val cardColor = when {
+        selected -> primary.copy(alpha = 0.18f)
+        monet -> primary.copy(alpha = if (dark) 0.20f else 0.12f)
+        dark -> MiuixTheme.colorScheme.surfaceContainer
+        else -> MiuixTheme.colorScheme.surfaceContainerHigh
+    }
+    val edgeColor = if (monet) {
+        primary.copy(alpha = if (dark) 0.34f else 0.24f)
+    } else {
+        MiuixTheme.colorScheme.outline.copy(alpha = if (dark) 0.32f else 0.22f)
+    }
     val colors = CardDefaults.defaultColors(
-        color = if (selected) {
-            MiuixTheme.colorScheme.primary.copy(alpha = 0.18f)
-        } else {
-            MiuixTheme.colorScheme.surfaceContainer
-        },
+        color = cardColor,
         contentColor = MiuixTheme.colorScheme.onSurface
     )
 
@@ -286,11 +363,11 @@ private fun MiuixRecordCard(
                 if (selected) {
                     Modifier.border(1.dp, MiuixTheme.colorScheme.primary, shape)
                 } else {
-                    Modifier
+                    Modifier.border(1.dp, edgeColor, shape)
                 }
             ),
         cornerRadius = 20.dp,
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
         colors = colors,
         onClick = onClick,
         onLongPress = onLongClick
@@ -298,7 +375,7 @@ private fun MiuixRecordCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp),
+                .height(if (record.simSlot == null) 56.dp else 64.dp),
         ) {
             if (editing) {
                 Checkbox(
@@ -314,16 +391,27 @@ private fun MiuixRecordCard(
                     .width(80.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                SmsAppIcon(record, size = 36.dp)
-                Spacer(Modifier.height(2.dp))
+                SmsAppIcon(record, size = 32.dp)
+                Spacer(Modifier.height(1.dp))
                 Text(
                     text = record.senderLabel(),
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     fontSize = 11.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+                if (simLabel.isNotEmpty()) {
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        text = simLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        fontSize = 10.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             }
             Layout(
                 modifier = Modifier
@@ -331,23 +419,20 @@ private fun MiuixRecordCard(
                     .fillMaxHeight(),
                 content = {
                     Text(
-                        text = date,
+                        text = if (record.isFavorite()) "★ $date" else date,
                         maxLines = 1,
                         fontSize = 12.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     if (record.hasBody()) {
-                        TextButton(
-                            text = stringResource(R.string.message_details),
-                            onClick = onShowDetails,
-                            minWidth = 0.dp,
-                            minHeight = 0.dp,
-                            insideMargin = PaddingValues(0.dp),
-                            colors = ButtonDefaults.textButtonColors(
-                                textColor = MiuixTheme.colorScheme.primary
-                            ),
-                            textStyle = MiuixTheme.textStyles.button.copy(fontSize = 11.sp)
-                        )
+                        IconButton(onClick = onShowDetails) {
+                            Text(
+                                text = "⋯",
+                                fontSize = 20.sp,
+                                lineHeight = 18.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 },
             ) { measurables, constraints ->
@@ -427,36 +512,51 @@ private fun MiuixRecordDetailsDialog(
     onCopyCode: () -> Unit,
     onCopySms: () -> Unit
 ) {
+    val simRemark = if (record.simSlot != null) {
+        SimSlotUtils.label(LocalContext.current, record.simSlot)
+    } else {
+        ""
+    }
     OverlayDialog(
         show = true,
-        title = record.senderLabel(),
-        summary = date,
         onDismissRequest = onDismiss
     ) {
         Column {
+            Text(
+                text = record.senderLabel(),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (simRemark.isNotEmpty()) "$date · $simRemark" else date,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
             Column(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MiuixTheme.colorScheme.secondaryContainer)
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        text = record.codeLabel(),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = MiuixTheme.colorScheme.primary
-                    )
-                }
+                Text(
+                    text = record.codeLabel(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                    textAlign = TextAlign.Center,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = MiuixTheme.colorScheme.primary
+                )
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = record.body.orEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
                     fontSize = 14.sp,
                     lineHeight = 22.sp,
                     color = MiuixTheme.colorScheme.onSurface

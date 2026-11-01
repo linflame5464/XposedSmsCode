@@ -8,7 +8,6 @@ import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 
-import com.linflame.xposedsmscode.common.utils.XLog;
 
 import de.robv.android.xposed.XposedHelpers;
 

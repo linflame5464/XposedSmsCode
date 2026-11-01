@@ -4,7 +4,6 @@ import android.app.ActivityManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
-import android.net.Uri;
 import android.os.Bundle;
 
 import com.linflame.xposedsmscode.common.utils.XLog;

@@ -105,15 +105,4 @@ public class ModuleUtils {
         }
         return -1;
     }
-
-    /**
-     * 是否正在运行于 Modern Xposed Module API 102 架构下
-     */
-    public static boolean isModernApi102() {
-        return getApiVersion() >= 100;
-    }
-
-    public static boolean isModernApi102(Context context) {
-        return getApiVersion(context) >= 100;
-    }
 }

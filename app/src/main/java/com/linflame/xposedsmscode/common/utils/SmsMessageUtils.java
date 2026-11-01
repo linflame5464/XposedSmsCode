@@ -15,6 +15,18 @@ public class SmsMessageUtils {
         return Telephony.Sms.Intents.getMessagesFromIntent(intent);
     }
 
+    public static long getTimestampMillis(Intent intent) {
+        try {
+            SmsMessage[] parts = fromIntent(intent);
+            if (parts != null && parts.length > 0 && parts[0] != null) {
+                long timestamp = parts[0].getTimestampMillis();
+                if (timestamp > 0) return timestamp;
+            }
+        } catch (Throwable ignored) {
+        }
+        return System.currentTimeMillis();
+    }
+
     public static String getMessageBody(SmsMessage[] messageParts) {
         if (messageParts.length == 1) {
             return messageParts[0].getDisplayMessageBody();

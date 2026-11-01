@@ -4,7 +4,6 @@ import android.util.Log;
 
 import com.linflame.xposedsmscode.BuildConfig;
 
-import de.robv.android.xposed.XposedBridge;
 
 public class XLog {
 

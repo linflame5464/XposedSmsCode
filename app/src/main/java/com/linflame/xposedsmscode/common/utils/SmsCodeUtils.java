@@ -75,7 +75,37 @@ public class SmsCodeUtils {
         if (TextUtils.isEmpty(result)) {
             result = parseByDefaultRule(context, content, sp);
         }
+        if (TextUtils.isEmpty(result)) {
+            result = parseVerificationFallback(content);
+        }
         return result;
+    }
+
+    /**
+     * 某些银行/海外短信没有使用默认关键字，只给出 “Your verification code: 123456”
+     * 或类似描述。仅在正文明确是验证码场景时做一次兜底提取。
+     */
+    private static String parseVerificationFallback(String content) {
+        if (TextUtils.isEmpty(content)) return "";
+        String lower = content.toLowerCase(java.util.Locale.ROOT);
+        if (!(lower.contains("verification")
+                || lower.contains("verify")
+                || lower.contains("passcode")
+                || lower.contains("one-time")
+                || lower.contains("otp")
+                || lower.contains("验证")
+                || lower.contains("校验"))) {
+            return "";
+        }
+        Pattern pattern = Pattern.compile("(?<![0-9A-Za-z])[0-9]{4,8}(?![0-9A-Za-z])");
+        Matcher matcher = pattern.matcher(content);
+        List<String> candidates = new ArrayList<>();
+        while (matcher.find()) candidates.add(matcher.group());
+        if (candidates.isEmpty()) return "";
+        for (String candidate : candidates) {
+            if (candidate.length() == 6) return candidate;
+        }
+        return candidates.get(0);
     }
 
     /**
@@ -85,6 +115,9 @@ public class SmsCodeUtils {
         String result = parseByCustomRules(context, content);
         if (TextUtils.isEmpty(result)) {
             result = parseByDefaultRule(context, content, useXSP);
+        }
+        if (TextUtils.isEmpty(result)) {
+            result = parseVerificationFallback(content);
         }
         return result;
     }

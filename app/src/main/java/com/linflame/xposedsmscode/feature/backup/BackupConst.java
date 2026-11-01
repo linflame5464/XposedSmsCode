@@ -17,4 +17,15 @@ public class BackupConst {
     public static final String KEY_BODY = "body";
     public static final String KEY_DATE = "date";
     public static final String KEY_SMS_CODE = "code";
+    public static final String KEY_SIM_SLOT = "sim_slot";
+    public static final String KEY_SUB_ID = "sub_id";
+    public static final String KEY_SIM_REMARK = "sim_remark";
+    public static final String KEY_SIM_NUMBER = "sim_number";
+    public static final String KEY_FAVORITE = "favorite";
+    public static final String KEY_ICON_PACKAGE = "icon_package";
+    public static final String KEY_SIM_CARDS = "sim_cards";
+    public static final String KEY_SLOT = "slot";
+    public static final String KEY_SAVER = "saver";
+    public static final String KEY_PREFIX = "prefix";
+    public static final String KEY_NUMBER = "number";
 }

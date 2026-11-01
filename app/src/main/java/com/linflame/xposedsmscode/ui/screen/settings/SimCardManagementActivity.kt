@@ -1,0 +1,285 @@
+package com.linflame.xposedsmscode.ui.screen.settings
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
+import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
+import com.linflame.xposedsmscode.common.utils.SimCardReader
+import com.linflame.xposedsmscode.common.utils.SimSlotUtils
+import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
+import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
+import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
+import com.linflame.xposedsmscode.ui.compose.StyleDialog
+import com.linflame.xposedsmscode.ui.compose.StyleTextButton
+import com.linflame.xposedsmscode.ui.compose.StyleTextField
+import com.linflame.xposedsmscode.ui.compose.StyledActivity
+import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class SimCardManagementActivity : StyledActivity() {
+
+    companion object {
+        @JvmStatic
+        fun start(context: Context) {
+            context.startActivity(Intent(context, SimCardManagementActivity::class.java))
+        }
+    }
+
+    @Composable
+    override fun Content() {
+        val context = LocalContext.current
+        val prefs = remember {
+            context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+        }
+        val revision = rememberPreferenceRevision(prefs)
+        val scope = rememberCoroutineScope()
+        var editingSlot by remember { mutableStateOf<Int?>(null) }
+        var expandedSlot by remember { mutableStateOf<Int?>(null) }
+        var prefixDraft by remember { mutableStateOf("") }
+        var numberDraft by remember { mutableStateOf("") }
+        var remarkDraft by remember { mutableStateOf("") }
+        var message by remember { mutableStateOf<String?>(null) }
+
+        fun openEditor(slot: Int) {
+            prefixDraft = SimSlotUtils.prefix(context, slot)
+            numberDraft = SimSlotUtils.number(context, slot)
+            remarkDraft = SimSlotUtils.remark(context, slot)
+            editingSlot = slot
+        }
+
+        fun saveNumbers() {
+            scope.launch {
+                val cards = withContext(Dispatchers.IO) { SimCardReader.read(context) }
+                val withNumber = cards.filter { !it.number.isNullOrBlank() }
+                if (withNumber.isEmpty()) {
+                    message = context.getString(R.string.sim_number_unavailable)
+                    return@launch
+                }
+                val editor = prefs.edit()
+                withNumber.forEach { card ->
+                    val (prefix, local) = SimSlotUtils.splitPrefix(card.number)
+                    SimSlotUtils.prefixKey(card.slot)?.let { editor.putString(it, prefix) }
+                    SimSlotUtils.numberKey(card.slot)?.let { editor.putString(it, local) }
+                }
+                editor.apply()
+                PrefSyncUtils.broadcastPreferences(context)
+                SimCardDataBinder.bindExisting(context)
+                message = context.getString(R.string.sim_number_found)
+            }
+        }
+
+        val permissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { grants ->
+            if (grants.values.all { it }) saveNumbers()
+            else message = context.getString(R.string.sim_number_permission_denied)
+        }
+
+        fun requestNumbers() {
+            val permissions = arrayOf(
+                Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.READ_PHONE_NUMBERS,
+            )
+            if (permissions.all {
+                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+                }
+            ) {
+                saveNumbers()
+            } else {
+                permissionLauncher.launch(permissions)
+            }
+        }
+
+        SettingsScaffold(
+            title = stringResource(R.string.sim_management_title),
+            onBack = { finish() },
+            bottomInnerPadding = 32.dp,
+            groups = listOf(
+                SettingsGroup(
+                    entries = listOf(
+                        SettingsEntry.Custom {
+                            SimCardRow(
+                                context = context,
+                                revision = revision,
+                                slot = 0,
+                                expandedSlot = expandedSlot,
+                                onExpandedChange = { expandedSlot = it },
+                                onEdit = { openEditor(0) },
+                            )
+                        },
+                        SettingsEntry.Custom {
+                            SimCardRow(
+                                context = context,
+                                revision = revision,
+                                slot = 1,
+                                expandedSlot = expandedSlot,
+                                onExpandedChange = { expandedSlot = it },
+                                onEdit = { openEditor(1) },
+                            )
+                        },
+                    )
+                ),
+                SettingsGroup(
+                    entries = listOf(
+                        SettingsEntry.Link(
+                            title = stringResource(R.string.sim_get_number_title),
+                            summary = stringResource(R.string.sim_number_summary),
+                            icon = Icons.Rounded.Phone,
+                            onClick = { requestNumbers() },
+                        ),
+                    )
+                ),
+            ),
+        )
+
+        editingSlot?.let { slot ->
+            val slotTitle = if (slot == 0) R.string.sim_slot_1 else R.string.sim_slot_2
+            StyleDialog(
+                onDismissRequest = { editingSlot = null },
+                title = { Text(stringResource(R.string.sim_edit_title, stringResource(slotTitle))) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StyleTextField(
+                            value = prefixDraft,
+                            onValueChange = { prefixDraft = it },
+                            label = { Text(stringResource(R.string.sim_prefix_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        StyleTextField(
+                            value = numberDraft,
+                            onValueChange = { numberDraft = it },
+                            label = { Text(stringResource(R.string.sim_number_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        StyleTextField(
+                            value = remarkDraft,
+                            onValueChange = { remarkDraft = it },
+                            label = { Text(stringResource(R.string.sim_slot_remark_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    StyleTextButton(onClick = {
+                        val editor = prefs.edit()
+                        SimSlotUtils.prefixKey(slot)?.let { editor.putString(it, prefixDraft.trim()) }
+                        SimSlotUtils.numberKey(slot)?.let { editor.putString(it, numberDraft.trim()) }
+                        SimSlotUtils.remarkKey(slot)?.let { editor.putString(it, remarkDraft.trim()) }
+                        editor.apply()
+                        PrefSyncUtils.broadcastPreferences(context)
+                        SimCardDataBinder.bindExisting(context, listOf(slot))
+                        editingSlot = null
+                    }) {
+                        Text(stringResource(R.string.save))
+                    }
+                },
+                dismissButton = {
+                    StyleTextButton(onClick = { editingSlot = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
+
+        message?.let { text ->
+            StyleDialog(
+                onDismissRequest = { message = null },
+                title = { Text(stringResource(R.string.sim_number_title)) },
+                text = { Text(text) },
+                confirmButton = {
+                    StyleTextButton(onClick = { message = null }) {
+                        Text(stringResource(R.string.confirm))
+                    }
+                },
+            )
+        }
+    }
+
+    @Composable
+    private fun SimCardRow(
+        context: Context,
+        revision: Int,
+        slot: Int,
+        expandedSlot: Int?,
+        onExpandedChange: (Int?) -> Unit,
+        onEdit: () -> Unit,
+    ) {
+        val remark = remember(revision, slot) { SimSlotUtils.remark(context, slot) }
+        val prefix = remember(revision, slot) { SimSlotUtils.prefix(context, slot) }
+        val number = remember(revision, slot) { SimSlotUtils.number(context, slot) }
+        val expanded = expandedSlot == slot
+        val title = if (slot == 0) stringResource(R.string.sim_slot_1) else stringResource(R.string.sim_slot_2)
+        val displayNumber = number.ifEmpty { stringResource(R.string.sim_number_empty) }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onEdit)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(
+                Icons.Rounded.Phone,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (remark.isNotEmpty()) {
+                    Text(
+                        text = remark,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Text(
+                text = if (expanded && number.isNotEmpty()) prefix + number else displayNumber,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable(enabled = number.isNotEmpty()) {
+                    onExpandedChange(if (expanded) null else slot)
+                },
+            )
+        }
+    }
+}

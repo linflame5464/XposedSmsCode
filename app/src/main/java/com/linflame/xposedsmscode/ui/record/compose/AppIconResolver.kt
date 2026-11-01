@@ -3,6 +3,10 @@ package com.linflame.xposedsmscode.ui.record.compose
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -24,6 +28,14 @@ internal object AppIconResolver {
     private val companyToPackage = HashMap<String, String?>()
     private val iconCache = HashMap<String, ImageBitmap?>()
 
+    /** Bumped after a record's icon override changes, so visible cards reload immediately. */
+    var iconRevision by mutableIntStateOf(0)
+        private set
+
+    fun bumpIconRevision() {
+        iconRevision++
+    }
+
     fun loadIcon(context: Context, company: String?): ImageBitmap? {
         val normalizedCompany = normalize(company) ?: return null
         val packageName = synchronized(lock) {
@@ -31,7 +43,9 @@ internal object AppIconResolver {
                 return@synchronized companyToPackage[normalizedCompany]
             }
             val resolved = resolvePackageLocked(context, normalizedCompany)
-            companyToPackage[normalizedCompany] = resolved
+            // Do not cache misses: the matching app may be installed/updated later.
+            if (resolved != null) companyToPackage[normalizedCompany] = resolved
+            else companyToPackage.remove(normalizedCompany)
             resolved
         } ?: return null
         return loadPackageIcon(context, packageName)
@@ -50,7 +64,9 @@ internal object AppIconResolver {
             } catch (_: Throwable) {
                 null
             }
-            iconCache[packageName] = icon
+            // Do not cache failures: the app may be installed/updated later and the
+            // icon must appear without restarting XposedSmsCode.
+            if (icon != null) iconCache[packageName] = icon
             return icon
         }
     }

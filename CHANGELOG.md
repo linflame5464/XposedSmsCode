@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.5
+
+- 验证码记录新增按应用、按 SIM 卡筛选，支持收藏夹、搜索与批量管理
+- 记录详情改为三点入口打开弹窗，应用名、时间与 SIM 卡信息居中显示，验证码居中突出，短信原文左对齐
+- 新增自定义应用图标：可为记录指定应用图标，并按短信中的应用名自动套用
+- 新增 SIM 卡管理：读取与备注号码，记录自动归属对应卡槽
+- 新增记录自动清理规则与手动清理入口
+- 新增全部数据备份与恢复
+- 新增 WebDAV 云同步，支持手动与定时同步、合并去重和记录裁剪
+- 清理无用代码、资源与冗余文件
+
+### English
+
+- Code history now filters by app and SIM card, with favorites, search and batch management
+- Record details open from a three-dot action in a dialog with app name, time and SIM info centered, the code highlighted and the raw SMS left-aligned
+- Custom app icons can be assigned per record and applied automatically by the app name found in SMS
+- SIM management reads and labels phone numbers; records are attributed to the matching slot
+- Added automatic and manual cleanup for code history
+- Added full data backup and restore
+- Added WebDAV sync with manual and scheduled runs, merge deduplication and record trimming
+- Removed unused code, resources and redundant files
+
 ## 3.3
 
 - 参照 KernelSU 界面彻底重写，统一 Material 3 与 MIUIX 双风格，重新整理设置、记录、规则和弹窗体验

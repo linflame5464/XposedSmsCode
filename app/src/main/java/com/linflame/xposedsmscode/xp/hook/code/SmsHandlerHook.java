@@ -4,7 +4,6 @@ import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.UserHandle;
@@ -15,7 +14,6 @@ import com.linflame.xposedsmscode.R;
 import com.linflame.xposedsmscode.common.constant.NotificationConst;
 import com.linflame.xposedsmscode.common.constant.PrefConst;
 import com.linflame.xposedsmscode.common.utils.NotificationUtils;
-import com.linflame.xposedsmscode.common.utils.PrefBridge;
 import com.linflame.xposedsmscode.common.utils.XLog;
 import com.linflame.xposedsmscode.common.utils.XSPUtils;
 import com.linflame.xposedsmscode.xp.helper.XposedWrapper;
@@ -38,13 +36,14 @@ public class SmsHandlerHook extends BaseHook {
 
     private static final String TELEPHONY_PACKAGE = "com.android.internal.telephony";
     private static final String SMS_HANDLER_CLASS = TELEPHONY_PACKAGE + ".InboundSmsHandler";
-    private static final String SMS_BROADCAST_UNDELIVERED_CLASS = TELEPHONY_PACKAGE + ".SmsBroadcastUndelivered";
     private static final String SMSCODE_PACKAGE = BuildConfig.APPLICATION_ID;
 
     // Host App Context
     private Context mPhoneContext;
     // Plugin App Context
     private Context mPluginContext;
+    // 防止多个 dispatchIntent 重载互相调用时重复处理同一条短信
+    private final ThreadLocal<Boolean> mInDispatch = new ThreadLocal<>();
 
     @Override
     public void onLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
@@ -78,50 +77,28 @@ public class SmsHandlerHook extends BaseHook {
     private void hookSmsHandler(ClassLoader classloader) {
         hookConstructor(classloader);
         hookDispatchIntent(classloader);
-        hookSmsBroadcastUndelivered(classloader);
-    }
-
-    /**
-     * 开机时系统会用 SmsBroadcastUndelivered 重新派发 raw 表中未完成的短信。
-     * 在它开始扫描之前，先把上个版本残留的验证码短信清掉，避免开机瞬间
-     * 所有历史验证码被重新派发出来。
-     */
-    private void hookSmsBroadcastUndelivered(ClassLoader classloader) {
-        Class<?> undeliveredClass = XposedWrapper.findClass(SMS_BROADCAST_UNDELIVERED_CLASS, classloader);
-        if (undeliveredClass == null) {
-            return;
-        }
-        XposedWrapper.hookAllConstructors(undeliveredClass, new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) {
-                try {
-                    for (Object arg : param.args) {
-                        if (arg instanceof Context) {
-                            Context context = (Context) arg;
-                            SmsRawTableCleaner.purgePendingCodeSms(context, PrefBridge.loadPreferences(context));
-                            return;
-                        }
-                    }
-                } catch (Throwable t) {
-                    XLog.w("Purge stale raw SMS before SmsBroadcastUndelivered failed: %s", t.getMessage());
-                }
-            }
-        });
-        XLog.d("Hooked SmsBroadcastUndelivered for raw table cleanup");
     }
 
     private void hookConstructor(ClassLoader classloader) {
+        // 不依赖各 Android 版本构造器参数顺序：MIUI/HyperOS 可能调整参数，
+        // 精确匹配失败时仍能通过全量构造器 hook 拿到 Context。
+        try {
+            Class<?> clazz = XposedWrapper.findClass(SMS_HANDLER_CLASS, classloader);
+            if (clazz != null) {
+                XposedBridge.hookAllConstructors(clazz, new ConstructorHook());
+                XLog.i("Hooked all InboundSmsHandler constructors for Android v%d+", Build.VERSION.SDK_INT);
+                return;
+            }
+        } catch (Throwable t) {
+            XLog.w("hookAllConstructors failed, trying exact constructor: %s", t.getMessage());
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // Android 14+
             hookConstructor34(classloader);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Android 11+
             hookConstructor30(classloader);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            // Android 7.0 ~ 10 (api 24 - 29)
             hookConstructor24(classloader);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            // Android 4.4 ~ 6.1 (api 19 - 23)
             hookConstructor19(classloader);
         }
     }
@@ -239,40 +216,41 @@ public class SmsHandlerHook extends BaseHook {
         }
 
         Method[] methods = inboundSmsHandlerClass.getDeclaredMethods();
-        Method exactMethod = null;
         final String DISPATCH_INTENT = "dispatchIntent";
-        int receiverIndex = 0;
+        int hooked = 0;
         for (Method method : methods) {
-            String methodName = method.getName();
-            if (DISPATCH_INTENT.equals(methodName)) {
-                exactMethod = method;
-
-                Class<?>[] parameterTypes = method.getParameterTypes();
-                for (int i = 0; i < parameterTypes.length; i++) {
-                    Class<?> parameterType = parameterTypes[i];
-                    if (BroadcastReceiver.class.isAssignableFrom(parameterType)) {
-                        // 是否是 BroadcastReceiver 或者其 子类
-                        receiverIndex = i;
-                    }
+            if (!DISPATCH_INTENT.equals(method.getName())) continue;
+            int receiverIndex = -1;
+            Class<?>[] parameterTypes = method.getParameterTypes();
+            for (int i = 0; i < parameterTypes.length; i++) {
+                if (BroadcastReceiver.class.isAssignableFrom(parameterTypes[i])) {
+                    receiverIndex = i;
+                    break;
                 }
-
-                break;
             }
+            XposedWrapper.hookMethod(method, new DispatchIntentHook(receiverIndex));
+            hooked++;
         }
 
-        if (exactMethod == null) {
+        if (hooked == 0) {
             XLog.e("Method %s for Class %s cannot found", DISPATCH_INTENT, SMS_HANDLER_CLASS);
-            return;
+        } else {
+            XLog.i("Hooked %d dispatchIntent overload(s) for Android v29+", hooked);
         }
-
-        XposedWrapper.hookMethod(exactMethod, new DispatchIntentHook(receiverIndex));
     }
 
     private class ConstructorHook extends XC_MethodHook {
         @Override
         protected void afterHookedMethod(MethodHookParam param) throws Throwable {
             try {
-                afterConstructorHandler(param);
+                Context context = null;
+                for (Object arg : param.args) {
+                    if (arg instanceof Context) {
+                        context = (Context) arg;
+                        break;
+                    }
+                }
+                if (context != null) afterConstructorHandler(context);
             } catch (Throwable e) {
                 XLog.e("Error occurred in constructor hook", e);
                 throw e;
@@ -280,8 +258,7 @@ public class SmsHandlerHook extends BaseHook {
         }
     }
 
-    private void afterConstructorHandler(XC_MethodHook.MethodHookParam param) {
-        Context context = (Context) param.args[1];
+    private void afterConstructorHandler(Context context) {
         if (mPhoneContext == null) {
             mPhoneContext = context;
             try {
@@ -290,26 +267,10 @@ public class SmsHandlerHook extends BaseHook {
                 initNotificationChannel();
                 registerCopyCodeReceiver();
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
+                SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
             } catch (Exception e) {
                 XLog.e("Create plugin context failed: %s", e);
             }
-            purgeStaleRawSms();
-        }
-    }
-
-    /**
-     * 兜底清理：如果 SmsBroadcastUndelivered 的 hook 没有生效（部分 ROM 改了类名），
-     * 至少在这里把 raw 表中残留的验证码短信清掉，避免开机时被重新派发。
-     */
-    private void purgeStaleRawSms() {
-        if (mPhoneContext == null) {
-            return;
-        }
-        try {
-            SharedPreferences sp = PrefBridge.loadPreferences(mPhoneContext);
-            SmsRawTableCleaner.purgePendingCodeSms(mPhoneContext, sp);
-        } catch (Throwable t) {
-            XLog.w("Purge stale raw SMS at startup failed: %s", t.getMessage());
         }
     }
 
@@ -357,11 +318,15 @@ public class SmsHandlerHook extends BaseHook {
 
         @Override
         protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+            if (Boolean.TRUE.equals(mInDispatch.get())) return;
             try {
+                mInDispatch.set(Boolean.TRUE);
                 beforeDispatchIntentHandler(param, mReceiverIndex);
             } catch (Throwable e) {
                 XLog.e("Error occurred in dispatchIntent() hook, ", e);
                 throw e;
+            } finally {
+                mInDispatch.remove();
             }
         }
     }
@@ -376,11 +341,15 @@ public class SmsHandlerHook extends BaseHook {
             return;
         }
 
+        XLog.i("SMS_DELIVER intercepted by XposedSmsCode");
+        com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.enrichFromHandler(intent, param.thisObject);
         ParseResult parseResult = new CodeWorker(getPluginContext(), mPhoneContext, intent).parse();
         if (parseResult != null) {// parse succeed
             if (parseResult.isBlockSms()) {
                 XLog.d("Blocking code SMS...");
-                deleteRawTableAndSendMessage(param.thisObject, param.args[receiverIndex], intent);
+                Object receiver = receiverIndex >= 0 && receiverIndex < param.args.length
+                        ? param.args[receiverIndex] : null;
+                deleteRawTableAndSendMessage(param.thisObject, receiver, intent);
                 param.setResult(null);
             }
         }

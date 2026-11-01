@@ -6,6 +6,7 @@ import android.net.Uri;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
+import com.linflame.xposedsmscode.common.utils.SimSlotUtils;
 import com.linflame.xposedsmscode.common.utils.XLog;
 import com.linflame.xposedsmscode.data.db.DBManager;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
@@ -14,10 +15,10 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 
 /**
  * 导出 / 导入验证码历史记录。
@@ -42,6 +43,15 @@ public final class CodeRecordsBackup {
                 writer.name(BackupConst.KEY_DATE).value(record.getDate());
                 writer.name(BackupConst.KEY_COMPANY).value(record.getCompany());
                 writer.name(BackupConst.KEY_SMS_CODE).value(record.getSmsCode());
+                writer.name(BackupConst.KEY_SIM_SLOT).value(record.getSimSlot());
+                writer.name(BackupConst.KEY_SUB_ID).value(record.getSubId());
+                writer.name(BackupConst.KEY_SIM_NUMBER).value(record.getSimNumber());
+                writer.name(BackupConst.KEY_FAVORITE).value(record.isFavorite());
+                writer.name(BackupConst.KEY_ICON_PACKAGE).value(record.getIconPackage());
+                String remark = SimSlotUtils.INSTANCE.remark(context, record.getSimSlot());
+                if (remark != null && !remark.isEmpty()) {
+                    writer.name(BackupConst.KEY_SIM_REMARK).value(remark);
+                }
                 writer.endObject();
             }
             writer.endArray();
@@ -85,14 +95,43 @@ public final class CodeRecordsBackup {
         }
 
         DBManager dbManager = DBManager.get(context);
-        Set<String> exists = new HashSet<>();
+        Map<String, SmsMsg> existing = new LinkedHashMap<>();
         for (SmsMsg record : dbManager.queryAllSmsMsg()) {
-            exists.add(uniqueKey(record));
+            existing.put(uniqueKey(record), record);
         }
         List<SmsMsg> toInsert = new ArrayList<>();
         for (SmsMsg record : records) {
-            if (exists.add(uniqueKey(record))) {
+            String key = uniqueKey(record);
+            SmsMsg old = existing.get(key);
+            if (old == null) {
+                existing.put(key, record);
                 toInsert.add(record);
+                continue;
+            }
+            // 同一条记录已存在：补全旧版本缺失的 SIM 路由，不产生重复记录。
+            boolean changed = false;
+            if (old.getSimSlot() == null && record.getSimSlot() != null) {
+                old.setSimSlot(record.getSimSlot());
+                changed = true;
+            }
+            if (old.getSubId() == null && record.getSubId() != null) {
+                old.setSubId(record.getSubId());
+                changed = true;
+            }
+            if (old.getSimNumber() == null && record.getSimNumber() != null) {
+                old.setSimNumber(record.getSimNumber());
+                changed = true;
+            }
+            if (!old.isFavorite() && record.isFavorite()) {
+                old.setFavorite(true);
+                changed = true;
+            }
+            if (old.getIconPackage() == null && record.getIconPackage() != null) {
+                old.setIconPackage(record.getIconPackage());
+                changed = true;
+            }
+            if (changed && old.getId() != null) {
+                dbManager.updateSmsMsg(old);
             }
         }
         if (!toInsert.isEmpty()) {
@@ -123,6 +162,24 @@ public final class CodeRecordsBackup {
                 case BackupConst.KEY_SMS_CODE:
                     record.setSmsCode(nextString(reader));
                     break;
+                case BackupConst.KEY_SIM_SLOT:
+                    record.setSimSlot(nextInteger(reader));
+                    break;
+                case BackupConst.KEY_SUB_ID:
+                    record.setSubId(nextInteger(reader));
+                    break;
+                case BackupConst.KEY_SIM_NUMBER:
+                    record.setSimNumber(nextString(reader));
+                    break;
+                case BackupConst.KEY_FAVORITE:
+                    record.setFavorite(reader.nextBoolean());
+                    break;
+                case BackupConst.KEY_ICON_PACKAGE:
+                    record.setIconPackage(nextString(reader));
+                    break;
+                case BackupConst.KEY_SIM_REMARK:
+                    reader.skipValue();
+                    break;
                 default:
                     reader.skipValue();
                     break;
@@ -138,6 +195,16 @@ public final class CodeRecordsBackup {
             return null;
         }
         return reader.nextString();
+    }
+
+    private static Integer nextInteger(JsonReader reader) throws Exception {
+        if (reader.peek() == JsonToken.NULL) {
+            reader.nextNull();
+            return null;
+        }
+        if (reader.peek() == JsonToken.NUMBER) return reader.nextInt();
+        reader.skipValue();
+        return null;
     }
 
     private static String uniqueKey(SmsMsg record) {

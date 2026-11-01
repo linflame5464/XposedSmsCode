@@ -16,16 +16,13 @@ import androidx.annotation.NonNull;
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
 import com.linflame.xposedsmscode.common.constant.NotificationConst;
-import com.linflame.xposedsmscode.common.constant.PrefConst;
 import com.linflame.xposedsmscode.common.utils.ModuleUtils;
 import com.linflame.xposedsmscode.common.utils.NotificationUtils;
-import com.linflame.xposedsmscode.common.utils.XLog;
 import com.linflame.xposedsmscode.common.utils.XSPUtils;
 import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
 import com.linflame.xposedsmscode.xp.hook.code.SmsRawTableCleaner;
-import com.linflame.xposedsmscode.xp.hook.permission.PermissionGranterHook;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -33,9 +30,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Locale;
 
-import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedModule;
-import io.github.libxposed.api.XposedModuleInterface;
 
 /**
  * Modern Xposed Module entry (API 102) for LibXposed / LSPosed Modern API.
@@ -47,7 +42,6 @@ public class ModernHookEntry extends XposedModule {
     private static final String SYSTEM_SERVER_PACKAGE = "android";
     private static final String SMSCODE_PACKAGE = BuildConfig.APPLICATION_ID;
     private static final String SMS_HANDLER_CLASS = "com.android.internal.telephony.InboundSmsHandler";
-    private static final String SMS_BROADCAST_UNDELIVERED_CLASS = "com.android.internal.telephony.SmsBroadcastUndelivered";
     private static final int EVENT_BROADCAST_COMPLETE = 3;
 
     private Context mPhoneContext;
@@ -68,7 +62,8 @@ public class ModernHookEntry extends XposedModule {
 
         if (SMSCODE_PACKAGE.equals(packageName)) {
             hookOwnModule(classLoader);
-        } else if (ANDROID_PHONE_PACKAGE.equals(packageName)) {
+        } else if (ANDROID_PHONE_PACKAGE.equals(packageName)
+                || (packageName != null && packageName.startsWith(ANDROID_PHONE_PACKAGE + ":"))) {
             hookSmsHandler(classLoader);
         } else if (SYSTEM_SERVER_PACKAGE.equals(packageName) || "system".equals(packageName)) {
             hookSystemServer(classLoader);
@@ -173,8 +168,6 @@ public class ModernHookEntry extends XposedModule {
                     for (Object arg : args) {
                         if (arg instanceof Context) {
                             initPhoneContext((Context) arg);
-                            // 兜底清理（每个进程只会真正执行一次）
-                            purgeStaleRawSms((Context) arg);
                             break;
                         }
                     }
@@ -224,45 +217,8 @@ public class ModernHookEntry extends XposedModule {
             }
             log(Log.INFO, TAG, "Hooked " + hookedDispatchCount + " InboundSmsHandler#dispatchIntent overloads");
 
-            // 7. Purge leftover raw-table rows before Android re-dispatches them at boot.
-            //    SmsBroadcastUndelivered starts scanning the raw table in its constructor,
-            //    so the cleanup must run before chain.proceed().
-            try {
-                Class<?> undeliveredClass = Class.forName(SMS_BROADCAST_UNDELIVERED_CLASS, true, classLoader);
-                for (Constructor<?> ctor : undeliveredClass.getDeclaredConstructors()) {
-                    hook(ctor).intercept(chain -> {
-                        List<Object> args = chain.getArgs();
-                        for (Object arg : args) {
-                            if (arg instanceof Context) {
-                                purgeStaleRawSms((Context) arg);
-                                break;
-                            }
-                        }
-                        return chain.proceed();
-                    });
-                }
-                log(Log.INFO, TAG, "Hooked SmsBroadcastUndelivered for raw-table cleanup");
-            } catch (Throwable t) {
-                log(Log.WARN, TAG, "Failed to hook SmsBroadcastUndelivered: " + t.getMessage());
-            }
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "Failed to hook InboundSmsHandler", t);
-        }
-    }
-
-    /**
-     * 开机时系统会重新派发 raw 表中未完成的短信。若上个版本拦截后没能及时清理，
-     * 这些残留的验证码短信会在开机瞬间被全部重新提取。这里在扫描开始前先清掉。
-     */
-    private void purgeStaleRawSms(Context context) {
-        try {
-            SharedPreferences sp = getModulePreferences();
-            int rows = SmsRawTableCleaner.purgePendingCodeSms(context, sp);
-            if (rows > 0) {
-                log(Log.INFO, TAG, "Purged " + rows + " stale raw SMS row(s) before boot re-dispatch");
-            }
-        } catch (Throwable t) {
-            log(Log.WARN, TAG, "Purge stale raw SMS failed: " + t.getMessage());
         }
     }
 
@@ -282,6 +238,7 @@ public class ModernHookEntry extends XposedModule {
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
                 registerActivationReceivers(mPhoneContext);
                 requestPrefSync(mPhoneContext);
+                SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
                 log(Log.INFO, TAG, "Phone context initialized successfully");
             } catch (Throwable t) {
                 log(Log.ERROR, TAG, "Failed to initialize phone context / plugin context", t);
@@ -457,8 +414,12 @@ public class ModernHookEntry extends XposedModule {
 
             Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
             SharedPreferences sp = getModulePreferences();
+            SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
+            com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
+            log(Log.INFO, TAG, "SMS_DELIVER received, parsing");
             CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, intent, sp);
             ParseResult parseResult = worker.parse();
+            log(Log.INFO, TAG, "CodeWorker result: " + (parseResult == null ? "no code" : "code parsed"));
             if (mPhoneContext != null) {
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
             }

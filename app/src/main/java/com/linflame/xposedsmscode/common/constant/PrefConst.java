@@ -34,6 +34,18 @@ public interface PrefConst {
 
     // Code Record
     String KEY_ENABLE_CODE_RECORDS = "pref_enable_code_records";
+    String KEY_RECORD_AUTO_CLEAR_ENABLED = "pref_record_auto_clear_enabled";
+    String KEY_RECORD_AUTO_CLEAR_DAYS = "pref_record_auto_clear_days";
+
+    String KEY_WEBDAV_URL = "pref_webdav_url";
+    String KEY_WEBDAV_USER = "pref_webdav_user";
+    String KEY_WEBDAV_PASSWORD = "pref_webdav_password";
+    String KEY_WEBDAV_SCHEDULE = "pref_webdav_schedule";
+    String KEY_WEBDAV_INTERVAL_HOURS = "pref_webdav_interval_hours";
+    String KEY_WEBDAV_TRIM_CLOUD = "pref_webdav_trim_cloud";
+    String KEY_APP_ICON_RULES = "pref_app_icon_rules";
+    String KEY_WEBDAV_LAST_RESULT = "pref_webdav_last_result";
+    String KEY_WEBDAV_LAST_SYNC = "pref_webdav_last_sync";
 
     // Code Rules
     String KEY_SMSCODE_KEYWORDS = "pref_smscode_keywords";
@@ -77,6 +89,14 @@ public interface PrefConst {
     String KEY_FLOATING_BOTTOM_BAR_BLUR = "pref_floating_bottom_bar_blur";
     /** 页面缩放比例 */
     String KEY_PAGE_SCALE = "pref_page_scale";
+
+    // SIM 卡槽备注（0/1 对应卡1/卡2）
+    String KEY_SIM_SLOT1_REMARK = "pref_sim_slot1_remark";
+    String KEY_SIM_SLOT2_REMARK = "pref_sim_slot2_remark";
+    String KEY_SIM_SLOT1_PREFIX = "pref_sim_slot1_prefix";
+    String KEY_SIM_SLOT2_PREFIX = "pref_sim_slot2_prefix";
+    String KEY_SIM_SLOT1_NUMBER = "pref_sim_slot1_number";
+    String KEY_SIM_SLOT2_NUMBER = "pref_sim_slot2_number";
 
     String UI_STYLE_MATERIAL3 = "material3";
     String UI_STYLE_MIUIX = "miuix";

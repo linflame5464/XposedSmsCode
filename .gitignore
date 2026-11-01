@@ -90,3 +90,6 @@ app/signature.properties
 
 # Local release signing material (never commit)
 /keystore/
+
+# Local packaged release artifacts
+/release/
