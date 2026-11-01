@@ -69,6 +69,11 @@
             android:label="@string/settings_theme" />
 
         <activity
+            android:name="com.linflame.xposedsmscode.ui.screen.settings.AdvancedSettingsActivity"
+            android:exported="false"
+            android:label="@string/advanced_title" />
+
+        <activity
             android:name="com.linflame.xposedsmscode.ui.rule.CodeRulesActivity"
             android:exported="true"
             android:label="@string/import_rules">

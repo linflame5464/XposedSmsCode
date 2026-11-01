@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1
+
+- 新增高级选项：将应用固化为系统应用，解除小米系统对第三方应用读取系统广播的限制，解决部分应用验证码接收与识别延迟过长的问题
+- 系统应用模块支持开机自动同步新版 APK
+
+### English
+
+- Added Advanced options: install the app as a system app to bypass Xiaomi's restrictions on third-party apps reading system broadcasts, fixing long verification-code delays in some apps
+- The system-app module now syncs newer APKs automatically on boot
+
 ## 3.0
 
 - 采用kernelsu界面全面重构

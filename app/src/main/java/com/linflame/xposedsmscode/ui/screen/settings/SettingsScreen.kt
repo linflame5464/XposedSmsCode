@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
@@ -174,6 +175,16 @@ fun SettingsScreen(
                                 )
                             }
                         },
+                    ),
+                )
+            ),
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.advanced_title),
+                        summary = stringResource(R.string.advanced_summary),
+                        icon = Icons.Rounded.Tune,
+                        onClick = { AdvancedSettingsActivity.start(context) },
                     ),
                 )
             ),

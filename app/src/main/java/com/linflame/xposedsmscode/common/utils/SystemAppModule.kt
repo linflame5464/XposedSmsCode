@@ -1,0 +1,186 @@
+package com.linflame.xposedsmscode.common.utils
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import com.linflame.xposedsmscode.BuildConfig
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * 通过 root 将本应用安装为 Magisk/KernelSU 系统应用模块。
+ *
+ * 模块只写入 /data/adb/modules，重启后由 Magisk/KernelSU 做 system 挂载。
+ * 不直接修改 /system，因此系统 OTA 不会破坏模块。
+ */
+object SystemAppModule {
+    const val MODULE_ID = "xposedsmscode_system"
+    private const val MODULE_DIR = "/data/adb/modules/$MODULE_ID"
+    private const val APK_RELATIVE_PATH = "system/app/XposedSmsCode/XposedSmsCode.apk"
+
+    data class Status(
+        val rootAvailable: Boolean,
+        val installed: Boolean,
+        val active: Boolean = false,
+        val error: String? = null,
+    )
+
+    private data class ShellResult(
+        val exitCode: Int,
+        val output: String,
+        val timedOut: Boolean = false,
+    )
+
+    fun queryStatus(context: Context): Status {
+        val result = runRoot(
+            """
+            if [ -f "$MODULE_DIR/module.prop" ] && [ ! -e "$MODULE_DIR/remove" ] && [ ! -e "$MODULE_DIR/disable" ]; then
+                echo INSTALLED=1
+            elif [ -f "/data/adb/modules_update/$MODULE_ID/module.prop" ]; then
+                echo INSTALLED=1
+            else
+                echo INSTALLED=0
+            fi
+            """.trimIndent()
+        )
+        if (result == null) {
+            return Status(rootAvailable = false, installed = false)
+        }
+        if (result.timedOut) {
+            return Status(rootAvailable = true, installed = false, error = "timeout")
+        }
+        if (result.exitCode != 0) {
+            return Status(
+                rootAvailable = true,
+                installed = false,
+                error = result.output.ifBlank { "exit ${result.exitCode}" },
+            )
+        }
+        val installed = result.output.contains("INSTALLED=1")
+        return Status(
+            rootAvailable = true,
+            installed = installed,
+            active = installed && isSystemApp(context),
+        )
+    }
+
+    private fun isSystemApp(context: Context): Boolean {
+        val flags = context.applicationInfo.flags
+        val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+        return flags and systemFlags != 0
+    }
+
+    fun install(context: Context): Result<Unit> {
+        val appContext = context.applicationContext
+        val apk = File(appContext.applicationInfo.sourceDir)
+        if (!apk.isFile) {
+            return Result.failure(IllegalStateException("APK not found: ${apk.absolutePath}"))
+        }
+
+        val cacheDir = appContext.cacheDir
+        val stagedApk = File(cacheDir, "xposedsmscode-system.apk")
+        val propFile = File(cacheDir, "xposedsmscode-module.prop")
+        val serviceFile = File(cacheDir, "xposedsmscode-service.sh")
+        val scriptFile = File(cacheDir, "xposedsmscode-install-module.sh")
+        return try {
+            // 先复制到缓存，避免模块已挂载时 rm -rf 后 sourceDir 失效。
+            apk.copyTo(stagedApk, overwrite = true)
+            propFile.writeText(moduleProp())
+            appContext.assets.open("systemapp/service.sh").use { input ->
+                serviceFile.outputStream().use { output -> input.copyTo(output) }
+            }
+
+            val script = """
+                #!/system/bin/sh
+                set -e
+                MODDIR="$MODULE_DIR"
+                rm -rf "${'$'}MODDIR"
+                mkdir -p "${'$'}MODDIR/system/app/XposedSmsCode"
+                cp ${shellQuote(stagedApk.absolutePath)} "${'$'}MODDIR/$APK_RELATIVE_PATH"
+                cp ${shellQuote(propFile.absolutePath)} "${'$'}MODDIR/module.prop"
+                cp ${shellQuote(serviceFile.absolutePath)} "${'$'}MODDIR/service.sh"
+                chown -R 0:0 "${'$'}MODDIR" 2>/dev/null || true
+                chmod -R 0755 "${'$'}MODDIR"
+                chmod 0644 "${'$'}MODDIR/module.prop" "${'$'}MODDIR/$APK_RELATIVE_PATH"
+                chmod 0755 "${'$'}MODDIR/service.sh"
+                chcon -R u:object_r:system_file:s0 "${'$'}MODDIR/system" 2>/dev/null || true
+                echo INSTALL_OK
+            """.trimIndent()
+            scriptFile.writeText(script)
+
+            val result = runRoot("sh ${shellQuote(scriptFile.absolutePath)}")
+            result.toResult("INSTALL_OK")
+        } finally {
+            stagedApk.delete()
+            propFile.delete()
+            serviceFile.delete()
+            scriptFile.delete()
+        }
+    }
+
+    fun uninstall(): Result<Unit> {
+        val result = runRoot(
+            """
+            MODDIR="$MODULE_DIR"
+            if [ -d "${'$'}MODDIR" ]; then
+                touch "${'$'}MODDIR/remove"
+            fi
+            rm -rf "/data/adb/modules_update/$MODULE_ID"
+            echo REMOVE_OK
+            """.trimIndent()
+        )
+        return result.toResult("REMOVE_OK")
+    }
+
+    fun reboot(): Result<Unit> {
+        val result = runRoot("reboot") ?: return Result.failure(IllegalStateException("root unavailable"))
+        if (result.timedOut) {
+            return Result.failure(IllegalStateException("timeout"))
+        }
+        return Result.success(Unit)
+    }
+
+    private fun moduleProp(): String = buildString {
+        appendLine("id=$MODULE_ID")
+        appendLine("name=XposedSmsCode System")
+        appendLine("version=${BuildConfig.VERSION_NAME}")
+        appendLine("versionCode=${BuildConfig.VERSION_CODE}")
+        appendLine("author=linflame")
+        appendLine("description=将 XposedSmsCode 固化为系统应用，解除小米系统对第三方应用读取系统广播的限制。")
+    }
+
+    private fun ShellResult?.toResult(successMarker: String): Result<Unit> {
+        if (this == null) {
+            return Result.failure(IllegalStateException("root unavailable"))
+        }
+        if (timedOut) {
+            return Result.failure(IllegalStateException("root timeout"))
+        }
+        if (exitCode != 0 || !output.contains(successMarker)) {
+            return Result.failure(
+                IllegalStateException(output.ifBlank { "exit $exitCode" })
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    private fun runRoot(command: String): ShellResult? {
+        return try {
+            val process = ProcessBuilder("su", "-c", command)
+                .redirectErrorStream(true)
+                .start()
+            val finished = process.waitFor(60, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroy()
+                ShellResult(exitCode = -1, output = "", timedOut = true)
+            } else {
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                ShellResult(process.exitValue(), output)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun shellQuote(value: String): String =
+        "'" + value.replace("'", "'\\''") + "'"
+}

@@ -245,4 +245,22 @@
   <string name="refresh_release">放開重新整理</string>
   <string name="refresh_refreshing">正在重新整理…</string>
   <string name="refresh_complete">重新整理完成</string>
+  <string name="advanced_title">進階選項</string>
+  <string name="advanced_summary">固化應用以解決驗證碼延遲。</string>
+  <string name="system_app_title">固化應用解除系統限制</string>
+  <string name="system_app_summary">將本應用固化為系統應用，解除系統限制並解決驗證碼延遲</string>
+  <string name="system_app_installed">重新啟動後生效</string>
+  <string name="system_app_active">已生效</string>
+  <string name="system_app_not_installed">系統應用模組未安裝</string>
+  <string name="system_app_checking">正在檢查 root 和模組狀態…</string>
+  <string name="system_app_no_root">需要 root 權限</string>
+  <string name="system_app_installing">正在安裝系統應用模組…</string>
+  <string name="system_app_removing">正在卸載系統應用模組…</string>
+  <string name="system_app_install_failed">安裝系統應用模組失敗：%1$s</string>
+  <string name="system_app_remove_failed">卸載系統應用模組失敗：%1$s</string>
+  <string name="system_app_reboot_title">需要重新啟動</string>
+  <string name="system_app_reboot_install">系統應用模組已安裝，重新啟動後生效。</string>
+  <string name="system_app_reboot_remove">系統應用模組將在重新啟動後卸載。</string>
+  <string name="system_app_reboot_now">立即重新啟動</string>
+  <string name="system_app_later">稍後</string>
 </resources>

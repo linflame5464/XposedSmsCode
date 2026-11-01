@@ -246,4 +246,22 @@
   <string name="refresh_release">Release to refresh</string>
   <string name="refresh_refreshing">Refreshing…</string>
   <string name="refresh_complete">Refresh complete</string>
+  <string name="advanced_title">Advanced</string>
+  <string name="advanced_summary">Fix verification code delays by making the app a system app.</string>
+  <string name="system_app_title">Remove system restrictions</string>
+  <string name="system_app_summary">Install XposedSmsCode as a system app to remove system restrictions.</string>
+  <string name="system_app_installed">Takes effect after reboot</string>
+  <string name="system_app_active">Active</string>
+  <string name="system_app_not_installed">System app module not installed</string>
+  <string name="system_app_checking">Checking root and module status…</string>
+  <string name="system_app_no_root">Root permission is required</string>
+  <string name="system_app_installing">Installing system app module…</string>
+  <string name="system_app_removing">Removing system app module…</string>
+  <string name="system_app_install_failed">Failed to install system app module: %1$s</string>
+  <string name="system_app_remove_failed">Failed to remove system app module: %1$s</string>
+  <string name="system_app_reboot_title">Reboot required</string>
+  <string name="system_app_reboot_install">System app module installed. Reboot to activate it.</string>
+  <string name="system_app_reboot_remove">System app module will be removed after reboot.</string>
+  <string name="system_app_reboot_now">Reboot now</string>
+  <string name="system_app_later">Later</string>
 </resources>
