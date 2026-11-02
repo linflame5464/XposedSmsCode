@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.linflame.xposedsmscode.R
@@ -42,6 +44,7 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
+import com.linflame.xposedsmscode.ui.compose.StyleIconButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
@@ -128,6 +131,14 @@ class SimCardManagementActivity : StyledActivity() {
             title = stringResource(R.string.sim_management_title),
             onBack = { finish() },
             bottomInnerPadding = 32.dp,
+            actions = {
+                StyleIconButton(onClick = { requestNumbers() }) {
+                    Icon(
+                        Icons.Rounded.Phone,
+                        contentDescription = stringResource(R.string.sim_get_number_title),
+                    )
+                }
+            },
             groups = listOf(
                 SettingsGroup(
                     entries = listOf(
@@ -151,16 +162,6 @@ class SimCardManagementActivity : StyledActivity() {
                                 onEdit = { openEditor(1) },
                             )
                         },
-                    )
-                ),
-                SettingsGroup(
-                    entries = listOf(
-                        SettingsEntry.Link(
-                            title = stringResource(R.string.sim_get_number_title),
-                            summary = stringResource(R.string.sim_number_summary),
-                            icon = Icons.Rounded.Phone,
-                            onClick = { requestNumbers() },
-                        ),
                     )
                 ),
             ),
@@ -263,7 +264,24 @@ class SimCardManagementActivity : StyledActivity() {
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = if (expanded && number.isNotEmpty()) prefix + number else displayNumber,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        modifier = Modifier.clickable(enabled = number.isNotEmpty()) {
+                            onExpandedChange(if (expanded) null else slot)
+                        },
+                    )
+                }
                 if (remark.isNotEmpty()) {
                     Text(
                         text = remark,
@@ -272,14 +290,6 @@ class SimCardManagementActivity : StyledActivity() {
                     )
                 }
             }
-            Text(
-                text = if (expanded && number.isNotEmpty()) prefix + number else displayNumber,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clickable(enabled = number.isNotEmpty()) {
-                    onExpandedChange(if (expanded) null else slot)
-                },
-            )
         }
     }
 }
