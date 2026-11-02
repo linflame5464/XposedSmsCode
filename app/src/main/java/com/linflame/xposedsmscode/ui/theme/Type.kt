@@ -16,27 +16,3 @@ val Typography = Typography(
     )
 )
 
-/** 全局等宽字体：内置 Monospace，稍微加粗。 */
-fun monospaceTypography(base: Typography = Typography, bold: Boolean = false): Typography = Typography(
-    displayLarge = base.displayLarge.monospace(bold),
-    displayMedium = base.displayMedium.monospace(bold),
-    displaySmall = base.displaySmall.monospace(bold),
-    headlineLarge = base.headlineLarge.monospace(bold),
-    headlineMedium = base.headlineMedium.monospace(bold),
-    headlineSmall = base.headlineSmall.monospace(bold),
-    titleLarge = base.titleLarge.monospace(bold),
-    titleMedium = base.titleMedium.monospace(bold),
-    titleSmall = base.titleSmall.monospace(bold),
-    bodyLarge = base.bodyLarge.monospace(bold),
-    bodyMedium = base.bodyMedium.monospace(bold),
-    bodySmall = base.bodySmall.monospace(bold),
-    labelLarge = base.labelLarge.monospace(bold),
-    labelMedium = base.labelMedium.monospace(bold),
-    labelSmall = base.labelSmall.monospace(bold),
-)
-
-private fun TextStyle.monospace(bold: Boolean): TextStyle = copy(
-    fontFamily = FontFamily.Monospace,
-    fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal,
-)
-

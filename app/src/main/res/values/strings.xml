@@ -221,12 +221,6 @@
   <string name="settings_enable_glass">Liquid glass</string>
   <string name="settings_enable_glass_summary">Apply liquid glass to the floating bottom bar</string>
   <string name="settings_page_scale">Interface scale</string>
-    <string name="settings_monospace_font">Monospace font</string>
-    <string name="settings_monospace_font_summary">Use the built-in monospace font globally, slightly bolder</string>
-    <string name="settings_monospace_bold">Bold monospace</string>
-    <string name="settings_monospace_bold_summary">Make the monospace font bold</string>
-    <string name="settings_enable_predictive_back">Predictive back</string>
-    <string name="settings_enable_predictive_back_summary">Preview the previous screen when going back (Android 14+)</string>
   <string name="settings_page_scale_summary">Adjust the global display scale</string>
   <string name="color_red">Red</string>
   <string name="color_pink">Pink</string>

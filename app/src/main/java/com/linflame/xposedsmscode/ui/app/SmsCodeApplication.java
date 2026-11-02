@@ -13,7 +13,6 @@ import com.linflame.xposedsmscode.common.utils.NotificationUtils;
 import com.linflame.xposedsmscode.common.utils.PrefDefaults;
 import com.linflame.xposedsmscode.common.utils.PreferenceRules;
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils;
-import com.linflame.xposedsmscode.common.utils.PredictiveBack;
 import com.linflame.xposedsmscode.common.utils.SystemAppModule;
 import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler;
 import com.linflame.xposedsmscode.feature.record.RecordCleaner;
@@ -81,8 +80,6 @@ public class SmsCodeApplication extends Application {
         moduleSync.execute(() -> SystemAppModule.INSTANCE.syncAfterUpdate(this));
         moduleSync.shutdown();
         WebDavSyncScheduler.INSTANCE.schedule(this);
-        // 预测性返回手势：Android 14+ 允许在运行时切换，未生效时回退到 manifest 默认值。
-        PredictiveBack.INSTANCE.apply(this, prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, true));
         PrefSyncUtils.broadcastPreferences(this);
     }
 }
