@@ -51,6 +51,7 @@ data class AppSettings(
     val keyColor: Int,
     val paletteStyle: PaletteStyle,
     val colorSpec: ColorSpec.SpecVersion,
+    val monospaceFont: Boolean = false,
 )
 
 val PaletteStyle.supportsSpec2025: Boolean
@@ -107,7 +108,13 @@ object ThemePreferences {
             ColorSpec.SpecVersion.SPEC_2025
         }
 
-        return AppSettings(colorMode, keyColor, paletteStyle, colorSpec)
+        return AppSettings(
+            colorMode = colorMode,
+            keyColor = keyColor,
+            paletteStyle = paletteStyle,
+            colorSpec = colorSpec,
+            monospaceFont = prefs.getBoolean(PrefConst.KEY_MONOSPACE_FONT, false),
+        )
     }
 }
 
@@ -155,3 +162,4 @@ val LocalEnableBlur = staticCompositionLocalOf { false }
 val LocalEnableFloatingBottomBar = staticCompositionLocalOf { false }
 
 val LocalEnableFloatingBottomBarBlur = staticCompositionLocalOf { false }
+

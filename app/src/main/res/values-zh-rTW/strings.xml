@@ -220,6 +220,10 @@
   <string name="settings_enable_glass">液態玻璃</string>
   <string name="settings_enable_glass_summary">為懸浮底欄啟用液態玻璃效果</string>
   <string name="settings_page_scale">介面縮放</string>
+    <string name="settings_monospace_font">等寬字型</string>
+    <string name="settings_monospace_font_summary">全域使用內建等寬字型，並稍微加粗</string>
+    <string name="settings_enable_predictive_back">預測性返回手勢</string>
+    <string name="settings_enable_predictive_back_summary">返回時預覽上一頁（Android 14 以上）</string>
   <string name="settings_page_scale_summary">調整全域顯示比例</string>
   <string name="color_red">紅色</string>
   <string name="color_pink">粉色</string>

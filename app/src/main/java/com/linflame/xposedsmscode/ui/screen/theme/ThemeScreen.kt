@@ -56,6 +56,8 @@ import androidx.compose.material.icons.rounded.CallToAction
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DesignServices
+import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -96,11 +98,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.common.utils.PredictiveBack
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveToggleButton
 import com.linflame.xposedsmscode.ui.component.material.SegmentedColumn
+import com.linflame.xposedsmscode.ui.component.material.SegmentedSwitchItem
 import com.linflame.xposedsmscode.ui.component.material.SegmentedDropdownItem
 import com.linflame.xposedsmscode.ui.component.material.TonalCard
 import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
@@ -168,6 +172,8 @@ fun ThemeScreen(onBack: () -> Unit) {
     val floating = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false) }
     val glass = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false) }
     val pageScale = remember(revision) { prefs.getFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT) }
+    val monospace = remember(revision) { prefs.getBoolean(PrefConst.KEY_MONOSPACE_FONT, false) }
+    val predictiveBack = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, true) }
 
     fun setInt(key: String, value: Int) = prefs.edit().putInt(key, value).apply()
     fun setBoolean(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
@@ -180,6 +186,8 @@ fun ThemeScreen(onBack: () -> Unit) {
         floating = floating,
         glass = glass,
         pageScale = pageScale,
+        monospace = monospace,
+        predictiveBack = predictiveBack,
     )
     val actions = ThemeActions(
         onBack = onBack,
@@ -205,6 +213,11 @@ fun ThemeScreen(onBack: () -> Unit) {
         onSetFloating = { setBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, it) },
         onSetGlass = { setBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, it) },
         onSetPageScale = { prefs.edit().putFloat(PrefConst.KEY_PAGE_SCALE, it).apply() },
+        onSetMonospace = { setBoolean(PrefConst.KEY_MONOSPACE_FONT, it) },
+        onSetPredictiveBack = {
+            setBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, it)
+            PredictiveBack.apply(context, it)
+        },
     )
 
     when (LocalUiMode.current) {
@@ -220,6 +233,8 @@ private data class ThemeUiState(
     val floating: Boolean,
     val glass: Boolean,
     val pageScale: Float,
+    val monospace: Boolean,
+    val predictiveBack: Boolean,
 )
 
 private class ThemeActions(
@@ -233,6 +248,8 @@ private class ThemeActions(
     val onSetFloating: (Boolean) -> Unit,
     val onSetGlass: (Boolean) -> Unit,
     val onSetPageScale: (Float) -> Unit,
+    val onSetMonospace: (Boolean) -> Unit,
+    val onSetPredictiveBack: (Boolean) -> Unit,
 )
 
 @Composable
@@ -381,6 +398,24 @@ private fun ThemeScreenMaterial(state: ThemeUiState, actions: ThemeActions) {
                             items = specs.map { it.name },
                             selectedIndex = specs.indexOf(colorSpec).coerceAtLeast(0),
                             onItemSelected = { actions.onSetColorSpec(specs[it].name) },
+                        )
+                    }
+                    item {
+                        SegmentedSwitchItem(
+                            icon = Icons.Rounded.TextFields,
+                            title = stringResource(R.string.settings_monospace_font),
+                            summary = stringResource(R.string.settings_monospace_font_summary),
+                            checked = state.monospace,
+                            onCheckedChange = actions.onSetMonospace,
+                        )
+                    }
+                    item {
+                        SegmentedSwitchItem(
+                            icon = Icons.Rounded.Gesture,
+                            title = stringResource(R.string.settings_enable_predictive_back),
+                            summary = stringResource(R.string.settings_enable_predictive_back_summary),
+                            checked = state.predictiveBack,
+                            onCheckedChange = actions.onSetPredictiveBack,
                         )
                     }
                 }
@@ -562,6 +597,34 @@ private fun ThemeScreenMiuix(state: ThemeUiState, actions: ThemeActions) {
                                 }
                             }
                         }
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_monospace_font),
+                            summary = stringResource(R.string.settings_monospace_font_summary),
+                            startAction = {
+                                MiuixIcon(
+                                    Icons.Rounded.TextFields,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = stringResource(R.string.settings_monospace_font),
+                                    tint = colorScheme.onBackground,
+                                )
+                            },
+                            checked = state.monospace,
+                            onCheckedChange = actions.onSetMonospace,
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_enable_predictive_back),
+                            summary = stringResource(R.string.settings_enable_predictive_back_summary),
+                            startAction = {
+                                MiuixIcon(
+                                    Icons.Rounded.Gesture,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = stringResource(R.string.settings_enable_predictive_back),
+                                    tint = colorScheme.onBackground,
+                                )
+                            },
+                            checked = state.predictiveBack,
+                            onCheckedChange = actions.onSetPredictiveBack,
+                        )
                     }
                 }
 
@@ -1087,3 +1150,4 @@ private fun ThemePreviewCardMiuix(
         }
     }
 }
+

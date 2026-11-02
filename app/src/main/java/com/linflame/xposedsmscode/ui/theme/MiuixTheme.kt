@@ -11,6 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsControllerCompat
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -20,6 +23,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+import top.yukonga.miuix.kmp.theme.TextStyles
 
 @Composable
 fun MiuixKernelSUTheme(
@@ -70,6 +74,7 @@ fun MiuixKernelSUTheme(
 
     MiuixTheme(
         controller = controller,
+        textStyles = if (appSettings.monospaceFont) MiuixTheme.textStyles.withMonospace() else MiuixTheme.textStyles,
         content = {
             LaunchedEffect(darkTheme) {
                 val window = (context as? Activity)?.window ?: return@LaunchedEffect
@@ -130,7 +135,10 @@ fun MiuixKernelSUTheme(
                     onError = miuixColors.onError,
                 )
             }
-            MaterialTheme(colorScheme = materialColors) {
+            MaterialTheme(
+                colorScheme = materialColors,
+                typography = if (appSettings.monospaceFont) monospaceTypography() else Typography,
+            ) {
                 CompositionLocalProvider(
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                     androidx.compose.material3.LocalContentColor provides MiuixTheme.colorScheme.onBackground,
@@ -141,3 +149,26 @@ fun MiuixKernelSUTheme(
         }
     )
 }
+
+/** 全局等宽字体：覆盖 Miuix 的全部文本样式，并稍微加粗。 */
+private fun TextStyles.withMonospace(): TextStyles = copy(
+    main = main.monospace(),
+    paragraph = paragraph.monospace(),
+    body1 = body1.monospace(),
+    body2 = body2.monospace(),
+    button = button.monospace(),
+    footnote1 = footnote1.monospace(),
+    footnote2 = footnote2.monospace(),
+    headline1 = headline1.monospace(),
+    headline2 = headline2.monospace(),
+    subtitle = subtitle.monospace(),
+    title1 = title1.monospace(),
+    title2 = title2.monospace(),
+    title3 = title3.monospace(),
+    title4 = title4.monospace(),
+)
+
+private fun TextStyle.monospace(): TextStyle = copy(
+    fontFamily = FontFamily.Monospace,
+    fontWeight = FontWeight.Medium,
+)

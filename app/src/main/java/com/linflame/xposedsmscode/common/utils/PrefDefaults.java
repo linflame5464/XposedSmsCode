@@ -43,6 +43,8 @@ public final class PrefDefaults {
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false);
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false);
         bundle.putFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT);
+        bundle.putBoolean(PrefConst.KEY_MONOSPACE_FONT, false);
+        bundle.putBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, true);
         bundle.putString(PrefConst.KEY_SIM_SLOT1_REMARK, "");
         bundle.putString(PrefConst.KEY_SIM_SLOT2_REMARK, "");
         bundle.putString(PrefConst.KEY_SIM_SLOT1_PREFIX, "");
