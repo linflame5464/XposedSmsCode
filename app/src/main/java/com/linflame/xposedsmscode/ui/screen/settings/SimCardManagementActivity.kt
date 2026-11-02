@@ -273,7 +273,7 @@ class SimCardManagementActivity : StyledActivity() {
                     )
                     Text(
                         text = if (expanded && number.isNotEmpty()) prefix + number else displayNumber,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
                         maxLines = 1,
