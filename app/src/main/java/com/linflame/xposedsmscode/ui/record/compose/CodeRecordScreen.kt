@@ -974,20 +974,25 @@ private fun AppIconPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(360.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(filteredApps, key = { it.packageName }) { app ->
                         val selected = app.packageName == currentPackage
+                        val rowColor = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else if (LocalUiMode.current == UiMode.Miuix) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            // MD3 弹窗本身是 surfaceContainerHigh，选中行需要再亮/暗一档才看得出背景条。
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh
-                                )
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(rowColor)
                                 .clickable { onSelected(app.packageName, app.label) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AppChoiceIcon(app.packageName)

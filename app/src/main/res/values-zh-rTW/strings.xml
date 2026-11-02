@@ -14,7 +14,6 @@
   <plurals name="record_count">
     <item quantity="other">%d 筆記錄</item>
   </plurals>
-  <string name="record_action_refresh">重新整理</string>
   <string name="record_action_close">關閉</string>
   <string name="record_action_back">返回</string>
   <string name="record_action_deselect_all">取消全選</string>
@@ -161,8 +160,6 @@
   <string name="cannot_write_file">無法寫入檔案</string>
   <string name="cannot_read_file">無法讀取檔案</string>
   <string name="edit_rule">編輯規則</string>
-  <string name="import_label">匯入</string>
-  <string name="export_label">匯出</string>
   <string name="company_label">公司或組織</string>
   <string name="keyword_label">驗證碼關鍵詞（正規表示式）</string>
   <string name="regex_label">驗證碼正規表示式</string>
@@ -177,7 +174,11 @@
   <string name="rule_exists">規則已存在</string>
   <string name="search_rules">搜尋規則</string>
   <string name="new_rule">新增規則</string>
-  <string name="select_all_toggle">全選 / 取消</string>
+    <string name="select_all_rules">選擇全部</string>
+    <string name="deselect_all_rules">取消勾選</string>
+    <string name="backup_rules">備份規則</string>
+    <string name="restore_rules">還原規則</string>
+    <string name="more_actions">更多</string>
   <string name="delete_selected_count">刪除所選（%1$d）</string>
   <string name="no_rules">尚無規則，點擊新增或匯入備份。</string>
   <string name="custom_rule">自訂規則</string>

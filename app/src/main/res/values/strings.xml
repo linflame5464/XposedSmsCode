@@ -15,7 +15,6 @@
     <item quantity="one">%d record</item>
     <item quantity="other">%d records</item>
   </plurals>
-  <string name="record_action_refresh">Refresh</string>
   <string name="record_action_close">Close</string>
   <string name="record_action_back">Back</string>
   <string name="record_action_deselect_all">Deselect all</string>
@@ -162,8 +161,6 @@
   <string name="cannot_write_file">Unable to write file</string>
   <string name="cannot_read_file">Unable to read file</string>
   <string name="edit_rule">Edit rule</string>
-  <string name="import_label">Import</string>
-  <string name="export_label">Export</string>
   <string name="company_label">Company or organization</string>
   <string name="keyword_label">Code keyword (regex)</string>
   <string name="regex_label">Code regex</string>
@@ -178,7 +175,11 @@
   <string name="rule_exists">Rule already exists</string>
   <string name="search_rules">Search rules</string>
   <string name="new_rule">New rule</string>
-  <string name="select_all_toggle">Select all / clear</string>
+    <string name="select_all_rules">Select all</string>
+    <string name="deselect_all_rules">Deselect all</string>
+    <string name="backup_rules">Back up rules</string>
+    <string name="restore_rules">Restore rules</string>
+    <string name="more_actions">More</string>
   <string name="delete_selected_count">Delete selected (%1$d)</string>
   <string name="no_rules">No rules yet. Create one or import a backup.</string>
   <string name="custom_rule">Custom rule</string>

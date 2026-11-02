@@ -7,26 +7,28 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -123,9 +125,11 @@ class CodeRulesActivity : StyledActivity() {
         var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
         var deleteSelection by remember { mutableStateOf(false) }
         var deleting by remember { mutableStateOf<SmsCodeRule?>(null) }
+        var actionRule by remember { mutableStateOf<SmsCodeRule?>(null) }
         var pendingImport by remember { mutableStateOf<Uri?>(null) }
         var importHandled by rememberSaveable { mutableStateOf(false) }
         var search by rememberSaveable { mutableStateOf("") }
+        var menuExpanded by remember { mutableStateOf(false) }
         val activity = this@CodeRulesActivity
 
         fun runOperation(action: suspend () -> Unit) {
@@ -188,6 +192,8 @@ class CodeRulesActivity : StyledActivity() {
         val visibleRules = rules.filter {
             "${it.company} ${it.codeKeyword} ${it.codeRegex}".contains(search, true)
         }
+        // 有选中项即进入多选模式：此时点击规则切换选中状态，而不是打开编辑。
+        val selectionMode = selected.isNotEmpty()
 
         val groups = if (editing) {
             listOf(
@@ -362,17 +368,24 @@ class CodeRulesActivity : StyledActivity() {
                                         selected = rule.id in selected,
                                         busy = busy,
                                         onClick = {
-                                            editId = rule.id
-                                            company = rule.company.orEmpty()
-                                            keyword = rule.codeKeyword
-                                            regex = rule.codeRegex
-                                            error = null
-                                            editing = true
+                                            if (selectionMode) {
+                                                rule.id?.let { id ->
+                                                    selected = if (id in selected) {
+                                                        selected - id
+                                                    } else {
+                                                        selected + id
+                                                    }
+                                                }
+                                            } else {
+                                                editId = rule.id
+                                                company = rule.company.orEmpty()
+                                                keyword = rule.codeKeyword
+                                                regex = rule.codeRegex
+                                                error = null
+                                                editing = true
+                                            }
                                         },
-                                        onSelect = {
-                                            selected = if (rule.id in selected) selected - rule.id else selected + rule.id
-                                        },
-                                        onDelete = { deleting = rule },
+                                        onLongClick = { actionRule = rule },
                                     )
                                 }
                             )
@@ -409,45 +422,92 @@ class CodeRulesActivity : StyledActivity() {
                             label = { Text(stringResource(R.string.search_rules)) },
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.padding(top = 4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StyleButton(enabled = !busy, onClick = {
-                                editId = null; company = ""; keyword = ""; regex = ""; error = null; editing = true
-                            }) { Text(stringResource(R.string.new_rule)) }
-                            Spacer(Modifier.width(8.dp))
-                            if (visibleRules.isNotEmpty()) {
-                                StyleTextButton(onClick = {
-                                    selected = if (selected.size == visibleRules.size) emptySet()
-                                    else visibleRules.mapNotNull { it.id }.toSet()
-                                }) { Text(stringResource(R.string.select_all_toggle)) }
-                                if (selected.isNotEmpty()) {
-                                    StyleTextButton(enabled = !busy, onClick = { deleteSelection = true }) {
-                                        Text(activity.getString(R.string.delete_selected_count, selected.size))
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             },
             actions = {
-                StyleIconButton(enabled = !busy && !refreshing && !editing, onClick = {
-                    refreshing = true
-                    scope.launch {
-                        try {
-                            reloadRules()
-                            delay(500)
-                        } finally {
-                            refreshing = false
-                        }
-                    }
-                }) { Icon(Icons.Rounded.Refresh, stringResource(R.string.record_action_refresh)) }
                 if (!editing) {
-                    StyleIconButton(enabled = !busy, onClick = { importer.launch(arrayOf("*/*")) }) {
-                        Icon(Icons.Rounded.FileUpload, stringResource(R.string.import_label))
-                    }
-                    StyleIconButton(enabled = !busy, onClick = { exporter.launch("rules.scebak") }) {
-                        Icon(Icons.Rounded.FileDownload, stringResource(R.string.export_label))
+                    Box {
+                        StyleIconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Rounded.MoreVert,
+                                stringResource(R.string.more_actions),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.new_rule)) },
+                                enabled = !busy,
+                                onClick = {
+                                    menuExpanded = false
+                                    editId = null
+                                    company = ""
+                                    keyword = ""
+                                    regex = ""
+                                    error = null
+                                    editing = true
+                                },
+                            )
+                            if (visibleRules.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (selected.size == visibleRules.size) {
+                                                    R.string.deselect_all_rules
+                                                } else {
+                                                    R.string.select_all_rules
+                                                }
+                                            )
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        selected = if (selected.size == visibleRules.size) {
+                                            emptySet()
+                                        } else {
+                                            visibleRules.mapNotNull { it.id }.toSet()
+                                        }
+                                    },
+                                )
+                                if (selected.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                activity.getString(
+                                                    R.string.delete_selected_count,
+                                                    selected.size,
+                                                )
+                                            )
+                                        },
+                                        enabled = !busy,
+                                        onClick = {
+                                            menuExpanded = false
+                                            deleteSelection = true
+                                        },
+                                    )
+                                }
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.backup_rules)) },
+                                enabled = !busy,
+                                onClick = {
+                                    menuExpanded = false
+                                    exporter.launch("rules.scebak")
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.restore_rules)) },
+                                enabled = !busy,
+                                onClick = {
+                                    menuExpanded = false
+                                    importer.launch(arrayOf("*/*"))
+                                },
+                            )
+                        }
                     }
                 }
             },
@@ -490,6 +550,66 @@ class CodeRulesActivity : StyledActivity() {
                     StyleTextButton(onClick = { deleteSelection = false }) { Text(stringResource(R.string.cancel)) }
                 })
         }
+        actionRule?.let { rule ->
+            StyleDialog(
+                onDismissRequest = { actionRule = null },
+                title = {
+                    Text(
+                        rule.company.orEmpty().ifBlank { stringResource(R.string.custom_rule) }
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StyleTextButton(
+                            onClick = {
+                                actionRule = null
+                                editId = rule.id
+                                company = rule.company.orEmpty()
+                                keyword = rule.codeKeyword
+                                regex = rule.codeRegex
+                                error = null
+                                editing = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.record_edit_title)) }
+                        StyleTextButton(
+                            onClick = {
+                                actionRule = null
+                                rule.id?.let { id ->
+                                    selected = if (id in selected) selected - id else selected + id
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (rule.id != null && rule.id in selected) {
+                                        R.string.deselect
+                                    } else {
+                                        R.string.select
+                                    }
+                                )
+                            )
+                        }
+                        StyleTextButton(
+                            onClick = {
+                                actionRule = null
+                                deleting = rule
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.action_delete)) }
+                    }
+                },
+                confirmButton = {
+                    StyleTextButton(onClick = { actionRule = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
         deleting?.let { rule ->
             StyleDialog(
                 onDismissRequest = { deleting = null },
@@ -522,19 +642,23 @@ private fun RuleField(content: @Composable () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { content() }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RuleItem(
     rule: SmsCodeRule,
     selected: Boolean,
     busy: Boolean,
     onClick: () -> Unit,
-    onSelect: () -> Unit,
-    onDelete: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                enabled = !busy,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -554,11 +678,12 @@ private fun RuleItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        StyleTextButton(onClick = onSelect) {
-            Text(stringResource(if (selected) R.string.deselect else R.string.select))
-        }
-        StyleIconButton(enabled = !busy, onClick = onDelete) {
-            Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete))
+        if (selected) {
+            Icon(
+                Icons.Rounded.CheckCircle,
+                contentDescription = stringResource(R.string.select),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

@@ -125,56 +125,54 @@ class AppBlockActivity : StyledActivity() {
             )
         }
 
-        val groups = buildList {
+        val entries = buildList {
             if (loading || refreshing || saving) {
-                add(SettingsGroup(entries = listOf(SettingsEntry.Custom {
+                add(SettingsEntry.Custom {
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-                })))
+                })
             }
             visibleApps.forEach { app ->
                 add(
-                    SettingsGroup(
-                        entries = listOf(
-                            SettingsEntry.Switch(
-                                title = app.label,
-                                summary = app.packageName,
-                                leadingContent = { PackageAppIcon(app.packageName) },
-                                checked = app.packageName in blocked,
-                                enabled = !saving,
-                                onCheckedChange = { checked ->
-                                    saving = true
-                                    scope.launch {
-                                        try {
-                                            withContext(Dispatchers.IO) {
-                                                if (checked) {
-                                                    db.insertOrReplace(
-                                                        AppInfo::class.java,
-                                                        AppInfo(app.packageName, app.label, true)
-                                                    )
-                                                } else {
-                                                    db.removeBlockedApps(listOf(app))
-                                                }
-                                                com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
-                                                    com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
-                                                    db.queryAllBlockedApps()
-                                                )
-                                            }
-                                            blocked = if (checked) blocked + app.packageName else blocked - app.packageName
-                                            PrefSyncUtils.broadcastPreferences(this@AppBlockActivity)
-                                        } catch (e: Exception) {
-                                            if (e is CancellationException) throw e
-                                            message = getString(R.string.save_failed, e.localizedMessage)
-                                        } finally {
-                                            saving = false
+                    SettingsEntry.Switch(
+                        title = app.label,
+                        summary = app.packageName,
+                        leadingContent = { PackageAppIcon(app.packageName) },
+                        checked = app.packageName in blocked,
+                        enabled = !saving,
+                        onCheckedChange = { checked ->
+                            saving = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        if (checked) {
+                                            db.insertOrReplace(
+                                                AppInfo::class.java,
+                                                AppInfo(app.packageName, app.label, true)
+                                            )
+                                        } else {
+                                            db.removeBlockedApps(listOf(app))
                                         }
+                                        com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
+                                            com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
+                                            db.queryAllBlockedApps()
+                                        )
                                     }
-                                },
-                            )
-                        )
+                                    blocked = if (checked) blocked + app.packageName else blocked - app.packageName
+                                    PrefSyncUtils.broadcastPreferences(this@AppBlockActivity)
+                                } catch (e: Exception) {
+                                    if (e is CancellationException) throw e
+                                    message = getString(R.string.save_failed, e.localizedMessage)
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        },
                     )
                 )
             }
         }
+        // 所有应用放在同一个分组里，避免每个应用之间留下整块卡片间距。
+        val groups = listOf(SettingsGroup(entries = entries))
 
         SettingsScaffold(
             title = stringResource(R.string.app_block_settings),
