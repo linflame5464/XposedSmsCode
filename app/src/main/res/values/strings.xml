@@ -27,7 +27,7 @@
   <string name="pref_delete_sms_title">Delete SMS</string>
   <string name="pref_delete_sms_summary">Warning! Code SMS will be deleted if extract succeed</string>
   <string name="pref_sms_operate_blocked_summary">Blocking is on: the SMS never reaches your SMS app, so this option does nothing</string>
-  <string name="pref_kill_me_title">Kill me</string>
+  <string name="pref_kill_me_title">Kill process</string>
   <string name="pref_kill_me_summary">Kill this module app if extract succeed</string>
   <string name="app_block_settings">App Block Settings</string>
   <string name="pref_code_rules_title">SMS code match rules</string>
@@ -62,11 +62,13 @@
   <string name="pref_toast_summary">Show a hint when a code arrives</string>
 
   <string name="keywords_title">Code keywords</string>
-  <string name="keywords_summary">Edit the regex used to recognize SMS</string>
-  <string name="rules_title">Code rules</string>
+    <string name="keywords_summary">Regex used to recognize messages</string>
+    <string name="rules_title">Code rules</string>
+    <string name="rules_title_home">Verification rules</string>
   <string name="rules_summary">Manage custom rules and templates</string>
-  <string name="parser_title">Test parser</string>
-  <string name="parser_summary">Paste an SMS and check the result</string>
+    <string name="parser_title">Test parser</string>
+    <string name="parser_title_home">Test parsing</string>
+    <string name="parser_summary">Test the recognition result of message content</string>
 
   <string name="auto_input_title">Auto input</string>
   <string name="auto_input_summary">Fill the code into the focused field</string>
@@ -76,8 +78,8 @@
   <string name="delay_summary">Current %1$s s</string>
   <string name="blocklist_title">Input blocklist</string>
   <string name="blocklist_summary">Choose apps that should not receive auto input</string>
-  <string name="intercept_title">Intercept code SMS</string>
-  <string name="intercept_summary">Blocked SMS stays out of the SMS app; deletion and mark-as-read are disabled</string>
+    <string name="intercept_title">Intercept messages</string>
+    <string name="intercept_summary">Codes will not reach the Messages app after interception</string>
 
   <string name="notification_show_title">Show notification</string>
   <string name="notification_show_summary">Show a notification after recognition</string>
@@ -100,7 +102,7 @@
   <string name="retention_1m">1 minute</string>
   <string name="retention_5m">5 minutes</string>
 
-  <string name="records_enable_title">Save code history</string>
+    <string name="records_enable_title">Save codes</string>
   <string name="records_enable_summary">Keep code history locally</string>
   <string name="records_history_title">Code history</string>
   <string name="records_history_summary">View, copy and manage saved records</string>
@@ -241,7 +243,7 @@
   <string name="refresh_release">Release to refresh</string>
   <string name="refresh_refreshing">Refreshing…</string>
   <string name="refresh_complete">Refresh complete</string>
-  <string name="system_app_title">Remove system restrictions</string>
+  <string name="system_app_title">System app mode</string>
   <string name="system_app_summary">Fixes Xiaomi verification-code delays (root required)</string>
   <string name="system_app_installed">Takes effect after reboot</string>
   <string name="system_app_active">Active</string>
@@ -334,31 +336,31 @@
   <string name="record_edit_icon_title">Choose icon</string>
   <string name="record_edit_sim">Phone card attribution</string>
   <string name="record_edit_icon_search">Search apps</string>
-  <string name="webdav_title">WebDAV sync</string>
-  <string name="webdav_summary">Manually or periodically sync all data</string>
+    <string name="webdav_title">WebDAV</string>
+    <string name="webdav_summary">Back up to the cloud or restore from it</string>
   <string name="webdav_server">WebDAV server</string>
   <string name="webdav_not_configured">Not configured</string>
-  <string name="webdav_sync_now">Sync now</string>
-  <string name="webdav_sync_now_summary">Pull, merge, then replace the cloud copy</string>
+    <string name="webdav_sync_now">Back up to cloud</string>
+    <string name="webdav_sync_now_summary">Replace cloud settings with this device and merge code records</string>
   <string name="webdav_schedule">Scheduled sync</string>
-  <string name="webdav_schedule_summary">Sync automatically at the selected interval</string>
+    <string name="webdav_schedule_summary">Back up automatically at the selected interval</string>
   <string name="webdav_interval">Sync interval</string>
   <string name="webdav_interval_summary">Every %1$d hours</string>
   <string name="webdav_interval_hours">Interval in hours</string>
   <string name="webdav_trim_cloud">Trim cloud records</string>
-  <string name="webdav_trim_cloud_summary">Trim cloud codes by the local retention days</string>
+    <string name="webdav_trim_cloud_summary">Trim the cloud copy by the local retention days when backing up</string>
   <string name="webdav_folder_hint">Cloud folder: XposedSmsCode</string>
   <string name="webdav_last_sync">Last sync: %1$s</string>
   <string name="webdav_last_error">Last error: %1$s</string>
-  <string name="webdav_sync_success">Sync complete: merged %1$d, uploaded %2$d, trimmed %3$d</string>
+    <string name="webdav_sync_success">Backup complete: merged %1$d, uploaded %2$d, trimmed %3$d</string>
   <string name="webdav_sync_failed">Sync failed: %1$s</string>
   <string name="webdav_invalid_url">Configure the WebDAV server first</string>
   <string name="webdav_url">Server URL</string>
   <string name="webdav_user">Username</string>
   <string name="webdav_password">Password</string>
   <string name="webdav_restore_now">Restore from cloud</string>
-  <string name="webdav_restore_now_summary">Pull and merge into local without uploading</string>
-  <string name="webdav_restore_success">Restore complete: merged %1$d, trimmed %2$d</string>
+    <string name="webdav_restore_now_summary">Overwrite local settings with the cloud copy and merge code records</string>
+    <string name="webdav_restore_success">Restore complete: merged %1$d records</string>
   <string name="webdav_restore_empty">No cloud backup found</string>
   <string name="record_action_more">More</string>
   <string name="record_action_assign_card">Assign SIM card</string>

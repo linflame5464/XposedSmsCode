@@ -11,6 +11,8 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.linflame.xposedsmscode.R
@@ -142,7 +145,6 @@ class WebDavSettingsActivity : StyledActivity() {
                         context.getString(
                             R.string.webdav_restore_success,
                             it.importedRecords,
-                            it.cloudTrimmed,
                         )
                     } else {
                         context.getString(R.string.webdav_restore_empty)
@@ -214,6 +216,7 @@ class WebDavSettingsActivity : StyledActivity() {
                         ),
                         SettingsEntry.Link(
                             title = stringResource(R.string.webdav_interval),
+                            icon = Icons.Rounded.Timer,
                             summary = stringResource(R.string.webdav_interval_summary, interval),
                             enabled = schedule,
                             onClick = {
@@ -223,6 +226,7 @@ class WebDavSettingsActivity : StyledActivity() {
                         ),
                         SettingsEntry.Switch(
                             title = stringResource(R.string.webdav_trim_cloud),
+                            icon = Icons.Rounded.ContentCut,
                             summary = stringResource(R.string.webdav_trim_cloud_summary),
                             checked = trimCloud,
                             onCheckedChange = {
@@ -239,7 +243,10 @@ class WebDavSettingsActivity : StyledActivity() {
                                     text = stringResource(R.string.webdav_folder_hint),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    textAlign = TextAlign.Center,
                                 )
                                 if (lastSync > 0 || lastResult.isNotEmpty()) {
                                     Text(
@@ -250,7 +257,10 @@ class WebDavSettingsActivity : StyledActivity() {
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        textAlign = TextAlign.Center,
                                     )
                                 }
                             }
@@ -356,3 +366,5 @@ class WebDavSettingsActivity : StyledActivity() {
             .format(java.util.Date(millis))
     }
 }
+
+

@@ -26,7 +26,7 @@
   <string name="pref_delete_sms_title">删除短信</string>
   <string name="pref_delete_sms_summary">警告：提取成功后验证码短信将被删除</string>
   <string name="pref_sms_operate_blocked_summary">已开启拦截：短信不会进入短信 App，此开关不起作用</string>
-  <string name="pref_kill_me_title">结束本应用</string>
+  <string name="pref_kill_me_title">结束进程</string>
   <string name="pref_kill_me_summary">验证码提取成功后结束本应用进程</string>
   <string name="app_block_settings">自动输入屏蔽设置</string>
   <string name="pref_code_rules_title">验证码规则</string>
@@ -60,12 +60,14 @@
   <string name="pref_toast_title">显示 Toast</string>
   <string name="pref_toast_summary">收到验证码时显示提示</string>
 
-  <string name="keywords_title">验证码关键词</string>
-  <string name="keywords_summary">编辑用于识别短信的正则表达式</string>
-  <string name="rules_title">验证码规则</string>
+    <string name="keywords_title">验证码关键字</string>
+    <string name="keywords_summary">识别短信的正则表达式</string>
+    <string name="rules_title">验证码规则</string>
+    <string name="rules_title_home">验证码规则集</string>
   <string name="rules_summary">管理自定义规则与模板</string>
-  <string name="parser_title">测试解析</string>
-  <string name="parser_summary">粘贴短信，检查识别结果</string>
+    <string name="parser_title">测试解析</string>
+    <string name="parser_title_home">验证测试解析</string>
+    <string name="parser_summary">测试短信内容识别结果</string>
 
   <string name="auto_input_title">自动输入</string>
   <string name="auto_input_summary">自动填入当前焦点</string>
@@ -75,8 +77,8 @@
   <string name="delay_summary">当前 %1$s 秒</string>
   <string name="blocklist_title">屏蔽输入列表</string>
   <string name="blocklist_summary">选择不自动输入验证码的应用</string>
-  <string name="intercept_title">拦截验证码短信</string>
-  <string name="intercept_summary">拦截后不进入短信 App，同时关闭自动删除和标记已读</string>
+    <string name="intercept_title">拦截短信</string>
+    <string name="intercept_summary">拦截后验证码不进入短信App</string>
 
   <string name="notification_show_title">显示通知</string>
   <string name="notification_show_summary">识别验证码后显示通知</string>
@@ -99,7 +101,7 @@
   <string name="retention_1m">1 分钟</string>
   <string name="retention_5m">5 分钟</string>
 
-  <string name="records_enable_title">保存验证码记录</string>
+    <string name="records_enable_title">保存验证码</string>
   <string name="records_enable_summary">在本地保留验证码历史</string>
   <string name="records_history_title">验证码历史</string>
   <string name="records_history_summary">查看已保存的记录</string>
@@ -119,7 +121,7 @@
 
   <string name="hide_icon_title">隐藏应用图标</string>
   <string name="hide_icon_summary">可通过 LSPosed 模块列表进入</string>
-  <string name="hide_recents_title">不在最近任务中显示</string>
+  <string name="hide_recents_title">隐藏最近任务</string>
   <string name="hide_recents_summary">从最近任务列表中隐藏应用卡片</string>
 
   <string name="update_title">检查更新</string>
@@ -240,7 +242,7 @@
   <string name="refresh_release">松开刷新</string>
   <string name="refresh_refreshing">正在刷新…</string>
   <string name="refresh_complete">刷新完成</string>
-  <string name="system_app_title">固化应用解除系统限制</string>
+  <string name="system_app_title">固化系统应用</string>
   <string name="system_app_summary">解决系统验证码延迟</string>
   <string name="system_app_installed">重启后生效</string>
   <string name="system_app_active">已生效</string>
@@ -333,31 +335,31 @@
   <string name="record_edit_icon_title">选择图标</string>
   <string name="record_edit_sim">电话号码归属</string>
   <string name="record_edit_icon_search">搜索应用</string>
-  <string name="webdav_title">WebDAV 同步</string>
-  <string name="webdav_summary">手动或定时同步全部数据</string>
+    <string name="webdav_title">WebDAV</string>
+    <string name="webdav_summary">备份到云端或从云端恢复</string>
   <string name="webdav_server">WebDAV 服务器</string>
   <string name="webdav_not_configured">未配置</string>
-  <string name="webdav_sync_now">立即同步</string>
-  <string name="webdav_sync_now_summary">拉取合并后推送替换云端</string>
+    <string name="webdav_sync_now">备份到云端</string>
+    <string name="webdav_sync_now_summary">本机设置覆盖云端，并合并验证码记录</string>
   <string name="webdav_schedule">定时同步</string>
-  <string name="webdav_schedule_summary">按设定间隔自动同步</string>
+    <string name="webdav_schedule_summary">按设定间隔自动备份</string>
   <string name="webdav_interval">同步间隔</string>
   <string name="webdav_interval_summary">每 %1$d 小时</string>
   <string name="webdav_interval_hours">间隔小时数</string>
   <string name="webdav_trim_cloud">裁剪云端记录</string>
-  <string name="webdav_trim_cloud_summary">按本机历史保持天数裁剪云端验证码</string>
+    <string name="webdav_trim_cloud_summary">备份时按本机历史保持天数裁剪云端验证码</string>
   <string name="webdav_folder_hint">云端目录：XposedSmsCode</string>
   <string name="webdav_last_sync">上次同步：%1$s</string>
   <string name="webdav_last_error">上次失败：%1$s</string>
-  <string name="webdav_sync_success">同步完成：合并 %1$d，上传 %2$d，裁剪 %3$d</string>
+    <string name="webdav_sync_success">备份完成：合并 %1$d，上传 %2$d，裁剪 %3$d</string>
   <string name="webdav_sync_failed">同步失败：%1$s</string>
   <string name="webdav_invalid_url">请先配置 WebDAV 服务器地址</string>
   <string name="webdav_url">服务器地址</string>
   <string name="webdav_user">用户名</string>
   <string name="webdav_password">密码</string>
   <string name="webdav_restore_now">从云端恢复</string>
-  <string name="webdav_restore_now_summary">拉取云端数据合并到本地，不上传</string>
-  <string name="webdav_restore_success">恢复完成：合并 %1$d，裁剪 %2$d</string>
+    <string name="webdav_restore_now_summary">云端设置覆盖本机，并合并验证码记录</string>
+    <string name="webdav_restore_success">恢复完成：合并 %1$d 条记录</string>
   <string name="webdav_restore_empty">云端暂无备份数据</string>
   <string name="record_action_more">更多</string>
   <string name="record_action_assign_card">电话卡归类</string>

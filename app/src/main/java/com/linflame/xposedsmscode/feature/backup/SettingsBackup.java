@@ -9,6 +9,12 @@ import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
 import com.linflame.xposedsmscode.common.constant.PrefConst;
 import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.common.utils.PrefSyncUtils;
+import com.linflame.xposedsmscode.data.db.DBManager;
+import com.linflame.xposedsmscode.data.db.entity.AppInfo;
+import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
+import com.linflame.xposedsmscode.feature.store.EntityType;
+import android.content.pm.PackageManager;
 
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -63,6 +69,13 @@ public final class SettingsBackup {
                 writer.endObject();
             }
             writer.endArray();
+            writer.name(BackupConst.KEY_BLOCKED_APPS).beginArray();
+            for (AppInfo app : DBManager.get(context).queryAllBlockedApps()) {
+                if (app.getPackageName() != null && !app.getPackageName().trim().isEmpty()) {
+                    writer.value(app.getPackageName());
+                }
+            }
+            writer.endArray();
             writer.endObject();
             return true;
         } catch (Throwable t) {
@@ -79,6 +92,7 @@ public final class SettingsBackup {
         SharedPreferences.Editor editor = prefs.edit();
         Map<String, Boolean> importedBooleans = new HashMap<>();
         List<SimCardBackup> simCards = new ArrayList<>();
+        List<String> blockedApps = null;
         int count = 0;
         try (JsonReader reader = new JsonReader(new InputStreamReader(
                 context.getContentResolver().openInputStream(uri), StandardCharsets.UTF_8))) {
@@ -98,12 +112,20 @@ public final class SettingsBackup {
                     reader.endObject();
                 } else if (BackupConst.KEY_SIM_CARDS.equals(name)) {
                     readSimCards(reader, simCards);
+                } else if (BackupConst.KEY_BLOCKED_APPS.equals(name)) {
+                    blockedApps = new ArrayList<>();
+                    reader.beginArray();
+                    while (reader.hasNext()) {
+                        blockedApps.add(reader.nextString());
+                    }
+                    reader.endArray();
                 } else {
                     reader.skipValue();
                 }
             }
             reader.endObject();
             applySimCards(context, editor, simCards);
+            applyBlockedApps(context, blockedApps);
             boolean blockSms = importedBooleans.containsKey(PrefConst.KEY_BLOCK_SMS)
                     ? importedBooleans.get(PrefConst.KEY_BLOCK_SMS)
                     : prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false);
@@ -112,11 +134,39 @@ public final class SettingsBackup {
                 editor.putBoolean(PrefConst.KEY_DELETE_SMS, false);
             }
             editor.apply();
+            if (blockedApps != null) {
+                PrefSyncUtils.broadcastPreferences(context);
+            }
             return count;
         } catch (Throwable t) {
             XLog.e("Import settings failed", t);
             return -1;
         }
+    }
+
+    /** 用备份中的包名列表覆盖本机屏蔽输入列表；应用未安装时保留包名，安装后自然出现在列表中。 */
+    private static void applyBlockedApps(Context context, List<String> packages) {
+        if (packages == null) return;
+        DBManager db = DBManager.get(context);
+        List<AppInfo> existing = db.queryAllBlockedApps();
+        if (!existing.isEmpty()) db.removeBlockedApps(existing);
+        List<AppInfo> apps = new ArrayList<>();
+        PackageManager pm = context.getPackageManager();
+        Set<String> seen = new HashSet<>();
+        for (String raw : packages) {
+            if (raw == null) continue;
+            String pkg = raw.trim();
+            if (pkg.isEmpty() || !seen.add(pkg)) continue;
+            String label = pkg;
+            try {
+                label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            } catch (Throwable ignored) {
+                // 新手机尚未安装该应用时只保存包名，不阻塞恢复。
+            }
+            apps.add(new AppInfo(pkg, label, true));
+        }
+        if (!apps.isEmpty()) db.insertOrReplaceInTx(AppInfo.class, apps);
+        EntityStoreManager.storeEntitiesToFile(EntityType.BLOCKED_APP, db.queryAllBlockedApps());
     }
 
     private static void writeValue(JsonWriter writer, String key, Object value) throws Exception {
@@ -387,3 +437,5 @@ public final class SettingsBackup {
         return context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE);
     }
 }
+
+

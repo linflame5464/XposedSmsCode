@@ -315,7 +315,7 @@ private fun BackupEntryRow(
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(
                 text = summary,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

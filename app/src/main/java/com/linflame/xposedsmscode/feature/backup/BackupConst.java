@@ -24,8 +24,10 @@ public class BackupConst {
     public static final String KEY_FAVORITE = "favorite";
     public static final String KEY_ICON_PACKAGE = "icon_package";
     public static final String KEY_SIM_CARDS = "sim_cards";
+    public static final String KEY_BLOCKED_APPS = "blocked_apps";
     public static final String KEY_SLOT = "slot";
     public static final String KEY_SAVER = "saver";
     public static final String KEY_PREFIX = "prefix";
     public static final String KEY_NUMBER = "number";
 }
+

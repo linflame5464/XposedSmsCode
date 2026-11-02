@@ -37,6 +37,8 @@ public final class AllDataBackup {
             all.put(BackupConst.KEY_SETTINGS, settingsJson.optJSONObject(BackupConst.KEY_SETTINGS));
             JSONArray simCards = settingsJson.optJSONArray(BackupConst.KEY_SIM_CARDS);
             if (simCards != null) all.put(BackupConst.KEY_SIM_CARDS, simCards);
+            JSONArray blockedApps = settingsJson.optJSONArray(BackupConst.KEY_BLOCKED_APPS);
+            if (blockedApps != null) all.put(BackupConst.KEY_BLOCKED_APPS, blockedApps);
             all.put(BackupConst.KEY_RECORDS, recordsJson.optJSONArray(BackupConst.KEY_RECORDS));
             try (OutputStream out = context.getContentResolver().openOutputStream(target)) {
                 if (out == null) return false;
@@ -64,6 +66,10 @@ public final class AllDataBackup {
             JSONArray simCards = all.optJSONArray(BackupConst.KEY_SIM_CARDS);
             if (simCards != null) {
                 settingsWrapper.put(BackupConst.KEY_SIM_CARDS, simCards);
+            }
+            JSONArray blockedApps = all.optJSONArray(BackupConst.KEY_BLOCKED_APPS);
+            if (blockedApps != null) {
+                settingsWrapper.put(BackupConst.KEY_BLOCKED_APPS, blockedApps);
             }
             JSONObject recordsWrapper = new JSONObject();
             recordsWrapper.put(BackupConst.KEY_VERSION, BackupConst.BACKUP_VERSION);
@@ -137,3 +143,4 @@ public final class AllDataBackup {
         }
     }
 }
+

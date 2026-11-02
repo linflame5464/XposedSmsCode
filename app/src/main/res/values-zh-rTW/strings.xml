@@ -60,12 +60,14 @@
   <string name="pref_toast_title">顯示 Toast</string>
   <string name="pref_toast_summary">收到驗證碼時顯示提示</string>
 
-  <string name="keywords_title">驗證碼關鍵詞</string>
-  <string name="keywords_summary">編輯用於識別簡訊的正規表示式</string>
-  <string name="rules_title">驗證碼規則</string>
+    <string name="keywords_title">驗證碼關鍵字</string>
+    <string name="keywords_summary">辨識簡訊的正規表示式</string>
+    <string name="rules_title">驗證碼規則</string>
+    <string name="rules_title_home">驗證碼規則集</string>
   <string name="rules_summary">管理自訂規則與範本</string>
-  <string name="parser_title">測試解析</string>
-  <string name="parser_summary">貼上簡訊，檢查識別結果</string>
+    <string name="parser_title">測試解析</string>
+    <string name="parser_title_home">驗證測試解析</string>
+    <string name="parser_summary">測試簡訊內容辨識結果</string>
 
   <string name="auto_input_title">自動輸入</string>
   <string name="auto_input_summary">在目前焦點處填入驗證碼</string>
@@ -75,8 +77,8 @@
   <string name="delay_summary">目前 %1$s 秒</string>
   <string name="blocklist_title">封鎖輸入清單</string>
   <string name="blocklist_summary">選擇不自動輸入驗證碼的應用程式</string>
-  <string name="intercept_title">攔截驗證碼簡訊</string>
-  <string name="intercept_summary">攔截後不進入簡訊 App，同時關閉自動刪除和標記已讀</string>
+    <string name="intercept_title">攔截簡訊</string>
+    <string name="intercept_summary">攔截後驗證碼不進入簡訊 App</string>
 
   <string name="notification_show_title">顯示通知</string>
   <string name="notification_show_summary">識別驗證碼後顯示通知</string>
@@ -99,7 +101,7 @@
   <string name="retention_1m">1 分鐘</string>
   <string name="retention_5m">5 分鐘</string>
 
-  <string name="records_enable_title">儲存驗證碼記錄</string>
+    <string name="records_enable_title">儲存驗證碼</string>
   <string name="records_enable_summary">在本機保留驗證碼歷史</string>
   <string name="records_history_title">驗證碼歷史</string>
   <string name="records_history_summary">檢視、複製和管理已儲存的記錄</string>
@@ -119,7 +121,7 @@
 
   <string name="hide_icon_title">隱藏應用程式圖示</string>
   <string name="hide_icon_summary">可透過 LSPosed 模組清單進入</string>
-  <string name="hide_recents_title">不在最近任務中顯示</string>
+  <string name="hide_recents_title">隱藏最近任務</string>
   <string name="hide_recents_summary">從最近任務清單中隱藏應用程式卡片</string>
 
   <string name="update_title">檢查更新</string>
@@ -240,7 +242,7 @@
   <string name="refresh_release">放開重新整理</string>
   <string name="refresh_refreshing">正在重新整理…</string>
   <string name="refresh_complete">重新整理完成</string>
-  <string name="system_app_title">固化應用解除系統限制</string>
+  <string name="system_app_title">固化系統應用</string>
   <string name="system_app_summary">解決小米系統驗證碼延遲問題（需root權限）</string>
   <string name="system_app_installed">重新啟動後生效</string>
   <string name="system_app_active">已生效</string>
@@ -333,31 +335,31 @@
   <string name="record_edit_icon_title">選擇圖示</string>
   <string name="record_edit_sim">電話號碼歸屬</string>
   <string name="record_edit_icon_search">搜尋應用程式</string>
-  <string name="webdav_title">WebDAV 同步</string>
-  <string name="webdav_summary">手動或定時同步全部資料</string>
+    <string name="webdav_title">WebDAV</string>
+    <string name="webdav_summary">備份到雲端或從雲端還原</string>
   <string name="webdav_server">WebDAV 伺服器</string>
   <string name="webdav_not_configured">未設定</string>
-  <string name="webdav_sync_now">立即同步</string>
-  <string name="webdav_sync_now_summary">拉取合併後推送取代雲端</string>
+    <string name="webdav_sync_now">備份到雲端</string>
+    <string name="webdav_sync_now_summary">本機設定覆蓋雲端，並合併驗證碼記錄</string>
   <string name="webdav_schedule">定時同步</string>
-  <string name="webdav_schedule_summary">依設定間隔自動同步</string>
+    <string name="webdav_schedule_summary">按設定間隔自動備份</string>
   <string name="webdav_interval">同步間隔</string>
   <string name="webdav_interval_summary">每 %1$d 小時</string>
   <string name="webdav_interval_hours">間隔小時數</string>
   <string name="webdav_trim_cloud">裁剪雲端記錄</string>
-  <string name="webdav_trim_cloud_summary">依本機歷史保留天數裁剪雲端驗證碼</string>
+    <string name="webdav_trim_cloud_summary">備份時按本機歷史保留天數裁剪雲端驗證碼</string>
   <string name="webdav_folder_hint">雲端目錄：XposedSmsCode</string>
   <string name="webdav_last_sync">上次同步：%1$s</string>
   <string name="webdav_last_error">上次失敗：%1$s</string>
-  <string name="webdav_sync_success">同步完成：合併 %1$d，上傳 %2$d，裁剪 %3$d</string>
+    <string name="webdav_sync_success">備份完成：合併 %1$d，上傳 %2$d，裁剪 %3$d</string>
   <string name="webdav_sync_failed">同步失敗：%1$s</string>
   <string name="webdav_invalid_url">請先設定 WebDAV 伺服器位址</string>
   <string name="webdav_url">伺服器位址</string>
   <string name="webdav_user">使用者名稱</string>
   <string name="webdav_password">密碼</string>
   <string name="webdav_restore_now">從雲端還原</string>
-  <string name="webdav_restore_now_summary">拉取雲端資料合併到本機，不上傳</string>
-  <string name="webdav_restore_success">還原完成：合併 %1$d，裁剪 %2$d</string>
+    <string name="webdav_restore_now_summary">雲端設定覆蓋本機，並合併驗證碼記錄</string>
+    <string name="webdav_restore_success">還原完成：合併 %1$d 筆記錄</string>
   <string name="webdav_restore_empty">雲端尚無備份資料</string>
   <string name="record_action_more">更多</string>
   <string name="record_action_assign_card">電話卡歸類</string>

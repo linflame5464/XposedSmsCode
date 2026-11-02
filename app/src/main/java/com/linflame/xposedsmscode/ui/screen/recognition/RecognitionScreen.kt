@@ -108,13 +108,13 @@ fun RecognitionScreen(
                         onClick = { showKeywords = true },
                     ),
                     SettingsEntry.Link(
-                        title = stringResource(R.string.rules_title),
+                        title = stringResource(R.string.rules_title_home),
                         summary = stringResource(R.string.rules_summary),
                         icon = Icons.Rounded.Rule,
                         onClick = { CodeRulesActivity.startToMe(context) },
                     ),
                     SettingsEntry.Link(
-                        title = stringResource(R.string.parser_title),
+                        title = stringResource(R.string.parser_title_home),
                         summary = stringResource(R.string.parser_summary),
                         icon = Icons.Rounded.Science,
                         onClick = { showParser = true },

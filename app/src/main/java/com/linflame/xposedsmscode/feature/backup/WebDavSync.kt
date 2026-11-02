@@ -21,9 +21,14 @@ object WebDavSync {
     data class RestoreResult(
         val cloudFound: Boolean,
         val importedRecords: Int,
-        val cloudTrimmed: Int,
     )
 
+    /**
+     * 备份到云端：
+     * 1. 先拉取云端验证码记录并合并到本机（不预先裁剪，避免丢数据）；
+     * 2. 用本机当前偏好 + 合并后的记录生成完整备份；
+     * 3. 按“裁剪云端记录”开关裁剪云端副本后整体替换。
+     */
     fun sync(context: Context): Result {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
@@ -45,15 +50,8 @@ object WebDavSync {
         try {
             val cloud = client.download()
             if (cloud != null) {
-                var json = JSONObject(String(cloud, StandardCharsets.UTF_8))
-                if (trimEnabled) {
-                    val before = json.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0
-                    json = trimRecords(json, cutoff)
-                    trimmed += before - (json.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0)
-                }
-                stripWebDavSettings(json)
-                cloudFile.writeText(json.toString(), StandardCharsets.UTF_8)
-                // 拉取只合并验证码记录，本机设置始终保持不变。
+                // 先合并云端记录到本机数据库，再做裁剪，保证旧记录不会在合并前被丢弃。
+                cloudFile.writeBytes(cloud)
                 imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
                 check(imported >= 0) { "Failed to merge cloud records" }
                 AppIconRuleStore.applyToRecords(context)
@@ -67,7 +65,7 @@ object WebDavSync {
             if (trimEnabled) {
                 val before = uploadJson.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0
                 uploadJson = trimRecords(uploadJson, cutoff)
-                trimmed += before - (uploadJson.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0)
+                trimmed = before - (uploadJson.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0)
             }
             val uploadBytes = uploadJson.toString().toByteArray(StandardCharsets.UTF_8)
             client.upload(uploadBytes)
@@ -84,7 +82,9 @@ object WebDavSync {
         }
     }
 
-    /** Pull the cloud copy, merge it locally, and do not upload anything. */
+    /**
+     * 从云端恢复：云端偏好覆盖本机，云端验证码记录合并到本机，不上传。
+     */
     fun restore(context: Context): RestoreResult {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
@@ -94,32 +94,23 @@ object WebDavSync {
             userName = prefs.getString(PrefConst.KEY_WEBDAV_USER, "").orEmpty(),
             password = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty(),
         )
-        val trimEnabled = prefs.getBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false)
-        val retentionDays = prefs.getInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, 30)
-            .takeIf { it > 0 } ?: 30
-        val cutoff = System.currentTimeMillis() - retentionDays * DAY_MILLIS
         val cloudFile = File(context.cacheDir, "webdav-restore.json")
         try {
-            val cloud = client.download() ?: return RestoreResult(false, 0, 0)
-            var json = JSONObject(String(cloud, StandardCharsets.UTF_8))
-            var trimmed = 0
-            if (trimEnabled) {
-                val before = json.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0
-                json = trimRecords(json, cutoff)
-                trimmed = before - (json.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0)
-            }
+            val cloud = client.download() ?: return RestoreResult(false, 0)
+            val json = JSONObject(String(cloud, StandardCharsets.UTF_8))
             stripWebDavSettings(json)
             cloudFile.writeText(json.toString(), StandardCharsets.UTF_8)
-            // 拉取只合并验证码记录，本机设置始终保持不变。
+            // 云端设置直接覆盖本机；记录单独合并，避免覆盖本机已有历史。
+            val settingsCount = SettingsBackup.importSettings(context, Uri.fromFile(cloudFile))
+            check(settingsCount >= 0) { "Failed to import cloud settings" }
             val imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
             check(imported >= 0) { "Failed to merge cloud records" }
             AppIconRuleStore.applyToRecords(context)
-            return RestoreResult(true, imported, trimmed)
+            return RestoreResult(true, imported)
         } finally {
             cloudFile.delete()
         }
     }
-
     fun hasConfig(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         return prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().isNotBlank()
@@ -149,3 +140,5 @@ object WebDavSync {
 
     private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 }
+
+
