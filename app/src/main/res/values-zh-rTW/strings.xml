@@ -42,9 +42,16 @@
   <string name="tab_data">資料</string>
   <string name="tab_settings">設定</string>
 
-  <string name="module_active">模組已啟用</string>
+    <string name="module_restart_required">需要重新啟動</string>
+    <string name="module_version_format">模組版本 %1$d</string>
+    <string name="module_version_mismatch">執行版本 %1$d，目前版本 %2$d</string>
+    <string name="module_mode_api">API %1$d</string>
+    <string name="module_mode_restart">重新啟動後生效</string>
+    <string name="module_first_install_hint">如已在 LSPosed 啟用，重新啟動裝置後生效</string>
+    <string name="module_active">模組已啟用</string>
+    <string name="module_hook_changed">Hook 程式碼已更新</string>
   <string name="module_inactive">模組未啟用</string>
-  <string name="module_inactive_hint">請在 LSPosed 中啟用模組並重新啟動作用域程序</string>
+    <string name="module_inactive_hint">請在 LSPosed 中啟用模組，然後重新啟動裝置或作用域程序</string>
 
 
   <string name="pref_enable_title">總開關</string>
@@ -228,7 +235,6 @@
   <string name="color_brown">棕色</string>
   <string name="color_blue_grey">灰藍</string>
   <string name="color_sakura">櫻花</string>
-  <string name="module_api_version">Xposed API %1$d</string>
   <string name="refresh_pulling">下拉重新整理</string>
   <string name="refresh_release">放開重新整理</string>
   <string name="refresh_refreshing">正在重新整理…</string>

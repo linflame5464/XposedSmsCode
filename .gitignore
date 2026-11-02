@@ -93,3 +93,7 @@ app/signature.properties
 
 # Local packaged release artifacts
 /release/
+
+# Local reference sources (KernelSU etc.)
+/anotherModule/
+/KernelSU-3.3.1/

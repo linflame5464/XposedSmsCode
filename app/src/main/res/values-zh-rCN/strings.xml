@@ -42,9 +42,16 @@
   <string name="tab_data">数据</string>
   <string name="tab_settings">设置</string>
 
-  <string name="module_active">模块已激活</string>
+    <string name="module_restart_required">需要重启</string>
+    <string name="module_version_format">模块版本 %1$d</string>
+    <string name="module_version_mismatch">运行版本 %1$d，当前版本 %2$d</string>
+    <string name="module_mode_api">API %1$d</string>
+    <string name="module_mode_restart">重启后生效</string>
+    <string name="module_first_install_hint">如已在 LSPosed 启用，重启设备后生效</string>
+    <string name="module_active">模块已激活</string>
+    <string name="module_hook_changed">Hook 代码已更新</string>
   <string name="module_inactive">模块未激活</string>
-  <string name="module_inactive_hint">请在 LSPosed 中启用模块并重启作用域进程</string>
+    <string name="module_inactive_hint">请在 LSPosed 中启用模块，然后重启设备或作用域进程</string>
 
 
   <string name="pref_enable_title">总开关</string>
@@ -228,7 +235,6 @@
   <string name="color_brown">棕色</string>
   <string name="color_blue_grey">灰蓝</string>
   <string name="color_sakura">樱花</string>
-  <string name="module_api_version">Xposed API %1$d</string>
   <string name="refresh_pulling">下拉刷新</string>
   <string name="refresh_release">松开刷新</string>
   <string name="refresh_refreshing">正在刷新…</string>

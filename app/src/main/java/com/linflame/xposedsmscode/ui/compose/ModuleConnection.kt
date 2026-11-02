@@ -20,6 +20,7 @@ fun ModuleConnection(context: Context) {
                         .putBoolean("is_activated", true)
                         .putInt("api_version", intent.getIntExtra("apiVersion", 102))
                         .putInt("module_version", intent.getIntExtra("moduleVersion", BuildConfig.MODULE_VERSION))
+                        .putString("hook_signature", intent.getStringExtra("hookSignature").orEmpty())
                         .putLong("last_heartbeat", System.currentTimeMillis()).apply()
                 }
             }

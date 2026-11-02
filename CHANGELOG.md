@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.6
+
+- 完善模块激活检测：结合 Hook 心跳中的模块版本与源码指纹，准确区分「已激活」「需要重启」「未激活」
+- 首次启用模块，或更新后 Hook 尚未重新加载时提示重启，不再误报为已生效
+- 未检测到运行中的 Hook 时明确提示未激活，并给出在 LSPosed 中启用的指引
+- 首页状态卡片对齐 KernelSU 布局：Material 3 使用列表行，Miuix 使用卡片，空心状态图标，配色随主题动态取色
+- 修复状态卡片与下方设置区域宽度不一致的问题
+- 清理冗余代码与资源
+
+### English
+
+- Improved activation detection: the module now compares the running hook version and hook source fingerprint to tell active, restart-required and inactive states apart
+- Shows a restart prompt on first activation or when updated hooks have not been reloaded yet, instead of reporting the module as active
+- Clearly reports an inactive module and points to enabling it in LSPosed
+- Home status card now follows KernelSU's layout: a list row on Material 3, a card on Miuix, with outlined status icons and theme-driven dynamic colors
+- Fixed the status card width not matching the settings sections below
+- Removed redundant code and resources
+
 ## 3.5
 
 - 验证码记录新增按应用、按 SIM 卡筛选，支持收藏夹、搜索与批量管理

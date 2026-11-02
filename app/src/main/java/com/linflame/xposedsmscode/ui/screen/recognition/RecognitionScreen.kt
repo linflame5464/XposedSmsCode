@@ -12,7 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
-import com.linflame.xposedsmscode.common.utils.ModuleUtils
+import com.linflame.xposedsmscode.common.utils.ModuleActivation
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.PreferenceRules
 import com.linflame.xposedsmscode.ui.component.ModuleStatusCard
@@ -41,10 +41,9 @@ fun RecognitionScreen(
     var showKeywords by rememberSaveable { mutableStateOf(false) }
     var showParser by rememberSaveable { mutableStateOf(false) }
 
-    val statusPrefs = remember(context) { context.getSharedPreferences("module_status", Context.MODE_PRIVATE) }
+    val statusPrefs = remember(context) { context.getSharedPreferences(ModuleActivation.STATUS_PREFS, Context.MODE_PRIVATE) }
     val statusRevision = rememberPreferenceRevision(statusPrefs)
-    val active = remember(statusRevision) { ModuleUtils.isModuleEnabled(context) }
-    val apiVersion = remember(statusRevision) { ModuleUtils.getApiVersion(context) }
+    val status = remember(statusRevision) { ModuleActivation.status(context) }
 
     val enabled = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE, true) }
     val dedup = remember(revision) { prefs.getBoolean(PrefConst.KEY_DEDUPLICATE_SMS, false) }
@@ -59,13 +58,10 @@ fun RecognitionScreen(
         bottomInnerPadding = bottomInnerPadding,
         header = {
             ModuleStatusCard(
-                title = stringResource(if (active) R.string.module_active else R.string.module_inactive),
-                summary = if (active) {
-                    context.getString(R.string.module_api_version, apiVersion)
-                } else {
-                    context.getString(R.string.module_inactive_hint)
-                },
-                active = active,
+                state = status.state,
+                apiVersion = status.apiVersion,
+                runningVersion = status.runningVersion,
+                restartReason = status.restartReason,
             )
         },
         groups = listOf(

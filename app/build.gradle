@@ -10,8 +10,18 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "3.5"
-def VERSION_CODE = 35
+def VERSION_NAME = "3.6"
+def VERSION_CODE = 36
+
+// Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
+def hookSignature = {
+    def digest = java.security.MessageDigest.getInstance("SHA-256")
+    fileTree(dir: "src/main/java", include: [
+            "com/linflame/xposedsmscode/xp/**",
+            "com/linflame/xposedsmscode/common/utils/ModuleUtils.java"
+    ]).files.sort { it.absolutePath }.each { f -> digest.update(f.bytes) }
+    digest.digest().encodeHex().toString().substring(0, 12)
+}()
 
 android {
     namespace 'com.linflame.xposedsmscode'
@@ -32,6 +42,7 @@ android {
 
         buildConfigField("String", "LOG_TAG", "\"XSmsCode\"")
         buildConfigField("int", "MODULE_VERSION", "" + VERSION_CODE)
+        buildConfigField("String", "HOOK_SIGNATURE", "\"" + hookSignature + "\"")
         resConfigs 'en', 'zh-rCN', 'zh-rTW'
 
     }

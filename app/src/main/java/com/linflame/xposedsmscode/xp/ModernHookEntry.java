@@ -310,6 +310,7 @@ public class ModernHookEntry extends XposedModule {
             try {
                 android.provider.Settings.Global.putInt(context.getContentResolver(), "xsmscode_active_api", 102);
                 android.provider.Settings.Global.putInt(context.getContentResolver(), "xsmscode_active_version", BuildConfig.MODULE_VERSION);
+                android.provider.Settings.Global.putString(context.getContentResolver(), "xsmscode_active_sig", BuildConfig.HOOK_SIGNATURE);
                 android.provider.Settings.Global.putLong(context.getContentResolver(), "xsmscode_active_time", System.currentTimeMillis());
                 log(Log.INFO, TAG, "Updated Settings.Global activation status from " + fromPkg);
             } catch (Throwable t) {
@@ -321,6 +322,7 @@ public class ModernHookEntry extends XposedModule {
                 android.os.Bundle extras = new android.os.Bundle();
                 extras.putInt("apiVersion", 102);
                 extras.putInt("moduleVersion", BuildConfig.MODULE_VERSION);
+                extras.putString("hookSignature", BuildConfig.HOOK_SIGNATURE);
                 extras.putString("fromPackage", fromPkg);
                 extras.putLong("timestamp", System.currentTimeMillis());
                 context.getContentResolver().call(com.linflame.xposedsmscode.data.db.DBProvider.AUTHORITY_URI, "heartbeat", null, extras);
@@ -334,6 +336,7 @@ public class ModernHookEntry extends XposedModule {
                 Intent pong = new Intent("com.linflame.xposedsmscode.ACTION_PONG_ACTIVATION");
                 pong.putExtra("apiVersion", 102);
                 pong.putExtra("moduleVersion", BuildConfig.MODULE_VERSION);
+                pong.putExtra("hookSignature", BuildConfig.HOOK_SIGNATURE);
                 pong.setPackage(SMSCODE_PACKAGE);
                 context.sendBroadcast(pong);
                 log(Log.INFO, TAG, "Sent ACTION_PONG_ACTIVATION to " + SMSCODE_PACKAGE);
@@ -630,6 +633,7 @@ public class ModernHookEntry extends XposedModule {
         try {
             android.provider.Settings.Global.putInt(sysCtx.getContentResolver(), "xsmscode_active_api", 102);
             android.provider.Settings.Global.putInt(sysCtx.getContentResolver(), "xsmscode_active_version", BuildConfig.MODULE_VERSION);
+            android.provider.Settings.Global.putString(sysCtx.getContentResolver(), "xsmscode_active_sig", BuildConfig.HOOK_SIGNATURE);
             android.provider.Settings.Global.putLong(sysCtx.getContentResolver(), "xsmscode_active_time", System.currentTimeMillis());
             log(Log.INFO, TAG, "System server wrote activation to Settings.Global successfully");
         } catch (Throwable t) {
@@ -644,11 +648,13 @@ public class ModernHookEntry extends XposedModule {
                         Context targetCtx = ctx != null ? ctx : sysCtx;
                         android.provider.Settings.Global.putInt(targetCtx.getContentResolver(), "xsmscode_active_api", 102);
                         android.provider.Settings.Global.putInt(targetCtx.getContentResolver(), "xsmscode_active_version", BuildConfig.MODULE_VERSION);
+                        android.provider.Settings.Global.putString(targetCtx.getContentResolver(), "xsmscode_active_sig", BuildConfig.HOOK_SIGNATURE);
                         android.provider.Settings.Global.putLong(targetCtx.getContentResolver(), "xsmscode_active_time", System.currentTimeMillis());
 
                         Intent pong = new Intent("com.linflame.xposedsmscode.ACTION_PONG_ACTIVATION");
                         pong.putExtra("apiVersion", 102);
                         pong.putExtra("moduleVersion", BuildConfig.MODULE_VERSION);
+                        pong.putExtra("hookSignature", BuildConfig.HOOK_SIGNATURE);
                         pong.setPackage(SMSCODE_PACKAGE);
                         targetCtx.sendBroadcast(pong);
                         log(Log.INFO, TAG, "System server responded to activation ping");

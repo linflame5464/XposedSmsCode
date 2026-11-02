@@ -43,9 +43,16 @@
   <string name="tab_data">Data</string>
   <string name="tab_settings">Settings</string>
 
-  <string name="module_active">Module active</string>
+    <string name="module_restart_required">Restart required</string>
+    <string name="module_version_format">Module version %1$d</string>
+    <string name="module_version_mismatch">Running %1$d, installed %2$d</string>
+    <string name="module_mode_api">API %1$d</string>
+    <string name="module_mode_restart">Restart to apply</string>
+    <string name="module_first_install_hint">If enabled in LSPosed, restart the device to activate it</string>
+    <string name="module_active">Module active</string>
+    <string name="module_hook_changed">Hook code updated</string>
   <string name="module_inactive">Module inactive</string>
-  <string name="module_inactive_hint">Enable the module in LSPosed and restart scoped processes</string>
+    <string name="module_inactive_hint">Enable the module in LSPosed, then restart the device or the scoped processes</string>
 
 
   <string name="pref_enable_title">Master switch</string>
@@ -229,7 +236,6 @@
   <string name="color_brown">Brown</string>
   <string name="color_blue_grey">Blue grey</string>
   <string name="color_sakura">Sakura</string>
-  <string name="module_api_version">Xposed API %1$d</string>
   <string name="refresh_pulling">Pull down to refresh</string>
   <string name="refresh_release">Release to refresh</string>
   <string name="refresh_refreshing">Refreshing…</string>

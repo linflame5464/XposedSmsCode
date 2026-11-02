@@ -191,6 +191,7 @@ public class DBProvider extends ContentProvider {
         } else if ("heartbeat".equals(method) && extras != null) {
             int apiVersion = extras.getInt("apiVersion", 102);
             int moduleVersion = extras.getInt("moduleVersion", BuildConfig.MODULE_VERSION);
+            String hookSignature = extras.getString("hookSignature", "");
             String fromPkg = extras.getString("fromPackage", "");
             long ts = extras.getLong("timestamp", System.currentTimeMillis());
 
@@ -202,6 +203,7 @@ public class DBProvider extends ContentProvider {
                         .putBoolean("is_activated", true)
                         .putInt("api_version", apiVersion)
                         .putInt("module_version", moduleVersion)
+                        .putString("hook_signature", hookSignature)
                         .putString("from_package", fromPkg)
                         .putLong("last_heartbeat", ts)
                         .apply();
