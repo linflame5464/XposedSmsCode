@@ -13,6 +13,7 @@ import com.linflame.xposedsmscode.common.utils.NotificationUtils;
 import com.linflame.xposedsmscode.common.utils.PrefDefaults;
 import com.linflame.xposedsmscode.common.utils.PreferenceRules;
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils;
+import com.linflame.xposedsmscode.common.utils.SystemAppModule;
 import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler;
 import com.linflame.xposedsmscode.feature.record.RecordCleaner;
 import com.linflame.xposedsmscode.ui.record.CodeRecordRestoreManager;
@@ -74,6 +75,10 @@ public class SmsCodeApplication extends Application {
         ExecutorService cleanup = Executors.newSingleThreadExecutor();
         cleanup.execute(() -> RecordCleaner.INSTANCE.cleanupScheduled(this));
         cleanup.shutdown();
+        // 应用升级后，若系统固化模块已启用，自动把模块内容刷新到当前版本。
+        ExecutorService moduleSync = Executors.newSingleThreadExecutor();
+        moduleSync.execute(() -> SystemAppModule.INSTANCE.syncAfterUpdate(this));
+        moduleSync.shutdown();
         WebDavSyncScheduler.INSTANCE.schedule(this);
         PrefSyncUtils.broadcastPreferences(this);
     }

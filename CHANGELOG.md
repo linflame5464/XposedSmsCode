@@ -10,6 +10,7 @@
 - 新增全部数据备份与恢复
 - 新增 WebDAV 云同步，支持手动与定时同步、合并去重和记录裁剪
 - 拉取同步只合并验证码记录，不再覆盖本机设置
+- 系统固化模块在应用更新后自动同步到当前版本
 - 清理无用代码、资源与冗余文件
 
 ### English
@@ -22,6 +23,7 @@
 - Added full data backup and restore
 - Added WebDAV sync with manual and scheduled runs, merge deduplication and record trimming
 - Pulling from the cloud now merges code history without replacing local settings
+- The system-app module now refreshes to the current version after app updates
 - Removed unused code, resources and redundant files
 
 ## 3.3

@@ -58,6 +58,8 @@ public interface PrefConst {
 
     // Others
     String KEY_VERBOSE_LOG_MODE = "pref_verbose_log_mode";
+    /** 已同步到系统固化模块的应用版本号，用于升级后自动刷新模块内容 */
+    String KEY_SYSTEM_APP_SYNC_VERSION = "pref_system_app_sync_version";
 
     // About
     String KEY_VERSION = "pref_version";

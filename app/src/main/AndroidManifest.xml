@@ -100,6 +100,15 @@
             android:name="com.linflame.xposedsmscode.feature.backup.WebDavSyncReceiver"
             android:exported="false" />
 
+        <!-- 应用被覆盖安装后自动刷新系统固化模块 -->
+        <receiver
+            android:name="com.linflame.xposedsmscode.common.utils.SystemAppModuleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name="com.linflame.xposedsmscode.ui.rule.CodeRulesActivity"
             android:exported="true"

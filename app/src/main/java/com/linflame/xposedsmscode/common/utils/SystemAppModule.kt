@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.common.utils
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.linflame.xposedsmscode.BuildConfig
+import com.linflame.xposedsmscode.common.constant.PrefConst
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -17,10 +18,13 @@ object SystemAppModule {
     private const val MODULE_DIR = "/data/adb/modules/$MODULE_ID"
     private const val APK_RELATIVE_PATH = "system/app/XposedSmsCode/XposedSmsCode.apk"
 
+    private val syncLock = Any()
+
     data class Status(
         val rootAvailable: Boolean,
         val installed: Boolean,
         val active: Boolean = false,
+        val moduleVersionCode: Int = 0,
         val error: String? = null,
     )
 
@@ -35,8 +39,10 @@ object SystemAppModule {
             """
             if [ -f "$MODULE_DIR/module.prop" ] && [ ! -e "$MODULE_DIR/remove" ] && [ ! -e "$MODULE_DIR/disable" ]; then
                 echo INSTALLED=1
+                grep -m1 '^versionCode=' "$MODULE_DIR/module.prop"
             elif [ -f "/data/adb/modules_update/$MODULE_ID/module.prop" ]; then
                 echo INSTALLED=1
+                grep -m1 '^versionCode=' "/data/adb/modules_update/$MODULE_ID/module.prop"
             else
                 echo INSTALLED=0
             fi
@@ -56,10 +62,13 @@ object SystemAppModule {
             )
         }
         val installed = result.output.contains("INSTALLED=1")
+        val versionCode = Regex("versionCode=(\\d+)")
+            .find(result.output)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         return Status(
             rootAvailable = true,
             installed = installed,
             active = installed && isSystemApp(context),
+            moduleVersionCode = versionCode,
         )
     }
 
@@ -67,6 +76,50 @@ object SystemAppModule {
         val flags = context.applicationInfo.flags
         val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
         return flags and systemFlags != 0
+    }
+
+    /**
+     * 应用升级后，如果系统固化模块已安装并启用，自动用当前 APK 刷新模块内容。
+     * 只在应用版本变化时执行一次，避免每次启动都请求 root。
+     */
+    fun syncAfterUpdate(context: Context) {
+        synchronized(syncLock) {
+            syncAfterUpdateLocked(context)
+        }
+    }
+
+    private fun syncAfterUpdateLocked(context: Context) {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+        if (prefs.getInt(PrefConst.KEY_SYSTEM_APP_SYNC_VERSION, 0) == BuildConfig.VERSION_CODE) {
+            return
+        }
+        var refreshed = false
+        var recordVersion = true
+        try {
+            val status = queryStatus(appContext)
+            when {
+                // su 执行失败（例如授权被拒）：不记录版本，下次启动再试。
+                status.error != null -> recordVersion = false
+                status.rootAvailable && status.installed &&
+                    status.moduleVersionCode != BuildConfig.VERSION_CODE -> {
+                    refreshed = install(appContext).isSuccess
+                    recordVersion = refreshed
+                }
+                else -> recordVersion = true
+            }
+        } catch (_: Throwable) {
+            recordVersion = false
+        } finally {
+            if (recordVersion) {
+                prefs.edit()
+                    .putInt(PrefConst.KEY_SYSTEM_APP_SYNC_VERSION, BuildConfig.VERSION_CODE)
+                    .apply()
+            }
+        }
+        if (refreshed) {
+            XLog.i("System app module refreshed to versionCode %d", BuildConfig.VERSION_CODE)
+        }
     }
 
     fun install(context: Context): Result<Unit> {
@@ -94,6 +147,8 @@ object SystemAppModule {
                 set -e
                 MODDIR="$MODULE_DIR"
                 rm -rf "${'$'}MODDIR"
+                # 清理已暂存但尚未生效的旧模块，避免下次开机被它覆盖。
+                rm -rf "/data/adb/modules_update/$MODULE_ID"
                 mkdir -p "${'$'}MODDIR/system/app/XposedSmsCode"
                 cp ${shellQuote(stagedApk.absolutePath)} "${'$'}MODDIR/$APK_RELATIVE_PATH"
                 cp ${shellQuote(propFile.absolutePath)} "${'$'}MODDIR/module.prop"
