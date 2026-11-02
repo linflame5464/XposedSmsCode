@@ -74,7 +74,7 @@ fun MiuixKernelSUTheme(
 
     MiuixTheme(
         controller = controller,
-        textStyles = if (appSettings.monospaceFont) MiuixTheme.textStyles.withMonospace() else MiuixTheme.textStyles,
+        textStyles = if (appSettings.monospaceFont) MiuixTheme.textStyles.withMonospace(appSettings.monospaceBold) else MiuixTheme.textStyles,
         content = {
             LaunchedEffect(darkTheme) {
                 val window = (context as? Activity)?.window ?: return@LaunchedEffect
@@ -137,7 +137,7 @@ fun MiuixKernelSUTheme(
             }
             MaterialTheme(
                 colorScheme = materialColors,
-                typography = if (appSettings.monospaceFont) monospaceTypography() else Typography,
+                typography = if (appSettings.monospaceFont) monospaceTypography(bold = appSettings.monospaceBold) else Typography,
             ) {
                 CompositionLocalProvider(
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
@@ -151,24 +151,25 @@ fun MiuixKernelSUTheme(
 }
 
 /** 全局等宽字体：覆盖 Miuix 的全部文本样式，并稍微加粗。 */
-private fun TextStyles.withMonospace(): TextStyles = copy(
-    main = main.monospace(),
-    paragraph = paragraph.monospace(),
-    body1 = body1.monospace(),
-    body2 = body2.monospace(),
-    button = button.monospace(),
-    footnote1 = footnote1.monospace(),
-    footnote2 = footnote2.monospace(),
-    headline1 = headline1.monospace(),
-    headline2 = headline2.monospace(),
-    subtitle = subtitle.monospace(),
-    title1 = title1.monospace(),
-    title2 = title2.monospace(),
-    title3 = title3.monospace(),
-    title4 = title4.monospace(),
+private fun TextStyles.withMonospace(bold: Boolean): TextStyles = copy(
+    main = main.monospace(bold),
+    paragraph = paragraph.monospace(bold),
+    body1 = body1.monospace(bold),
+    body2 = body2.monospace(bold),
+    button = button.monospace(bold),
+    footnote1 = footnote1.monospace(bold),
+    footnote2 = footnote2.monospace(bold),
+    headline1 = headline1.monospace(bold),
+    headline2 = headline2.monospace(bold),
+    subtitle = subtitle.monospace(bold),
+    title1 = title1.monospace(bold),
+    title2 = title2.monospace(bold),
+    title3 = title3.monospace(bold),
+    title4 = title4.monospace(bold),
 )
 
-private fun TextStyle.monospace(): TextStyle = copy(
+private fun TextStyle.monospace(bold: Boolean): TextStyle = copy(
     fontFamily = FontFamily.Monospace,
-    fontWeight = FontWeight.Medium,
+    fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal,
 )
+

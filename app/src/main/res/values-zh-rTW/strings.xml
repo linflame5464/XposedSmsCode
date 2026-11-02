@@ -222,6 +222,8 @@
   <string name="settings_page_scale">介面縮放</string>
     <string name="settings_monospace_font">等寬字型</string>
     <string name="settings_monospace_font_summary">全域使用內建等寬字型，並稍微加粗</string>
+    <string name="settings_monospace_bold">等寬字型加粗</string>
+    <string name="settings_monospace_bold_summary">在等寬字型基礎上加粗</string>
     <string name="settings_enable_predictive_back">預測性返回手勢</string>
     <string name="settings_enable_predictive_back_summary">返回時預覽上一頁（Android 14 以上）</string>
   <string name="settings_page_scale_summary">調整全域顯示比例</string>

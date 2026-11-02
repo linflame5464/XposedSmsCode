@@ -42,7 +42,7 @@ fun MaterialKernelSUTheme(
     MaterialExpressiveTheme(
         colorScheme = animatedColorScheme,
         motionScheme = MotionScheme.expressive(),
-        typography = if (appSettings.monospaceFont) monospaceTypography() else Typography,
+        typography = if (appSettings.monospaceFont) monospaceTypography(bold = appSettings.monospaceBold) else Typography,
         content = content
     )
 }

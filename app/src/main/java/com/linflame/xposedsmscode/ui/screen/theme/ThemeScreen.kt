@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.CallToAction
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DesignServices
+import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Style
@@ -173,6 +174,7 @@ fun ThemeScreen(onBack: () -> Unit) {
     val glass = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false) }
     val pageScale = remember(revision) { prefs.getFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT) }
     val monospace = remember(revision) { prefs.getBoolean(PrefConst.KEY_MONOSPACE_FONT, false) }
+    val monospaceBold = remember(revision) { prefs.getBoolean(PrefConst.KEY_MONOSPACE_BOLD, false) }
     val predictiveBack = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, true) }
 
     fun setInt(key: String, value: Int) = prefs.edit().putInt(key, value).apply()
@@ -187,6 +189,7 @@ fun ThemeScreen(onBack: () -> Unit) {
         glass = glass,
         pageScale = pageScale,
         monospace = monospace,
+        monospaceBold = monospaceBold,
         predictiveBack = predictiveBack,
     )
     val actions = ThemeActions(
@@ -214,6 +217,7 @@ fun ThemeScreen(onBack: () -> Unit) {
         onSetGlass = { setBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, it) },
         onSetPageScale = { prefs.edit().putFloat(PrefConst.KEY_PAGE_SCALE, it).apply() },
         onSetMonospace = { setBoolean(PrefConst.KEY_MONOSPACE_FONT, it) },
+        onSetMonospaceBold = { setBoolean(PrefConst.KEY_MONOSPACE_BOLD, it) },
         onSetPredictiveBack = {
             setBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, it)
             PredictiveBack.apply(context, it)
@@ -234,6 +238,7 @@ private data class ThemeUiState(
     val glass: Boolean,
     val pageScale: Float,
     val monospace: Boolean,
+    val monospaceBold: Boolean,
     val predictiveBack: Boolean,
 )
 
@@ -249,6 +254,7 @@ private class ThemeActions(
     val onSetGlass: (Boolean) -> Unit,
     val onSetPageScale: (Float) -> Unit,
     val onSetMonospace: (Boolean) -> Unit,
+    val onSetMonospaceBold: (Boolean) -> Unit,
     val onSetPredictiveBack: (Boolean) -> Unit,
 )
 
@@ -408,6 +414,17 @@ private fun ThemeScreenMaterial(state: ThemeUiState, actions: ThemeActions) {
                             checked = state.monospace,
                             onCheckedChange = actions.onSetMonospace,
                         )
+                    }
+                    if (state.monospace) {
+                        item {
+                            SegmentedSwitchItem(
+                                icon = Icons.Rounded.FormatBold,
+                                title = stringResource(R.string.settings_monospace_bold),
+                                summary = stringResource(R.string.settings_monospace_bold_summary),
+                                checked = state.monospaceBold,
+                                onCheckedChange = actions.onSetMonospaceBold,
+                            )
+                        }
                     }
                     item {
                         SegmentedSwitchItem(
@@ -611,6 +628,22 @@ private fun ThemeScreenMiuix(state: ThemeUiState, actions: ThemeActions) {
                             checked = state.monospace,
                             onCheckedChange = actions.onSetMonospace,
                         )
+                        AnimatedVisibility(visible = state.monospace) {
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_monospace_bold),
+                                summary = stringResource(R.string.settings_monospace_bold_summary),
+                                startAction = {
+                                    MiuixIcon(
+                                        Icons.Rounded.FormatBold,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(R.string.settings_monospace_bold),
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                checked = state.monospaceBold,
+                                onCheckedChange = actions.onSetMonospaceBold,
+                            )
+                        }
                         SwitchPreference(
                             title = stringResource(R.string.settings_enable_predictive_back),
                             summary = stringResource(R.string.settings_enable_predictive_back_summary),
@@ -1150,4 +1183,6 @@ private fun ThemePreviewCardMiuix(
         }
     }
 }
+
+
 

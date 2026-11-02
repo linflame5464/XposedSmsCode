@@ -52,6 +52,7 @@ data class AppSettings(
     val paletteStyle: PaletteStyle,
     val colorSpec: ColorSpec.SpecVersion,
     val monospaceFont: Boolean = false,
+    val monospaceBold: Boolean = false,
 )
 
 val PaletteStyle.supportsSpec2025: Boolean
@@ -114,6 +115,7 @@ object ThemePreferences {
             paletteStyle = paletteStyle,
             colorSpec = colorSpec,
             monospaceFont = prefs.getBoolean(PrefConst.KEY_MONOSPACE_FONT, false),
+            monospaceBold = prefs.getBoolean(PrefConst.KEY_MONOSPACE_BOLD, false),
         )
     }
 }
@@ -162,4 +164,5 @@ val LocalEnableBlur = staticCompositionLocalOf { false }
 val LocalEnableFloatingBottomBar = staticCompositionLocalOf { false }
 
 val LocalEnableFloatingBottomBarBlur = staticCompositionLocalOf { false }
+
 

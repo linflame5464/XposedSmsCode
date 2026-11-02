@@ -93,6 +93,8 @@ public interface PrefConst {
     String KEY_PAGE_SCALE = "pref_page_scale";
     /** 全局使用内置等宽字体，并稍微加粗 */
     String KEY_MONOSPACE_FONT = "pref_monospace_font";
+    /** 等宽字体是否加粗 */
+    String KEY_MONOSPACE_BOLD = "pref_monospace_bold";
     /** 预测性返回手势（Android 14+） */
     String KEY_ENABLE_PREDICTIVE_BACK = "pref_enable_predictive_back";
 
