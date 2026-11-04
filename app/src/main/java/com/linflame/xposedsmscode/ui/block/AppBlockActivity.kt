@@ -25,7 +25,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -157,11 +156,6 @@ fun AppBlockScreen(onBack: () -> Unit) {
             previewLetter = null
         }
     }
-    val collapsed by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8
-        }
-    }
     val collator = remember { java.text.Collator.getInstance(java.util.Locale.CHINA) }
 
     LaunchedEffect(apps, blocked, systemApps, search, onlyBlocked, showSystemApps, showXposedModules, showNonLaunchable) {
@@ -242,16 +236,6 @@ fun AppBlockScreen(onBack: () -> Unit) {
         }
     }
 
-    val searchHeader: @Composable () -> Unit = {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            StyleTextField(
-                search, { search = it },
-                label = { Text(stringResource(R.string.search_app)) },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-
     Box(Modifier.fillMaxSize()) {
     SettingsScaffold(
         title = stringResource(R.string.app_block_settings),
@@ -261,15 +245,12 @@ fun AppBlockScreen(onBack: () -> Unit) {
         isRefreshing = refreshing,
         onRefresh = { refresh() },
         listState = listState,
-        header = if (collapsed) null else searchHeader,
         actions = {
-            if (collapsed) {
-                StyleIconButton(onClick = { searchDialog = true }) {
-                    Icon(
-                        Icons.Rounded.Search,
-                        stringResource(R.string.search_app),
-                    )
-                }
+            StyleIconButton(onClick = { searchDialog = true }) {
+                Icon(
+                    Icons.Rounded.Search,
+                    stringResource(R.string.search_app),
+                )
             }
             Box {
                 StyleIconButton(onClick = { systemMenuExpanded = true }) {
@@ -354,8 +335,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
                     val index = groupedApps.indexOfFirst { it.first == letter }
                     if (index >= 0) {
                         scope.launch {
-                            val headerOffset = if (collapsed) 0 else 1
-                            listState.scrollToItem(headerOffset + index * 2)
+                            listState.scrollToItem(index * 2)
                         }
                     }
                 },
@@ -474,6 +454,7 @@ private fun AlphabetIndexBar(
         }
     }
 }
+
 
 
 
