@@ -281,6 +281,8 @@
   <string name="rule_example_bilibili_title">哔哩哔哩</string>
   <string name="rule_example_bilibili_summary">匹配“【哔哩哔哩】验证码 583711”</string>
   <string name="show_system_apps">系统应用</string>
+    <string name="show_xposed_modules">显示 Xposed 模块</string>
+    <string name="show_non_launchable">显示不可启动组件</string>
   <string name="record_search_label">搜索验证码、短信或应用</string>
   <string name="record_filter_all_apps">全部应用</string>
   <string name="record_filter_all_sims">全部卡</string>

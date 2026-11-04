@@ -88,6 +88,11 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var onlyBlocked by rememberSaveable { mutableStateOf(false) }
     var showSystemApps by rememberSaveable { mutableStateOf(false) }
+    var showXposedModules by rememberSaveable { mutableStateOf(false) }
+    var showNonLaunchable by rememberSaveable { mutableStateOf(false) }
+    var launchableApps by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var xposedApps by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var noCodeApps by remember { mutableStateOf<Set<String>>(emptySet()) }
     var systemMenuExpanded by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
@@ -102,6 +107,9 @@ fun AppBlockScreen(onBack: () -> Unit) {
     suspend fun applyEntries(entries: List<AppCatalog.Entry>) {
         apps = entries.map { AppInfo(it.label, it.packageName) }
         systemApps = entries.asSequence().filter { it.isSystem }.map { it.packageName }.toSet()
+        launchableApps = entries.asSequence().filter { it.isLaunchable }.map { it.packageName }.toSet()
+        xposedApps = entries.asSequence().filter { it.isXposedModule }.map { it.packageName }.toSet()
+        noCodeApps = entries.asSequence().filter { !it.hasCode }.map { it.packageName }.toSet()
     }
 
     suspend fun loadApps(force: Boolean = false) {
@@ -156,7 +164,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
     }
     val collator = remember { java.text.Collator.getInstance(java.util.Locale.CHINA) }
 
-    LaunchedEffect(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
+    LaunchedEffect(apps, blocked, systemApps, search, onlyBlocked, showSystemApps, showXposedModules, showNonLaunchable) {
         listLoading = true
         // 轻微防抖，避免搜索时每个按键都闪烁一次转圈。
         delay(120)
@@ -164,8 +172,13 @@ fun AppBlockScreen(onBack: () -> Unit) {
         val result = withContext(Dispatchers.Default) {
             apps.asSequence()
                 .filter {
-                    (!onlyBlocked || it.packageName in blocked) &&
+                    val pinned = it.packageName in blocked
+                    (!onlyBlocked || pinned) &&
                             (showSystemApps || it.packageName !in systemApps) &&
+                            (pinned ||
+                                    ((showNonLaunchable || it.packageName in launchableApps) &&
+                                            (showNonLaunchable || it.packageName !in noCodeApps) &&
+                                            (showXposedModules || it.packageName !in xposedApps))) &&
                             (it.label.contains(search, true) || it.packageName.contains(search, true))
                 }
                 .sortedWith(
@@ -292,6 +305,26 @@ fun AppBlockScreen(onBack: () -> Unit) {
                         },
                         onClick = {
                             onlyBlocked = !onlyBlocked
+                            systemMenuExpanded = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.show_xposed_modules)) },
+                        trailingIcon = {
+                            Switch(checked = showXposedModules, onCheckedChange = null)
+                        },
+                        onClick = {
+                            showXposedModules = !showXposedModules
+                            systemMenuExpanded = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.show_non_launchable)) },
+                        trailingIcon = {
+                            Switch(checked = showNonLaunchable, onCheckedChange = null)
+                        },
+                        onClick = {
+                            showNonLaunchable = !showNonLaunchable
                             systemMenuExpanded = false
                         },
                     )
@@ -441,6 +474,8 @@ private fun AlphabetIndexBar(
         }
     }
 }
+
+
 
 
 

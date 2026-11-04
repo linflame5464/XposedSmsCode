@@ -282,6 +282,8 @@
   <string name="rule_example_bilibili_title">Bilibili</string>
   <string name="rule_example_bilibili_summary">Matches “【Bilibili】verification code 583711”</string>
   <string name="show_system_apps">System apps</string>
+    <string name="show_xposed_modules">Show Xposed modules</string>
+    <string name="show_non_launchable">Show non-launchable apps</string>
   <string name="record_search_label">Search codes, messages or apps</string>
   <string name="record_filter_all_apps">All apps</string>
   <string name="record_filter_all_sims">All SIMs</string>

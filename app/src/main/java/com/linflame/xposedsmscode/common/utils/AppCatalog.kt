@@ -1,6 +1,7 @@
 package com.linflame.xposedsmscode.common.utils
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.compose.ui.graphics.ImageBitmap
@@ -21,6 +22,9 @@ object AppCatalog {
         val packageName: String,
         val label: String,
         val isSystem: Boolean,
+        val isLaunchable: Boolean = true,
+        val isXposedModule: Boolean = false,
+        val hasCode: Boolean = true,
     )
 
     private val lock = Any()
@@ -35,13 +39,27 @@ object AppCatalog {
             synchronized(lock) {
                 if (!force) entries?.let { return@synchronized it }
                 val pm = context.packageManager
+                val launchable = HashSet<String>()
+                runCatching {
+                    pm.queryIntentActivities(
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+                    ).forEach { launchable.add(it.activityInfo.packageName) }
+                    pm.queryIntentActivities(
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0
+                    ).forEach { launchable.add(it.activityInfo.packageName) }
+                }
                 val loaded = try {
                     pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
                         .map { info ->
+                            val meta = runCatching { info.metaData }.getOrNull()
                             Entry(
                                 packageName = info.packageName,
                                 label = pm.getApplicationLabel(info).toString(),
                                 isSystem = info.flags and SYSTEM_FLAGS != 0,
+                                isLaunchable = info.packageName in launchable,
+                                isXposedModule = meta?.containsKey("xposedmodule") == true ||
+                                        meta?.containsKey("xposedminversion") == true,
+                                hasCode = info.flags and ApplicationInfo.FLAG_HAS_CODE != 0,
                             )
                         }
                 } catch (_: Throwable) {
@@ -79,3 +97,4 @@ object AppCatalog {
     private const val SYSTEM_FLAGS =
         ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
 }
+
