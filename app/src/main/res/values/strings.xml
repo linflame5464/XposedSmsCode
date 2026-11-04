@@ -29,6 +29,7 @@
   <string name="pref_sms_operate_blocked_summary">Blocking is on: the SMS never reaches your SMS app, so this option does nothing</string>
   <string name="pref_kill_me_title">Kill process</string>
   <string name="pref_kill_me_summary">Kill this module app if extract succeed</string>
+    <string name="pref_kill_me_disabled_summary">Disabled while notifications are sent by this app</string>
   <string name="app_block_settings">App Block Settings</string>
   <string name="pref_code_rules_title">SMS code match rules</string>
   <string name="revoke">Revoke</string>

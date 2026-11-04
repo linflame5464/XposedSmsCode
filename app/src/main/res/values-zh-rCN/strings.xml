@@ -28,6 +28,7 @@
   <string name="pref_sms_operate_blocked_summary">已开启拦截：短信不会进入短信 App，此开关不起作用</string>
   <string name="pref_kill_me_title">结束进程</string>
   <string name="pref_kill_me_summary">验证码提取成功后结束本应用进程</string>
+    <string name="pref_kill_me_disabled_summary">已开启「由本应用发送通知」，结束进程不可用</string>
   <string name="app_block_settings">自动输入屏蔽设置</string>
   <string name="pref_code_rules_title">验证码规则</string>
   <string name="revoke">撤回</string>

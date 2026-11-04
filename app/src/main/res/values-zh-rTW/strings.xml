@@ -28,6 +28,7 @@
   <string name="pref_sms_operate_blocked_summary">已開啟攔截：簡訊不會進入簡訊 App，此開關不起作用</string>
   <string name="pref_kill_me_title">結束本應用程式</string>
   <string name="pref_kill_me_summary">驗證碼擷取成功後結束本應用程式程序</string>
+    <string name="pref_kill_me_disabled_summary">已開啟「由本應用程式傳送通知」，結束處理程序不可用</string>
   <string name="app_block_settings">自動輸入封鎖設定</string>
   <string name="pref_code_rules_title">驗證碼規則</string>
   <string name="revoke">復原</string>

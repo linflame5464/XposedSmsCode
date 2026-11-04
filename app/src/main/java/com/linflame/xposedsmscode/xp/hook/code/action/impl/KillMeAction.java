@@ -26,7 +26,7 @@ public class KillMeAction extends CallableAction {
     }
 
     private void killMe() {
-        if (XSPUtils.killMeEnabled(xsp)) {
+        if (XSPUtils.killMeEnabled(xsp) && !XSPUtils.notifyFromApp(xsp)) {
             killBackgroundProcess(BuildConfig.APPLICATION_ID);
         }
     }

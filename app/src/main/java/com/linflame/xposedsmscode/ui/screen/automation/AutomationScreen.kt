@@ -45,6 +45,9 @@ fun AutomationScreen(
     val markAsRead = remember(revision) { prefs.getBoolean(PrefConst.KEY_MARK_AS_READ, false) }
     val deleteSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_DELETE_SMS, false) }
     val killMe = remember(revision) { prefs.getBoolean(PrefConst.KEY_KILL_ME, false) }
+    val notifyFromApp = remember(revision) {
+        prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false)
+    }
     val delay = remember(revision) {
         prefs.getString(PrefConst.KEY_AUTO_INPUT_CODE_DELAY, PrefConst.KEY_AUTO_INPUT_CODE_DELAY_DEFAULT)
             ?: PrefConst.KEY_AUTO_INPUT_CODE_DELAY_DEFAULT
@@ -123,9 +126,14 @@ fun AutomationScreen(
                     ),
                     SettingsEntry.Switch(
                         title = stringResource(R.string.pref_kill_me_title),
-                        summary = stringResource(R.string.pref_kill_me_summary),
+                        summary = if (notifyFromApp) {
+                            stringResource(R.string.pref_kill_me_disabled_summary)
+                        } else {
+                            stringResource(R.string.pref_kill_me_summary)
+                        },
                         icon = Icons.Rounded.PowerSettingsNew,
-                        checked = killMe,
+                        checked = killMe && !notifyFromApp,
+                        enabled = !notifyFromApp,
                         onCheckedChange = { setBoolean(PrefConst.KEY_KILL_ME, it) },
                     ),
                 )
@@ -147,3 +155,4 @@ fun AutomationScreen(
         )
     }
 }
+
