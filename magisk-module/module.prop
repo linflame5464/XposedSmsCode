@@ -3,4 +3,4 @@ name=XposedSmsCode System
 version=3.7
 versionCode=37
 author=linflame
-description=将 XposedSmsCode 固化为系统应用，解除小米系统对第三方应用读取系统广播的限制。
+description=将 XposedSmsCode 固化为系统应用，解除部分后台限制。

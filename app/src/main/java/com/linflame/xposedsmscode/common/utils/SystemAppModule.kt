@@ -200,7 +200,7 @@ object SystemAppModule {
         appendLine("version=${BuildConfig.VERSION_NAME}")
         appendLine("versionCode=${BuildConfig.VERSION_CODE}")
         appendLine("author=linflame")
-        appendLine("description=将 XposedSmsCode 固化为系统应用，解除小米系统对第三方应用读取系统广播的限制。")
+        appendLine("description=将 XposedSmsCode 固化为系统应用，解除部分后台限制。")
     }
 
     private fun ShellResult?.toResult(successMarker: String): Result<Unit> {

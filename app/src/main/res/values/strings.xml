@@ -245,7 +245,7 @@
   <string name="refresh_refreshing">Refreshing…</string>
   <string name="refresh_complete">Refresh complete</string>
   <string name="system_app_title">System app mode</string>
-  <string name="system_app_summary">Fixes Xiaomi verification-code delays (root required)</string>
+  <string name="system_app_summary">Lifts some background restrictions (root required)</string>
   <string name="system_app_installed">Takes effect after reboot</string>
   <string name="system_app_active">Active</string>
   <string name="system_app_checking">Checking root and module status…</string>

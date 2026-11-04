@@ -244,7 +244,7 @@
   <string name="refresh_refreshing">正在重新整理…</string>
   <string name="refresh_complete">重新整理完成</string>
   <string name="system_app_title">固化系統應用</string>
-  <string name="system_app_summary">解決小米系統驗證碼延遲問題（需root權限）</string>
+  <string name="system_app_summary">解除部分後台限制（需要 root）</string>
   <string name="system_app_installed">重新啟動後生效</string>
   <string name="system_app_active">已生效</string>
   <string name="system_app_checking">正在檢查 root 和模組狀態…</string>

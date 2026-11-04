@@ -48,7 +48,7 @@
 
 - 参照 KernelSU 界面彻底重写，统一 Material 3 与 MIUIX 双风格，重新整理设置、记录、规则和弹窗体验
 - 新增设置、规则与验证码记录的导入导出，支持 JSON 备份和迁移
-- 新增系统应用固化：解除小米系统对第三方应用读取系统广播的限制，解决部分应用验证码延迟问题
+- 新增系统应用固化：解除部分后台限制
 - 新增从最近任务隐藏等后台等功能
 - 新增验证码记录按应用筛选和关键词搜索
 
@@ -56,7 +56,7 @@
 
 - Fully rebuilt the UI around KernelSU: unified Material 3 and MIUIX styles, and reorganized settings, records, rules and dialogs
 - Added import and export for settings, rules and verification-code records, with JSON backup and migration
-- Added system-app persistence to remove Xiaomi's restriction on third-party apps reading system broadcasts and fix verification-code delays in some apps
+- Added system-app persistence to lift some background restrictions
 - Added background and privacy options such as hiding the app from recent tasks
 - Added filtering by app and keyword search for verification-code records
 
@@ -64,24 +64,24 @@
 
 - 参照 KernelSU 界面彻底重写，统一 Material 3 与 MIUIX 双风格，重新整理设置、记录、规则和弹窗体验
 - 新增设置、规则与验证码记录的导入导出，支持 JSON 备份和迁移
-- 新增系统应用固化：解除小米系统对第三方应用读取系统广播的限制，解决部分应用验证码延迟问题
+- 新增系统应用固化：解除部分后台限制
 - 新增从最近任务隐藏等后台等功能
 
 ### English
 
 - Fully rebuilt the UI around KernelSU: unified Material 3 and MIUIX styles, and reorganized settings, records, rules and dialogs
 - Added import and export for settings, rules and verification-code records, with JSON backup and migration
-- Added system-app persistence to remove Xiaomi's restriction on third-party apps reading system broadcasts and fix verification-code delays in some apps
+- Added system-app persistence to lift some background restrictions
 - Added background and privacy options such as hiding the app from recent tasks
 
 ## 3.1
 
-- 新增高级选项：将应用固化为系统应用，解除小米系统对第三方应用读取系统广播的限制，解决部分应用验证码接收与识别延迟过长的问题
+- 新增高级选项：将应用固化为系统应用，解除部分后台限制
 - 系统应用模块支持开机自动同步新版 APK
 
 ### English
 
-- Added Advanced options: install the app as a system app to bypass Xiaomi's restrictions on third-party apps reading system broadcasts, fixing long verification-code delays in some apps
+- Added Advanced options: install the app as a system app to lift some background restrictions
 - The system-app module now syncs newer APKs automatically on boot
 
 ## 3.0
@@ -143,4 +143,5 @@
 - Restored pull-to-refresh on secondary screens and added haptic feedback on both styles
 - Added a changelog section to update prompts and update-check dialogs
 - Removed redundant code, empty directories and unused resources
+
 

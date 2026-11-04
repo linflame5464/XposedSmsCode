@@ -16,3 +16,9 @@ if [ -n "$SRC" ] && [ -f "$SRC" ] && [ "$SRC" != "$APK" ]; then
     fi
   fi
 fi
+# 尽力解除部分后台限制；失败不影响开机与模块挂载。
+cmd deviceidle whitelist +"$PKG" >/dev/null 2>&1
+cmd appops set "$PKG" RUN_IN_BACKGROUND allow >/dev/null 2>&1
+cmd appops set "$PKG" RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1
+cmd appops set "$PKG" AUTO_START allow >/dev/null 2>&1
+am set-standby-bucket "$PKG" active >/dev/null 2>&1
