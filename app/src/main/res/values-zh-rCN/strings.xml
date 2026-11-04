@@ -195,6 +195,8 @@
 
   <string name="read_apps_failed">读取应用失败：%1$s</string>
   <string name="search_app">搜索应用或包名</string>
+    <string name="search_title">搜索</string>
+    <string name="clear">清除</string>
   <string name="only_disabled">仅显示已禁用（%1$d）</string>
   <string name="save_failed">保存失败：%1$s</string>
   <string name="delete_failed">删除失败，请重试</string>

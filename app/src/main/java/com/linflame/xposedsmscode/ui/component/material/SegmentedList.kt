@@ -356,6 +356,7 @@ fun SegmentedListItem(
 
 @Composable
 fun SegmentedSwitchItem(
+    modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     leadingContent: (@Composable () -> Unit)? = null,
     title: String,
@@ -369,6 +370,7 @@ fun SegmentedSwitchItem(
     val interactionSource = remember { MutableInteractionSource() }
 
     SegmentedListItem(
+        modifier = modifier,
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
             onCheckedChange(!checked)
@@ -465,5 +467,7 @@ fun SegmentedDropdownItem(
         }
     }
 }
+
+
 
 

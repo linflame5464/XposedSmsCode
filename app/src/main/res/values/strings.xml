@@ -196,6 +196,8 @@
 
   <string name="read_apps_failed">Failed to read apps: %1$s</string>
   <string name="search_app">Search apps or package names</string>
+    <string name="search_title">Search</string>
+    <string name="clear">Clear</string>
   <string name="only_disabled">Show disabled only (%1$d)</string>
   <string name="save_failed">Save failed: %1$s</string>
   <string name="delete_failed">Delete failed. Try again.</string>

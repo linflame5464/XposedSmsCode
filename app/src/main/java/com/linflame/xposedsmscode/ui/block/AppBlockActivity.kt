@@ -3,11 +3,14 @@ package com.linflame.xposedsmscode.ui.block
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
@@ -18,9 +21,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +90,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var searchDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val db = remember { DBManager.get(context) }
 
@@ -128,6 +138,11 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var groupedApps by remember { mutableStateOf<List<Pair<Char, List<AppInfo>>>>(emptyList()) }
     var listLoading by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
+    val collapsed by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8
+        }
+    }
     val collator = remember { java.text.Collator.getInstance(java.util.Locale.CHINA) }
 
     LaunchedEffect(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
@@ -166,6 +181,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
                         title = app.label,
                         summary = app.packageName,
                         leadingContent = { PackageAppIcon(app.packageName) },
+                        endPadding = 18.dp,
                         checked = app.packageName in blocked,
                         enabled = !saving,
                         onCheckedChange = { checked ->
@@ -202,6 +218,16 @@ fun AppBlockScreen(onBack: () -> Unit) {
         }
     }
 
+    val searchHeader: @Composable () -> Unit = {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            StyleTextField(
+                search, { search = it },
+                label = { Text(stringResource(R.string.search_app)) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
     SettingsScaffold(
         title = stringResource(R.string.app_block_settings),
@@ -211,16 +237,16 @@ fun AppBlockScreen(onBack: () -> Unit) {
         isRefreshing = refreshing,
         onRefresh = { refresh() },
         listState = listState,
-        header = {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                StyleTextField(
-                    search, { search = it },
-                    label = { Text(stringResource(R.string.search_app)) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
+        header = if (collapsed) null else searchHeader,
         actions = {
+            if (collapsed) {
+                StyleIconButton(onClick = { searchDialog = true }) {
+                    Icon(
+                        Icons.Rounded.Search,
+                        stringResource(R.string.search_app),
+                    )
+                }
+            }
             Box {
                 StyleIconButton(onClick = { systemMenuExpanded = true }) {
                     Icon(
@@ -275,16 +301,47 @@ fun AppBlockScreen(onBack: () -> Unit) {
             AlphabetIndexBar(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 2.dp),
+                    .offset(y = 90.dp)
+                    .padding(end = 20.dp),
                 available = groupedApps.mapTo(HashSet()) { it.first },
                 onSelect = { letter ->
                     val index = groupedApps.indexOfFirst { it.first == letter }
                     if (index >= 0) {
-                        scope.launch { listState.animateScrollToItem(1 + index * 2) }
+                        scope.launch {
+                            val headerOffset = if (collapsed) 0 else 1
+                            listState.scrollToItem(headerOffset + index * 2)
+                        }
                     }
                 },
             )
         }
+    }
+
+    if (searchDialog) {
+        StyleDialog(
+            onDismissRequest = { searchDialog = false },
+            title = { Text(stringResource(R.string.search_app)) },
+            text = {
+                StyleTextField(
+                    search, { search = it },
+                    label = { Text(stringResource(R.string.search_app)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                StyleTextButton(onClick = { searchDialog = false }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+            dismissButton = {
+                StyleTextButton(onClick = {
+                    search = ""
+                    searchDialog = false
+                }) {
+                    Text(stringResource(R.string.clear))
+                }
+            },
+        )
     }
 
     message?.let { value ->
@@ -307,22 +364,54 @@ private fun AlphabetIndexBar(
     onSelect: (Char) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var heightPx by remember { mutableIntStateOf(0) }
     Column(
-        modifier = modifier.padding(vertical = 4.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+            .onSizeChanged { heightPx = it.height }
+            .pointerInput(available, heightPx) {
+                fun selectAt(y: Float) {
+                    if (heightPx <= 0) return
+                    val index = (y / (heightPx.toFloat() / AppSections.letters.size))
+                        .toInt()
+                        .coerceIn(0, AppSections.letters.lastIndex)
+                    onSelect(AppSections.letters[index])
+                }
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (change.pressed) {
+                            selectAt(change.position.y)
+                            change.consume()
+                        }
+                    }
+                }
+            }
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AppSections.letters.forEach { letter ->
             val enabled = letter in available
             Text(
                 text = letter.toString(),
-                fontSize = 9.sp,
+                fontSize = 7.sp,
                 color = if (enabled) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                 modifier = Modifier
-                    .clickable(enabled = enabled) { onSelect(letter) }
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                    .height(17.dp)
+                    .padding(horizontal = 6.dp),
             )
         }
     }
 }
+
+
+
+
+
+
+
+
 

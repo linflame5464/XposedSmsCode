@@ -83,6 +83,7 @@ sealed interface SettingsEntry {
         val summary: String? = null,
         val icon: ImageVector? = null,
         val leadingContent: (@Composable () -> Unit)? = null,
+        val endPadding: Dp = 0.dp,
         val checked: Boolean,
         val enabled: Boolean = true,
         val onCheckedChange: (Boolean) -> Unit,
@@ -227,6 +228,7 @@ private fun SettingsScaffoldMaterial(
                             @Composable {
                                 when (entry) {
                                     is SettingsEntry.Switch -> SegmentedSwitchItem(
+                                        modifier = Modifier.padding(end = entry.endPadding),
                                         icon = entry.icon,
                                         leadingContent = entry.leadingContent,
                                         title = entry.title,
@@ -393,6 +395,7 @@ private fun SettingsScaffoldMiuix(
                                 group.entries.forEach { entry ->
                                     when (entry) {
                                         is SettingsEntry.Switch -> SwitchPreference(
+                                            modifier = Modifier.padding(end = entry.endPadding),
                                             title = entry.title,
                                             summary = entry.summary,
                                             startAction = entry.leadingContent ?: entry.icon?.let { icon ->
@@ -490,6 +493,7 @@ private fun SettingsScaffoldMiuix(
         }
     }
 }
+
 
 
 
