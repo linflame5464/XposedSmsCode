@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +61,8 @@ class AppBlockActivity : StyledActivity() {
     override fun Content() = AppBlockScreen { finish() }
 }
 
+private const val APP_LIST_PAGE_SIZE = 80
+
 @Composable
 fun AppBlockScreen(onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -73,6 +77,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var visibleLimit by rememberSaveable { mutableIntStateOf(APP_LIST_PAGE_SIZE) }
     val scope = rememberCoroutineScope()
     val db = remember { DBManager.get(context) }
 
@@ -117,7 +122,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
         }
     }
 
-    val visibleApps = remember(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
+    val filteredApps = remember(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
         apps.filter {
             (!onlyBlocked || it.packageName in blocked) &&
                     (showSystemApps || it.packageName !in systemApps) &&
@@ -129,13 +134,18 @@ fun AppBlockScreen(onBack: () -> Unit) {
         )
     }
 
+    LaunchedEffect(search, onlyBlocked, showSystemApps) {
+        visibleLimit = APP_LIST_PAGE_SIZE
+    }
+    val shownApps = filteredApps.take(visibleLimit)
+
     val entries = buildList {
         if (loading || refreshing || saving) {
             add(SettingsEntry.Custom {
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
             })
         }
-        visibleApps.forEach { app ->
+        shownApps.forEach { app ->
             add(
                 SettingsEntry.Switch(
                     title = app.label,
@@ -171,6 +181,18 @@ fun AppBlockScreen(onBack: () -> Unit) {
                             }
                         }
                     },
+                )
+            )
+        }
+        if (filteredApps.size > shownApps.size) {
+            add(
+                SettingsEntry.Link(
+                    title = stringResource(
+                        R.string.load_more_apps,
+                        filteredApps.size - shownApps.size,
+                    ),
+                    icon = Icons.Rounded.ExpandMore,
+                    onClick = { visibleLimit += APP_LIST_PAGE_SIZE },
                 )
             )
         }
@@ -248,4 +270,5 @@ fun AppBlockScreen(onBack: () -> Unit) {
         )
     }
 }
+
 

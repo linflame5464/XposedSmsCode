@@ -30,6 +30,7 @@
   <string name="pref_kill_me_title">Kill process</string>
   <string name="pref_kill_me_summary">Kill this module app if extract succeed</string>
   <string name="app_block_settings">App Block Settings</string>
+    <string name="load_more_apps">Load more (%1$d apps remaining)</string>
   <string name="pref_code_rules_title">SMS code match rules</string>
   <string name="revoke">Revoke</string>
   <string name="import_rules">Import Rules</string>

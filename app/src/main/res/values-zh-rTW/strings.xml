@@ -29,6 +29,7 @@
   <string name="pref_kill_me_title">結束本應用程式</string>
   <string name="pref_kill_me_summary">驗證碼擷取成功後結束本應用程式程序</string>
   <string name="app_block_settings">自動輸入封鎖設定</string>
+    <string name="load_more_apps">載入更多（剩餘 %1$d 個應用）</string>
   <string name="pref_code_rules_title">驗證碼規則</string>
   <string name="revoke">復原</string>
   <string name="import_rules">匯入規則</string>
