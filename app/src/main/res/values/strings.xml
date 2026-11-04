@@ -86,6 +86,10 @@
   <string name="notification_show_summary">Show a notification after recognition</string>
   <string name="notification_from_app_title">Notify from this app</string>
   <string name="notification_from_app_summary">When off, the phone service sends it</string>
+    <string name="notification_battery_title">Allow battery optimization exemption</string>
+    <string name="notification_battery_summary">Keeps the app process alive so app-sent notifications are not delayed or dropped</string>
+    <string name="notification_system_app_title">Consider enabling system app mode</string>
+    <string name="notification_system_app_summary">Reduces background restrictions for reliable app-sent notifications</string>
   <string name="notification_auto_cancel_title">Auto-clear notification</string>
   <string name="notification_auto_cancel_summary">Remove the code notification when it expires</string>
   <string name="notification_permission_title">Notification permission</string>
@@ -377,3 +381,4 @@
     <string name="settings_enable_swipe_dismiss">Swipe to go back</string>
     <string name="settings_enable_swipe_dismiss_summary">Swipe a page sideways to return</string>
 </resources>
+

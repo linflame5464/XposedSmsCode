@@ -2,15 +2,22 @@ package com.linflame.xposedsmscode.ui.screen.notification
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CancelScheduleSend
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.runtime.Composable
@@ -28,6 +35,7 @@ import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.PreferenceRules
+import com.linflame.xposedsmscode.ui.component.bottombar.LocalMainPagerState
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
@@ -41,10 +49,17 @@ fun NotificationScreen(
     bottomInnerPadding: Dp,
 ) {
     val revision = rememberPreferenceRevision(prefs)
+    val mainPagerState = LocalMainPagerState.current
     var showRetention by rememberSaveable { mutableStateOf(false) }
     var permissionGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
+    var batteryOptimized by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionGranted = granted
+        if (granted && prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
+            !isIgnoringBatteryOptimizations(context)
+        ) {
+            requestBatteryOptimization(context)
+        }
         if (!granted) {
             PreferenceRules.setBoolean(prefs, PrefConst.KEY_NOTIFY_FROM_APP, false)
             PrefSyncUtils.broadcastPreferences(context)
@@ -53,6 +68,7 @@ fun NotificationScreen(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         permissionGranted = hasNotificationPermission(context)
+        batteryOptimized = isIgnoringBatteryOptimizations(context)
     }
 
     val showNotification = remember(revision) { prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) }
@@ -88,10 +104,32 @@ fun NotificationScreen(
                     setBoolean(PrefConst.KEY_NOTIFY_FROM_APP, value)
                     if (value && !hasNotificationPermission(context)) {
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (value && !isIgnoringBatteryOptimizations(context)) {
+                        requestBatteryOptimization(context)
                     }
                 },
             )
         )
+        if (notifyFromApp && !batteryOptimized) {
+            add(
+                SettingsEntry.Link(
+                    title = stringResource(R.string.notification_battery_title),
+                    summary = stringResource(R.string.notification_battery_summary),
+                    icon = Icons.Rounded.BatterySaver,
+                    onClick = { requestBatteryOptimization(context) },
+                )
+            )
+        }
+        if (notifyFromApp && !isSystemApp(context)) {
+            add(
+                SettingsEntry.Link(
+                    title = stringResource(R.string.notification_system_app_title),
+                    summary = stringResource(R.string.notification_system_app_summary),
+                    icon = Icons.Rounded.Security,
+                    onClick = { mainPagerState.animateToPage(4) },
+                )
+            )
+        }
         if (showNotification && notifyFromApp && !permissionGranted) {
             add(
                 SettingsEntry.Link(
@@ -150,6 +188,31 @@ fun NotificationScreen(
 }
 
 /** Android 13+ 的运行时通知权限；由 Xposed 电话进程发出的通知不受此限制。 */
+private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
+    (context.getSystemService(PowerManager::class.java))
+        ?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+private fun isSystemApp(context: Context): Boolean {
+    val flags = context.applicationInfo.flags
+    return flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+}
+
+private fun requestBatteryOptimization(context: Context) {
+    val packageUri = Uri.parse("package:" + context.packageName)
+    val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(request) }.onFailure {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+}
+
 fun hasNotificationPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
+
+

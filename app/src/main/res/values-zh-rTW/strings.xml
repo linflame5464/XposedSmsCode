@@ -85,6 +85,10 @@
   <string name="notification_show_summary">識別驗證碼後顯示通知</string>
   <string name="notification_from_app_title">由本應用程式傳送通知</string>
   <string name="notification_from_app_summary">關閉時由電話服務傳送</string>
+    <string name="notification_battery_title">允許電池最佳化白名單</string>
+    <string name="notification_battery_summary">避免應用程式程序被系統休眠，減少通知延遲或回退</string>
+    <string name="notification_system_app_title">建議固化為系統應用</string>
+    <string name="notification_system_app_summary">減少後台限制，提升由本應用程式傳送通知的可靠性</string>
   <string name="notification_auto_cancel_title">自動清除通知</string>
   <string name="notification_auto_cancel_summary">到期自動移除驗證碼通知</string>
   <string name="notification_permission_title">通知權限</string>
@@ -376,3 +380,4 @@
     <string name="settings_enable_swipe_dismiss">橫移返回手勢</string>
     <string name="settings_enable_swipe_dismiss_summary">橫向滑動頁面返回上一級</string>
 </resources>
+
