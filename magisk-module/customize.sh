@@ -1,7 +1,7 @@
-SKIPMOUNT=true
+SKIPMOUNT=false
 PROPFILE=false
 POSTFSDATA=false
-LATESTARTSERVICE=false
+LATESTARTSERVICE=true
 
 print_modname() {
   ui_print "*******************************"
