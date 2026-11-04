@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import java.io.File
+import java.util.zip.ZipFile
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -49,17 +51,36 @@ object AppCatalog {
                     ).forEach { launchable.add(it.activityInfo.packageName) }
                 }
                 val loaded = try {
-                    pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
+                    pm.getInstalledApplications(
+                        PackageManager.ApplicationInfoFlags.of(
+                            PackageManager.GET_META_DATA.toLong()
+                        )
+                    )
                         .map { info ->
                             val meta = runCatching { info.metaData }.getOrNull()
+                            val hasCode = info.flags and ApplicationInfo.FLAG_HAS_CODE != 0
+                            val system = info.flags and SYSTEM_FLAGS != 0
+                            val isLaunchable = info.packageName in launchable
+                            var xposed = meta != null && (
+                                    meta.containsKey("xposedmodule") ||
+                                            meta.containsKey("xposedminversion") ||
+                                            meta.containsKey("xposeddescription")
+                                    )
+                            if (!xposed && !isLaunchable && hasCode && !system) {
+                                // 新版 LSPosed 模块可能只用 assets/xposed_init 声明，不再写 meta-data。
+                                xposed = runCatching {
+                                    ZipFile(File(info.publicSourceDir)).use { zip ->
+                                        zip.getEntry("assets/xposed_init") != null
+                                    }
+                                }.getOrDefault(false)
+                            }
                             Entry(
                                 packageName = info.packageName,
                                 label = pm.getApplicationLabel(info).toString(),
-                                isSystem = info.flags and SYSTEM_FLAGS != 0,
-                                isLaunchable = info.packageName in launchable,
-                                isXposedModule = meta?.containsKey("xposedmodule") == true ||
-                                        meta?.containsKey("xposedminversion") == true,
-                                hasCode = info.flags and ApplicationInfo.FLAG_HAS_CODE != 0,
+                                isSystem = system,
+                                isLaunchable = isLaunchable,
+                                isXposedModule = xposed,
+                                hasCode = hasCode,
                             )
                         }
                 } catch (_: Throwable) {
@@ -97,4 +118,5 @@ object AppCatalog {
     private const val SYSTEM_FLAGS =
         ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
 }
+
 

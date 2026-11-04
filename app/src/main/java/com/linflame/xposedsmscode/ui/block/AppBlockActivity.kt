@@ -168,11 +168,13 @@ fun AppBlockScreen(onBack: () -> Unit) {
                 .filter {
                     val pinned = it.packageName in blocked
                     (if (onlyBlocked) pinned else true) &&
-                            (pinned ||
-                                    ((showSystemApps || it.packageName !in systemApps) &&
-                                            it.packageName in launchableApps &&
+                            (pinned || (
+                                    (showSystemApps || it.packageName !in systemApps) &&
+                                            (it.packageName in launchableApps ||
+                                                    (showXposedModules && it.packageName in xposedApps)) &&
                                             it.packageName !in noCodeApps &&
-                                            (showXposedModules || it.packageName !in xposedApps))) &&
+                                            (showXposedModules || it.packageName !in xposedApps)
+                                    )) &&
                             (it.label.contains(search, true) || it.packageName.contains(search, true))
                 }
                 .sortedWith(compareBy<AppInfo> { it.label }.thenBy { it.packageName })
@@ -447,6 +449,7 @@ private fun AlphabetIndexBar(
         }
     }
 }
+
 
 
 
