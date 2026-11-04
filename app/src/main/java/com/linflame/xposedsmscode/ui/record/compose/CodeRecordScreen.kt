@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.common.utils.AppCatalog
 import com.linflame.xposedsmscode.common.utils.AppIconRuleStore
 import com.linflame.xposedsmscode.common.utils.ClipboardUtils
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
@@ -925,16 +926,14 @@ private fun AppIconPickerDialog(
     var query by remember { mutableStateOf("") }
     val apps by produceState(initialValue = emptyList<AppIconChoice>()) {
         value = withContext(Dispatchers.IO) {
-            val manager = context.packageManager
-            manager.getInstalledApplications(PackageManager.GET_META_DATA)
-                .mapNotNull { info ->
-                    val packageName = info.packageName ?: return@mapNotNull null
-                    val label = info.loadLabel(manager).toString().trim()
-                    if (label.isEmpty()) return@mapNotNull null
-                    AppIconChoice(packageName, label)
-                }
+            AppCatalog.load(context)
+                .asSequence()
+                .filter { it.isLaunchable && it.hasCode && !it.isXposedModule }
+                .map { AppIconChoice(it.packageName, it.label.trim()) }
+                .filter { it.label.isNotEmpty() }
                 .distinctBy { it.packageName }
                 .sortedBy { it.label.lowercase() }
+                .toList()
         }
     }
     val filteredApps = remember(apps, query, seedQuery) {
@@ -956,12 +955,21 @@ private fun AppIconPickerDialog(
             .filter { it.second > 0.0 }
             .sortedWith(compareByDescending<Pair<AppIconChoice, Double>> { it.second }
                 .thenBy { it.first.label.lowercase() })
-            .take(10)
+            .take(20)
             .map { it.first }
         val topPackages = top.mapTo(HashSet()) { it.packageName }
-        top + base
-            .filterNot { it.packageName in topPackages }
-            .sortedBy { it.label.lowercase() }
+        when {
+            typed.isNotEmpty() -> top + base
+                .filterNot { it.packageName in topPackages }
+                .filter {
+                    it.label.contains(typed, ignoreCase = true) ||
+                        it.packageName.contains(typed, ignoreCase = true)
+                }
+                .sortedBy { it.label.lowercase() }
+
+            effective.isNotEmpty() -> top
+            else -> base.sortedBy { it.label.lowercase() }
+        }
     }
 
     StyleDialog(
@@ -1066,3 +1074,5 @@ internal fun SmsMsg.senderLabel(): String {
 internal fun SmsMsg.codeLabel(): String = smsCode?.takeIf { it.isNotBlank() } ?: "—"
 
 internal fun SmsMsg.hasBody(): Boolean = !body.isNullOrBlank()
+
+
