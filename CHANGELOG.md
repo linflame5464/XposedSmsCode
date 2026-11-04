@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.8
+
+- 优化系统固化说明，补充后台保活设置
+- 由本应用通知增加电池优化白名单与固化提醒
+- 开启由本应用通知时禁用“结束进程”
+
+### English
+
+- Refined system-app wording and added background keep-alive settings
+- Added battery-optimization exemption and system-app reminders for app-sent notifications
+- Disabled "kill app process" while app-sent notifications are enabled
+
 ## 3.7
 
 - 补全预测性返回和滑动返回手势
@@ -143,5 +155,6 @@
 - Restored pull-to-refresh on secondary screens and added haptic feedback on both styles
 - Added a changelog section to update prompts and update-check dialogs
 - Removed redundant code, empty directories and unused resources
+
 
 
