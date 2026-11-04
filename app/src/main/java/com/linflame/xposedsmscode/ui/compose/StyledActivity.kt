@@ -54,7 +54,7 @@ abstract class StyledActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         BackGestureSettings.setPredictiveBack(
             applicationInfo,
-            prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, true),
+            prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, false),
         )
     }
 
