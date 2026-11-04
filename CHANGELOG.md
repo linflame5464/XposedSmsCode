@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.7
+
+- 补全预测性返回和滑动返回手势
+- 优化屏蔽自动输入页面显示规则
+
+### English
+
+- Completed predictive back and swipe-back gestures
+- Improved the display rules of the auto-input block page
+
 ## 3.6
 
 - 完善模块激活检测：准确区分「已激活」「需要重启」「未激活」
@@ -133,3 +143,4 @@
 - Restored pull-to-refresh on secondary screens and added haptic feedback on both styles
 - Added a changelog section to update prompts and update-check dialogs
 - Removed redundant code, empty directories and unused resources
+

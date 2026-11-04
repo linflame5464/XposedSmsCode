@@ -92,7 +92,9 @@ public class RuleImporter implements Closeable{
 
     private SmsCodeRule readRule(JsonObject ruleObject) throws BackupInvalidException {
         try {
-            String company = ruleObject.get(BackupConst.KEY_COMPANY).getAsString();
+            com.google.gson.JsonElement companyElement = ruleObject.get(BackupConst.KEY_COMPANY);
+            String company = companyElement == null || companyElement.isJsonNull()
+                    ? "" : companyElement.getAsString();
             String codeKeyword = ruleObject.get(BackupConst.KEY_CODE_KEYWORD).getAsString();
             String codeRegex = ruleObject.get(BackupConst.KEY_CODE_REGEX).getAsString();
 
@@ -121,3 +123,4 @@ public class RuleImporter implements Closeable{
         }
     }
 }
+

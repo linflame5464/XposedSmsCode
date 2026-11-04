@@ -54,7 +54,7 @@ public class RuleExporter implements Closeable{
 
     private void exportRule(SmsCodeRule rule) throws IOException {
         mJsonWriter.beginObject();
-        mJsonWriter.name(BackupConst.KEY_COMPANY).value(rule.getCompany());
+        mJsonWriter.name(BackupConst.KEY_COMPANY).value(rule.getCompany() == null ? "" : rule.getCompany());
         mJsonWriter.name(BackupConst.KEY_CODE_KEYWORD).value(rule.getCodeKeyword());
         mJsonWriter.name(BackupConst.KEY_CODE_REGEX).value(rule.getCodeRegex());
         mJsonWriter.endObject();
@@ -75,3 +75,4 @@ public class RuleExporter implements Closeable{
         }
     }
 }
+
