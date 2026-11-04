@@ -90,7 +90,6 @@
   <string name="notification_permission_title">Notification permission</string>
   <string name="notification_permission_summary">Not granted. Tap to allow.</string>
   <string name="notification_permission_denied">Notification permission is required</string>
-  <string name="import_request_notification_permission">Settings imported. Grant notification permission to send notifications from this app.</string>
   <string name="import_notification_permission_granted">Settings imported and notification permission granted.</string>
   <string name="import_notification_permission_denied">Notification permission not granted; notifications from this app are disabled.</string>
   <string name="retention_title">Notification retention</string>

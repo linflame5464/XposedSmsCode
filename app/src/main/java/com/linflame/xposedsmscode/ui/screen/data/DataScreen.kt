@@ -1,6 +1,7 @@
 package com.linflame.xposedsmscode.ui.screen.data
 
 import android.Manifest
+import android.net.Uri
 import android.content.Context
 import android.content.SharedPreferences
 import android.widget.Toast
@@ -96,47 +97,23 @@ fun DataScreen(
         }
     }
 
-    val importNotificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) {
-            PreferenceRules.setBoolean(prefs, PrefConst.KEY_NOTIFY_FROM_APP, false)
-            PrefSyncUtils.broadcastPreferences(context)
-            notify(context.getString(R.string.import_notification_permission_denied))
-        } else {
-            notify(context.getString(R.string.import_notification_permission_granted))
-        }
-    }
     var pendingScope by remember { mutableStateOf(BackupScope.ALL) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var backupMenu by remember { mutableStateOf(false) }
     var restoreMenu by remember { mutableStateOf(false) }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runBackup({ context.getString(R.string.operation_success) }) {
-            when (pendingScope) {
-                BackupScope.SETTINGS -> SettingsBackup.exportSettings(context, uri)
-                BackupScope.RECORDS -> CodeRecordsBackup.exportRecords(context, uri)
-                BackupScope.ALL -> AllDataBackup.exportAll(context, uri)
-            }
-        }
-    }
-
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun performImport(uri: Uri, permissionRequested: Boolean, notificationGranted: Boolean) {
         runBackup(
             successMessage = {
-                val needsPermission = pendingScope != BackupScope.RECORDS &&
-                        prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) &&
-                        prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
-                        !hasNotificationPermission(context)
-                if (needsPermission) {
-                    importNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    context.getString(R.string.import_request_notification_permission)
-                } else {
-                    context.getString(R.string.operation_success)
+                when {
+                    permissionRequested && !notificationGranted -> {
+                        PreferenceRules.setBoolean(prefs, PrefConst.KEY_NOTIFY_FROM_APP, false)
+                        PrefSyncUtils.broadcastPreferences(context)
+                        context.getString(R.string.import_notification_permission_denied)
+                    }
+                    permissionRequested ->
+                        context.getString(R.string.import_notification_permission_granted)
+                    else -> context.getString(R.string.operation_success)
                 }
             },
             operation = {
@@ -154,6 +131,46 @@ fun DataScreen(
                 success
             }
         )
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runBackup({ context.getString(R.string.operation_success) }) {
+            when (pendingScope) {
+                BackupScope.SETTINGS -> SettingsBackup.exportSettings(context, uri)
+                BackupScope.RECORDS -> CodeRecordsBackup.exportRecords(context, uri)
+                BackupScope.ALL -> AllDataBackup.exportAll(context, uri)
+            }
+        }
+    }
+
+    val importNotificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val uri = pendingImportUri
+        pendingImportUri = null
+        if (uri != null) {
+            performImport(uri, permissionRequested = true, notificationGranted = granted)
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val needsPermission = pendingScope != BackupScope.RECORDS &&
+                prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) &&
+                prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
+                !hasNotificationPermission(context)
+        if (needsPermission) {
+            // 先申请通知权限，等系统对话框关闭后再导入，避免和应用列表权限弹窗冲突。
+            pendingImportUri = uri
+            importNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            performImport(uri, permissionRequested = false, notificationGranted = true)
+        }
     }
 
     fun startBackup(scope: BackupScope) {

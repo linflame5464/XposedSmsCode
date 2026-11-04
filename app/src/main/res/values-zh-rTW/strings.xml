@@ -89,7 +89,6 @@
   <string name="notification_permission_title">通知權限</string>
   <string name="notification_permission_summary">未授予，點擊授權</string>
   <string name="notification_permission_denied">需要通知權限</string>
-  <string name="import_request_notification_permission">設定已匯入。請授予通知權限，以便由本應用程式傳送通知。</string>
   <string name="import_notification_permission_granted">設定已匯入，通知權限已授予。</string>
   <string name="import_notification_permission_denied">未授予通知權限，已關閉由本應用程式傳送通知。</string>
   <string name="retention_title">通知保留時間</string>

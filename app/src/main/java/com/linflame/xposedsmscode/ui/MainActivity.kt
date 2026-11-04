@@ -1,7 +1,11 @@
 package com.linflame.xposedsmscode.ui
 
+import android.Manifest
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -15,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,12 +39,14 @@ import com.linflame.xposedsmscode.ui.screen.common.UpdateCheckResult
 import com.linflame.xposedsmscode.ui.screen.common.plainReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.data.DataScreen
 import com.linflame.xposedsmscode.ui.screen.notification.NotificationScreen
+import com.linflame.xposedsmscode.ui.screen.notification.hasNotificationPermission
 import com.linflame.xposedsmscode.ui.screen.recognition.RecognitionScreen
 import com.linflame.xposedsmscode.ui.screen.settings.SettingsScreen
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -168,6 +175,32 @@ private fun MainScreen(
         }
     }
 
+    val permissionScope = rememberCoroutineScope()
+    fun requestAppListPermission() {
+        permissionScope.launch(Dispatchers.IO) {
+            runCatching { context.packageManager.getInstalledApplications(0) }
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        // 通知权限弹窗关闭后再触发应用列表权限，避免两个系统弹窗互相覆盖。
+        requestAppListPermission()
+        PrivacyNoticeState.markPermissionsRequested(context)
+    }
+    LaunchedEffect(firstUsePrivacy) {
+        if (firstUsePrivacy) return@LaunchedEffect
+        if (!PrivacyNoticeState.shouldRequestPermissions(context)) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !hasNotificationPermission(context)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            requestAppListPermission()
+            PrivacyNoticeState.markPermissionsRequested(context)
+        }
+    }
+
     if (firstUsePrivacy) {
         LaunchedEffect(Unit) { PrivacyNoticeState.markDisplayed(context) }
         PrivacyNoticeDialog(context, firstUse = true) { firstUsePrivacy = false }
@@ -176,3 +209,4 @@ private fun MainScreen(
         AppUpdateDialog(context, state) { startupUpdate = null }
     }
 }
+

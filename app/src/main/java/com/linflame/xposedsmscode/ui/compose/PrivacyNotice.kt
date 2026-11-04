@@ -40,9 +40,19 @@ import com.linflame.xposedsmscode.R
 object PrivacyNoticeState {
     const val PREFS_NAME = "privacy_notice"
     const val DISPLAYED = "displayed"
+    const val PERMISSION_REQUESTED = "permission_requested"
 
     fun shouldShow(context: Context): Boolean =
         !context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(DISPLAYED, false)
+
+    fun shouldRequestPermissions(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(PERMISSION_REQUESTED, false)
+
+    fun markPermissionsRequested(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean(PERMISSION_REQUESTED, true).apply()
+    }
 
     fun markDisplayed(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
@@ -131,3 +141,4 @@ fun PrivacyNoticeDialog(context: Context, firstUse: Boolean = false, onDismiss: 
         }
     )
 }
+
