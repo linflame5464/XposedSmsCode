@@ -1,0 +1,81 @@
+package com.linflame.xposedsmscode.common.utils
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * 应用列表与图标的进程级缓存。
+ *
+ * 应用屏蔽页、验证码历史页都要遍历已安装应用；进入页面时再扫描一次
+ * 会有明显卡顿，因此首页启动时预加载一次，之后各页面直接复用。
+ */
+object AppCatalog {
+
+    data class Entry(
+        val packageName: String,
+        val label: String,
+        val isSystem: Boolean,
+    )
+
+    private val lock = Any()
+    @Volatile
+    private var entries: List<Entry>? = null
+    private val iconCache = HashMap<String, ImageBitmap?>()
+
+    fun cached(): List<Entry>? = entries
+
+    suspend fun load(context: Context, force: Boolean = false): List<Entry> =
+        withContext(Dispatchers.IO) {
+            synchronized(lock) {
+                if (!force) entries?.let { return@synchronized it }
+                val pm = context.packageManager
+                val loaded = try {
+                    pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
+                        .map { info ->
+                            Entry(
+                                packageName = info.packageName,
+                                label = pm.getApplicationLabel(info).toString(),
+                                isSystem = info.flags and SYSTEM_FLAGS != 0,
+                            )
+                        }
+                } catch (_: Throwable) {
+                    emptyList()
+                }
+                entries = loaded
+                loaded
+            }
+        }
+
+    suspend fun icon(context: Context, packageName: String?): ImageBitmap? {
+        if (packageName.isNullOrBlank()) return null
+        synchronized(lock) {
+            if (iconCache.containsKey(packageName)) return iconCache[packageName]
+        }
+        val icon = withContext(Dispatchers.IO) {
+            try {
+                context.packageManager.getApplicationIcon(packageName)
+                    .toBitmap(96, 96)
+                    .asImageBitmap()
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        synchronized(lock) {
+            if (icon != null) iconCache[packageName] = icon
+        }
+        return icon
+    }
+
+    fun invalidateIcons() {
+        synchronized(lock) { iconCache.clear() }
+    }
+
+    private const val SYSTEM_FLAGS =
+        ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+}

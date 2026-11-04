@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.linflame.xposedsmscode.common.utils.AppCatalog
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion
 import com.linflame.xposedsmscode.data.repository.DataRepository
 import com.linflame.xposedsmscode.ui.component.bottombar.BottomBar
@@ -163,6 +164,10 @@ private fun MainScreen(
     }
 
     ModuleConnection(context)
+    LaunchedEffect(Unit) {
+        // 预加载应用列表，屏蔽输入页和记录页进入时无需再扫描 PackageManager。
+        runCatching { AppCatalog.load(context) }
+    }
 
     LaunchedEffect(firstUsePrivacy) {
         if (firstUsePrivacy) return@LaunchedEffect
@@ -282,4 +287,5 @@ private fun MainScreen(
         AppUpdateDialog(context, state) { startupUpdate = null }
     }
 }
+
 

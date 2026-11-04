@@ -2,8 +2,6 @@ package com.linflame.xposedsmscode.ui.block
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
+import com.linflame.xposedsmscode.common.utils.AppCatalog
 import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.AppInfo
 import com.linflame.xposedsmscode.ui.component.settings.PackageAppIcon
@@ -77,25 +76,19 @@ fun AppBlockScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val db = remember { DBManager.get(context) }
 
-    suspend fun loadApps() {
+    suspend fun applyEntries(entries: List<AppCatalog.Entry>) {
+        apps = entries.map { AppInfo(it.label, it.packageName) }
+        systemApps = entries.asSequence().filter { it.isSystem }.map { it.packageName }.toSet()
+    }
+
+    suspend fun loadApps(force: Boolean = false) {
         try {
-            val result = withContext(Dispatchers.IO) {
-                val selected = db.queryAllBlockedApps().map { it.packageName }.toSet()
-                val installed = context.packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
-                    .map { info ->
-                        AppInfo(context.packageManager.getApplicationLabel(info).toString(), info.packageName) to
-                            (info.flags and
-                                (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
-                    }
-                Triple(
-                    installed.map { it.first },
-                    selected,
-                    installed.filter { it.second }.map { it.first.packageName }.toSet(),
-                )
+            val entries = AppCatalog.load(context, force)
+            val selected = withContext(Dispatchers.IO) {
+                db.queryAllBlockedApps().map { it.packageName }.toSet()
             }
-            apps = result.first
-            blocked = result.second
-            systemApps = result.third
+            applyEntries(entries)
+            blocked = selected
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             message = context.getString(R.string.read_apps_failed, e.localizedMessage)
@@ -103,16 +96,20 @@ fun AppBlockScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
+        // 首页已预加载时直接显示，避免进入页面先空转一次扫描。
+        AppCatalog.cached()?.let {
+            applyEntries(it)
+            loading = false
+        }
         loadApps()
         loading = false
     }
-
     fun refresh() {
         if (refreshing) return
         refreshing = true
         scope.launch {
             try {
-                loadApps()
+                loadApps(force = true)
                 delay(500)
             } finally {
                 refreshing = false
@@ -251,3 +248,4 @@ fun AppBlockScreen(onBack: () -> Unit) {
         )
     }
 }
+
