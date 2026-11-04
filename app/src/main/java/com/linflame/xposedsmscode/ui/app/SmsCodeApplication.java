@@ -27,7 +27,7 @@ public class SmsCodeApplication extends Application {
     public void onCreate() {
         super.onCreate();
         SharedPreferences prefs = getSharedPreferences(PrefConst.PREF_NAME, MODE_PRIVATE);
-        BackGestureSettings.INSTANCE.setPredictiveBack(applicationInfo,
+        BackGestureSettings.INSTANCE.setPredictiveBack(getApplicationInfo(),
                 prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, false));
         // 旧版用 AppCompat 的 ui_night_mode 控制深色；迁移到与 KernelSU 一致的 color mode。
         if (!prefs.contains(PrefConst.KEY_THEME_MODE)) {

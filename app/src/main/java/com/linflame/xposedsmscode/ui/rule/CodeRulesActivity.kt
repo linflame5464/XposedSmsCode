@@ -98,7 +98,7 @@ private val RULE_EXAMPLES = listOf(
 class CodeRulesActivity : StyledActivity() {
     @Composable
     override fun Content() {
-        RulesScreen { finish() }
+        RulesScreen(onBack = { finish() })
     }
 
     companion object {
