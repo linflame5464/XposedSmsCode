@@ -53,119 +53,125 @@ class SponsorActivity : StyledActivity() {
     companion object {
         @JvmStatic
         fun start(context: Context) {
+            if (context is com.linflame.xposedsmscode.ui.MainActivity &&
+                context.navigate(com.linflame.xposedsmscode.ui.navigation.Route.Sponsor)) return
             context.startActivity(Intent(context, SponsorActivity::class.java))
         }
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    override fun Content() {
-        var qrMethod by remember { mutableStateOf<Boolean?>(null) }
-        val scope = rememberCoroutineScope()
+    override fun Content() = SponsorScreen { finish() }
+}
 
-        fun saveQr(isWechat: Boolean) {
-            val resId = if (isWechat) R.drawable.donation_wechat
-            else R.drawable.donation_alipay
-            val fileName = if (isWechat) "wechat" else "alipay"
-            scope.launch {
-                val saved = withContext(Dispatchers.IO) {
-                    saveQrToGallery(this@SponsorActivity, resId, "xposedsmscode-$fileName")
-                }
-                Toast.makeText(
-                    this@SponsorActivity,
-                    if (saved) R.string.donation_qr_saved
-                    else R.string.donation_qr_save_failed,
-                    Toast.LENGTH_SHORT,
-                ).show()
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SponsorScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var qrMethod by remember { mutableStateOf<Boolean?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun saveQr(isWechat: Boolean) {
+        val resId = if (isWechat) R.drawable.donation_wechat
+        else R.drawable.donation_alipay
+        val fileName = if (isWechat) "wechat" else "alipay"
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                saveQrToGallery(context, resId, "xposedsmscode-$fileName")
             }
+            Toast.makeText(
+                context,
+                if (saved) R.string.donation_qr_saved
+                else R.string.donation_qr_save_failed,
+                Toast.LENGTH_SHORT,
+            ).show()
         }
+    }
 
-        SettingsScaffold(
-            title = stringResource(R.string.donation_title),
-            bottomInnerPadding = 32.dp,
-            onBack = { finish() },
-            groups = listOf(
-                SettingsGroup(
-                    entries = listOf(
-                        SettingsEntry.Custom {
-                            Column {
-                                SponsorRow(
-                                    icon = Icons.Rounded.Favorite,
-                                    title = stringResource(R.string.donation_wechat),
-                                    summary = stringResource(R.string.donation_wechat_summary),
-                                    onClick = { qrMethod = true },
-                                    onLongClick = { saveQr(true) },
-                                )
-                                HorizontalDivider()
-                                SponsorRow(
-                                    icon = Icons.Rounded.Paid,
-                                    title = stringResource(R.string.donation_alipay),
-                                    summary = stringResource(R.string.donation_alipay_summary),
-                                    onClick = {
-                                        if (!openAlipay(this@SponsorActivity)) {
-                                            qrMethod = false
-                                        }
-                                    },
-                                    onLongClick = { saveQr(false) },
-                                )
-                            }
+    SettingsScaffold(
+        title = stringResource(R.string.donation_title),
+        bottomInnerPadding = 32.dp,
+        onBack = onBack,
+        groups = listOf(
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Custom {
+                        Column {
+                            SponsorRow(
+                                icon = Icons.Rounded.Favorite,
+                                title = stringResource(R.string.donation_wechat),
+                                summary = stringResource(R.string.donation_wechat_summary),
+                                onClick = { qrMethod = true },
+                                onLongClick = { saveQr(true) },
+                            )
+                            HorizontalDivider()
+                            SponsorRow(
+                                icon = Icons.Rounded.Paid,
+                                title = stringResource(R.string.donation_alipay),
+                                summary = stringResource(R.string.donation_alipay_summary),
+                                onClick = {
+                                    if (!openAlipay(context)) {
+                                        qrMethod = false
+                                    }
+                                },
+                                onLongClick = { saveQr(false) },
+                            )
                         }
+                    }
+                )
+            )
+        ),
+    )
+
+    qrMethod?.let { isWechat ->
+        StyleDialog(
+            onDismissRequest = { qrMethod = null },
+            title = {
+                Text(
+                    stringResource(
+                        if (isWechat) R.string.donation_wechat
+                        else R.string.donation_alipay
                     )
                 )
-            ),
-        )
-
-        qrMethod?.let { isWechat ->
-            StyleDialog(
-                onDismissRequest = { qrMethod = null },
-                title = {
+            },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Image(
+                        painter = painterResource(
+                            if (isWechat) R.drawable.donation_wechat
+                            else R.drawable.donation_alipay
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .padding(vertical = 8.dp)
+                            .combinedClickable(
+                                onClick = {},
+                                onLongClick = { saveQr(isWechat) },
+                            ),
+                        contentScale = ContentScale.Fit,
+                    )
                     Text(
                         stringResource(
-                            if (isWechat) R.string.donation_wechat
-                            else R.string.donation_alipay
+                            if (isWechat) R.string.donation_wechat_qr_hint
+                            else R.string.donation_alipay_qr_hint
                         )
                     )
-                },
-                text = {
-                    Column(
-                        Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Image(
-                            painter = painterResource(
-                                if (isWechat) R.drawable.donation_wechat
-                                else R.drawable.donation_alipay
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 360.dp)
-                                .padding(vertical = 8.dp)
-                                .combinedClickable(
-                                    onClick = {},
-                                    onLongClick = { saveQr(isWechat) },
-                                ),
-                            contentScale = ContentScale.Fit,
-                        )
-                        Text(
-                            stringResource(
-                                if (isWechat) R.string.donation_wechat_qr_hint
-                                else R.string.donation_alipay_qr_hint
-                            )
-                        )
-                        Text(
-                            stringResource(R.string.donation_qr_long_press_save),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                },
-                confirmButton = {
-                    StyleTextButton(onClick = { qrMethod = null }) {
-                        Text(stringResource(R.string.close))
-                    }
-                },
-            )
-        }
+                    Text(
+                        stringResource(R.string.donation_qr_long_press_save),
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                StyleTextButton(onClick = { qrMethod = null }) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+        )
     }
 }
 

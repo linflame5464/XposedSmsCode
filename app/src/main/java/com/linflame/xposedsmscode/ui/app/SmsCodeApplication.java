@@ -17,6 +17,7 @@ import com.linflame.xposedsmscode.common.utils.SystemAppModule;
 import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler;
 import com.linflame.xposedsmscode.feature.record.RecordCleaner;
 import com.linflame.xposedsmscode.ui.record.CodeRecordRestoreManager;
+import com.linflame.xposedsmscode.ui.navigation.BackGestureSettings;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,6 +27,8 @@ public class SmsCodeApplication extends Application {
     public void onCreate() {
         super.onCreate();
         SharedPreferences prefs = getSharedPreferences(PrefConst.PREF_NAME, MODE_PRIVATE);
+        BackGestureSettings.INSTANCE.setPredictiveBack(applicationInfo,
+                prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, false));
         // 旧版用 AppCompat 的 ui_night_mode 控制深色；迁移到与 KernelSU 一致的 color mode。
         if (!prefs.contains(PrefConst.KEY_THEME_MODE)) {
             int legacy = prefs.getInt("ui_night_mode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);

@@ -56,6 +56,8 @@ import androidx.compose.material.icons.rounded.CallToAction
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DesignServices
+import androidx.compose.material.icons.rounded.MenuOpen
+import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -102,6 +104,7 @@ import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveToggleButton
 import com.linflame.xposedsmscode.ui.component.material.SegmentedColumn
 import com.linflame.xposedsmscode.ui.component.material.SegmentedDropdownItem
+import com.linflame.xposedsmscode.ui.component.material.SegmentedSwitchItem
 import com.linflame.xposedsmscode.ui.component.material.TonalCard
 import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
 import com.linflame.xposedsmscode.ui.component.material.expressiveTopAppBarColors
@@ -168,6 +171,8 @@ fun ThemeScreen(onBack: () -> Unit) {
     val floating = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false) }
     val glass = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false) }
     val pageScale = remember(revision) { prefs.getFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT) }
+    val predictiveBack = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, false) }
+    val swipeDismiss = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_SWIPE_DISMISS, true) }
 
     fun setInt(key: String, value: Int) = prefs.edit().putInt(key, value).apply()
     fun setBoolean(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
@@ -180,6 +185,8 @@ fun ThemeScreen(onBack: () -> Unit) {
         floating = floating,
         glass = glass,
         pageScale = pageScale,
+        predictiveBack = predictiveBack,
+        swipeDismiss = swipeDismiss,
     )
     val actions = ThemeActions(
         onBack = onBack,
@@ -205,6 +212,12 @@ fun ThemeScreen(onBack: () -> Unit) {
         onSetFloating = { setBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, it) },
         onSetGlass = { setBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, it) },
         onSetPageScale = { prefs.edit().putFloat(PrefConst.KEY_PAGE_SCALE, it).apply() },
+        onSetPredictiveBack = {
+            setBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, it)
+            com.linflame.xposedsmscode.ui.navigation.BackGestureSettings.setPredictiveBack(context.applicationInfo, it)
+            (context as? android.app.Activity)?.recreate()
+        },
+        onSetSwipeDismiss = { setBoolean(PrefConst.KEY_ENABLE_SWIPE_DISMISS, it) },
     )
 
     when (LocalUiMode.current) {
@@ -220,6 +233,8 @@ private data class ThemeUiState(
     val floating: Boolean,
     val glass: Boolean,
     val pageScale: Float,
+    val predictiveBack: Boolean,
+    val swipeDismiss: Boolean,
 )
 
 private class ThemeActions(
@@ -233,6 +248,8 @@ private class ThemeActions(
     val onSetFloating: (Boolean) -> Unit,
     val onSetGlass: (Boolean) -> Unit,
     val onSetPageScale: (Float) -> Unit,
+    val onSetPredictiveBack: (Boolean) -> Unit,
+    val onSetSwipeDismiss: (Boolean) -> Unit,
 )
 
 @Composable
@@ -388,6 +405,29 @@ private fun ThemeScreenMaterial(state: ThemeUiState, actions: ThemeActions) {
 
             item {
                 PageScaleCardMaterial(state.pageScale, actions.onSetPageScale)
+            }
+
+            item {
+                SegmentedColumn(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    item(visible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        SegmentedSwitchItem(
+                            icon = Icons.Rounded.MenuOpen,
+                            title = stringResource(R.string.settings_enable_predictive_back),
+                            summary = stringResource(R.string.settings_enable_predictive_back_summary),
+                            checked = state.predictiveBack,
+                            onCheckedChange = actions.onSetPredictiveBack,
+                        )
+                    }
+                    item {
+                        SegmentedSwitchItem(
+                            icon = Icons.Rounded.Swipe,
+                            title = stringResource(R.string.settings_enable_swipe_dismiss),
+                            summary = stringResource(R.string.settings_enable_swipe_dismiss_summary),
+                            checked = state.swipeDismiss,
+                            onCheckedChange = actions.onSetSwipeDismiss,
+                        )
+                    }
+                }
             }
 
             item {
@@ -617,6 +657,45 @@ private fun ThemeScreenMiuix(state: ThemeUiState, actions: ThemeActions) {
                                 onCheckedChange = actions.onSetGlass,
                             )
                         }
+                    }
+                }
+
+                item {
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_enable_predictive_back),
+                                summary = stringResource(R.string.settings_enable_predictive_back_summary),
+                                startAction = {
+                                    MiuixIcon(
+                                        Icons.Rounded.MenuOpen,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(R.string.settings_enable_predictive_back),
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                checked = state.predictiveBack,
+                                onCheckedChange = actions.onSetPredictiveBack,
+                            )
+                        }
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_enable_swipe_dismiss),
+                            summary = stringResource(R.string.settings_enable_swipe_dismiss_summary),
+                            startAction = {
+                                MiuixIcon(
+                                    Icons.Rounded.Swipe,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = stringResource(R.string.settings_enable_swipe_dismiss),
+                                    tint = colorScheme.onBackground,
+                                )
+                            },
+                            checked = state.swipeDismiss,
+                            onCheckedChange = actions.onSetSwipeDismiss,
+                        )
                     }
                 }
 

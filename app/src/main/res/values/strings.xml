@@ -367,4 +367,8 @@
   <string name="record_action_exit_edit">Exit edit</string>
   <string name="record_action_clear_records">Clear records</string>
   <string name="record_action_batch_select">Batch select</string>
+    <string name="settings_enable_predictive_back">Predictive back gesture</string>
+    <string name="settings_enable_predictive_back_summary">Preview the destination while swiping back (Android 14+)</string>
+    <string name="settings_enable_swipe_dismiss">Swipe to go back</string>
+    <string name="settings_enable_swipe_dismiss_summary">Swipe a page sideways to return</string>
 </resources>

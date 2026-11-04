@@ -41,6 +41,8 @@ import androidx.compose.material3.SnackbarDuration as M3SnackbarDuration
 import androidx.compose.material3.SnackbarHostState as M3SnackbarHostState
 import androidx.compose.material3.SnackbarResult as M3SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +128,11 @@ internal class CodeRecordActions(
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
-fun CodeRecordScreen(onBack: () -> Unit) {
+fun CodeRecordScreen(
+    onBack: () -> Unit,
+    onEditingChange: (Boolean) -> Unit = {},
+    isActive: Boolean = true,
+) {
     val context = LocalContext.current
     val style = LocalUiMode.current
     val scope = rememberCoroutineScope()
@@ -137,6 +143,8 @@ fun CodeRecordScreen(onBack: () -> Unit) {
     var records by remember { mutableStateOf<List<SmsMsg>>(emptyList()) }
     var isRefreshing by remember { mutableStateOf(true) }
     var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(editing) { onEditingChange(editing) }
+    DisposableEffect(Unit) { onDispose { onEditingChange(false) } }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var detail by remember { mutableStateOf<SmsMsg?>(null) }
     var refreshToken by remember { mutableIntStateOf(0) }
@@ -216,6 +224,7 @@ fun CodeRecordScreen(onBack: () -> Unit) {
         isRefreshing = true
         refreshToken++
     }
+    LaunchedEffect(isActive) { if (isActive) refresh() }
 
     fun exitEdit() {
         editing = false

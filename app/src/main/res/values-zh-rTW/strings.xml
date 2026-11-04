@@ -366,4 +366,8 @@
   <string name="record_action_exit_edit">退出編輯</string>
   <string name="record_action_clear_records">清除記錄</string>
   <string name="record_action_batch_select">批次選取</string>
+    <string name="settings_enable_predictive_back">預測性返回手勢</string>
+    <string name="settings_enable_predictive_back_summary">返回時預覽目標頁面（Android 14 及以上）</string>
+    <string name="settings_enable_swipe_dismiss">橫移返回手勢</string>
+    <string name="settings_enable_swipe_dismiss_summary">橫向滑動頁面返回上一級</string>
 </resources>

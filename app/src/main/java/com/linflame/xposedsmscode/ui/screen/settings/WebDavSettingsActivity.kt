@@ -50,197 +50,217 @@ class WebDavSettingsActivity : StyledActivity() {
     companion object {
         @JvmStatic
         fun start(context: Context) {
+            if (context is com.linflame.xposedsmscode.ui.MainActivity &&
+                context.navigate(com.linflame.xposedsmscode.ui.navigation.Route.WebDav)) return
             context.startActivity(Intent(context, WebDavSettingsActivity::class.java))
         }
     }
 
     @Composable
-    override fun Content() {
-        val context = LocalContext.current
-        val prefs = remember {
-            context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
-        }
-        val revision = rememberPreferenceRevision(prefs)
-        val scope = rememberCoroutineScope()
-        var serverDialog by remember { mutableStateOf(false) }
-        var intervalDialog by remember { mutableStateOf(false) }
-        var urlDraft by remember { mutableStateOf("") }
-        var userDraft by remember { mutableStateOf("") }
-        var passwordDraft by remember { mutableStateOf("") }
-        var intervalDraft by remember { mutableStateOf("24") }
-        var busy by remember { mutableStateOf(false) }
-        var message by remember { mutableStateOf<String?>(null) }
+    override fun Content() = WebDavSettingsScreen { finish() }
+}
 
-        val url = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty() }
-        val user = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_USER, "").orEmpty() }
-        val schedule = remember(revision) { prefs.getBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, false) }
-        val interval = remember(revision) {
-            prefs.getInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, 24).takeIf { it > 0 } ?: 24
-        }
-        val trimCloud = remember(revision) { prefs.getBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false) }
-        val lastResult = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_LAST_RESULT, "").orEmpty() }
-        val lastSync = remember(revision) { prefs.getLong(PrefConst.KEY_WEBDAV_LAST_SYNC, 0L) }
+@Composable
+fun WebDavSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember {
+        context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+    }
+    val revision = rememberPreferenceRevision(prefs)
+    val scope = rememberCoroutineScope()
+    var serverDialog by remember { mutableStateOf(false) }
+    var intervalDialog by remember { mutableStateOf(false) }
+    var urlDraft by remember { mutableStateOf("") }
+    var userDraft by remember { mutableStateOf("") }
+    var passwordDraft by remember { mutableStateOf("") }
+    var intervalDraft by remember { mutableStateOf("24") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
 
-        fun saveServer() {
-            prefs.edit()
-                .putString(PrefConst.KEY_WEBDAV_URL, urlDraft.trim())
-                .putString(PrefConst.KEY_WEBDAV_USER, userDraft.trim())
-                .putString(PrefConst.KEY_WEBDAV_PASSWORD, passwordDraft)
-                .apply()
-            WebDavSyncScheduler.schedule(context)
-            serverDialog = false
-        }
+    val url = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty() }
+    val user = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_USER, "").orEmpty() }
+    val schedule = remember(revision) { prefs.getBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, false) }
+    val interval = remember(revision) {
+        prefs.getInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, 24).takeIf { it > 0 } ?: 24
+    }
+    val trimCloud = remember(revision) { prefs.getBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false) }
+    val lastResult = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_LAST_RESULT, "").orEmpty() }
+    val lastSync = remember(revision) { prefs.getLong(PrefConst.KEY_WEBDAV_LAST_SYNC, 0L) }
 
-        fun runSync() {
-            if (url.isBlank()) {
-                message = context.getString(R.string.webdav_invalid_url)
-                return
+    fun saveServer() {
+        prefs.edit()
+            .putString(PrefConst.KEY_WEBDAV_URL, urlDraft.trim())
+            .putString(PrefConst.KEY_WEBDAV_USER, userDraft.trim())
+            .putString(PrefConst.KEY_WEBDAV_PASSWORD, passwordDraft)
+            .apply()
+        WebDavSyncScheduler.schedule(context)
+        serverDialog = false
+    }
+
+    fun runSync() {
+        if (url.isBlank()) {
+            message = context.getString(R.string.webdav_invalid_url)
+            return
+        }
+        if (busy) return
+        scope.launch {
+            busy = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching { WebDavSync.sync(context) }
             }
-            if (busy) return
-            scope.launch {
-                busy = true
-                val result = withContext(Dispatchers.IO) {
-                    runCatching { WebDavSync.sync(context) }
-                }
-                busy = false
-                result.onSuccess {
-                    prefs.edit()
-                        .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
-                        .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
-                        .apply()
-                    message = context.getString(
-                        R.string.webdav_sync_success,
+            busy = false
+            result.onSuccess {
+                prefs.edit()
+                    .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
+                    .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
+                    .apply()
+                message = context.getString(
+                    R.string.webdav_sync_success,
+                    it.importedRecords,
+                    it.uploadedRecords,
+                    it.cloudTrimmed,
+                )
+            }.onFailure {
+                val detail = it.message.orEmpty()
+                prefs.edit()
+                    .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, detail)
+                    .apply()
+                message = context.getString(R.string.webdav_sync_failed, detail)
+            }
+        }
+    }
+
+    fun runRestore() {
+        if (url.isBlank()) {
+            message = context.getString(R.string.webdav_invalid_url)
+            return
+        }
+        if (busy) return
+        scope.launch {
+            busy = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching { WebDavSync.restore(context) }
+            }
+            busy = false
+            result.onSuccess {
+                prefs.edit()
+                    .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
+                    .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
+                    .apply()
+                message = if (it.cloudFound) {
+                    context.getString(
+                        R.string.webdav_restore_success,
                         it.importedRecords,
-                        it.uploadedRecords,
-                        it.cloudTrimmed,
                     )
-                }.onFailure {
-                    val detail = it.message.orEmpty()
-                    prefs.edit()
-                        .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, detail)
-                        .apply()
-                    message = context.getString(R.string.webdav_sync_failed, detail)
+                } else {
+                    context.getString(R.string.webdav_restore_empty)
                 }
+            }.onFailure {
+                val detail = it.message.orEmpty()
+                prefs.edit()
+                    .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, detail)
+                    .apply()
+                message = context.getString(R.string.webdav_sync_failed, detail)
             }
         }
+    }
 
-        fun runRestore() {
-            if (url.isBlank()) {
-                message = context.getString(R.string.webdav_invalid_url)
-                return
+    SettingsScaffold(
+        title = stringResource(R.string.webdav_title),
+        onBack = onBack,
+        bottomInnerPadding = 32.dp,
+        header = if (busy) {
+            {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
-            if (busy) return
-            scope.launch {
-                busy = true
-                val result = withContext(Dispatchers.IO) {
-                    runCatching { WebDavSync.restore(context) }
-                }
-                busy = false
-                result.onSuccess {
-                    prefs.edit()
-                        .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
-                        .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
-                        .apply()
-                    message = if (it.cloudFound) {
-                        context.getString(
-                            R.string.webdav_restore_success,
-                            it.importedRecords,
-                        )
-                    } else {
-                        context.getString(R.string.webdav_restore_empty)
-                    }
-                }.onFailure {
-                    val detail = it.message.orEmpty()
-                    prefs.edit()
-                        .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, detail)
-                        .apply()
-                    message = context.getString(R.string.webdav_sync_failed, detail)
-                }
-            }
-        }
-
-        SettingsScaffold(
-            title = stringResource(R.string.webdav_title),
-            onBack = { finish() },
-            bottomInnerPadding = 32.dp,
-            header = if (busy) {
-                {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-            } else null,
-            groups = listOf(
-                SettingsGroup(
-                    entries = listOf(
-                        SettingsEntry.Link(
-                            title = stringResource(R.string.webdav_server),
-                            summary = url.ifBlank { stringResource(R.string.webdav_not_configured) },
-                            icon = Icons.Rounded.Cloud,
-                            onClick = {
-                                urlDraft = url
-                                userDraft = user
-                                passwordDraft = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty()
-                                serverDialog = true
-                            },
-                        ),
-                        SettingsEntry.Link(
-                            title = stringResource(R.string.webdav_sync_now),
-                            summary = stringResource(R.string.webdav_sync_now_summary),
-                            icon = Icons.Rounded.Sync,
-                            enabled = !busy,
-                            onClick = { runSync() },
-                        ),
-                        SettingsEntry.Link(
-                            title = stringResource(R.string.webdav_restore_now),
-                            summary = stringResource(R.string.webdav_restore_now_summary),
-                            icon = Icons.Rounded.CloudDownload,
-                            enabled = !busy,
-                            onClick = { runRestore() },
-                        ),
+        } else null,
+        groups = listOf(
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.webdav_server),
+                        summary = url.ifBlank { stringResource(R.string.webdav_not_configured) },
+                        icon = Icons.Rounded.Cloud,
+                        onClick = {
+                            urlDraft = url
+                            userDraft = user
+                            passwordDraft = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty()
+                            serverDialog = true
+                        },
+                    ),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.webdav_sync_now),
+                        summary = stringResource(R.string.webdav_sync_now_summary),
+                        icon = Icons.Rounded.Sync,
+                        enabled = !busy,
+                        onClick = { runSync() },
+                    ),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.webdav_restore_now),
+                        summary = stringResource(R.string.webdav_restore_now_summary),
+                        icon = Icons.Rounded.CloudDownload,
+                        enabled = !busy,
+                        onClick = { runRestore() },
                     ),
                 ),
-                SettingsGroup(
-                    entries = listOf(
-                        SettingsEntry.Switch(
-                            title = stringResource(R.string.webdav_schedule),
-                            summary = stringResource(R.string.webdav_schedule_summary),
-                            icon = Icons.Rounded.Schedule,
-                            checked = schedule,
-                            onCheckedChange = {
-                                prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, it).apply()
-                                WebDavSyncScheduler.schedule(context)
-                            },
-                        ),
-                        SettingsEntry.Link(
-                            title = stringResource(R.string.webdav_interval),
-                            icon = Icons.Rounded.Timer,
-                            summary = stringResource(R.string.webdav_interval_summary, interval),
-                            enabled = schedule,
-                            onClick = {
-                                intervalDraft = interval.toString()
-                                intervalDialog = true
-                            },
-                        ),
-                        SettingsEntry.Switch(
-                            title = stringResource(R.string.webdav_trim_cloud),
-                            icon = Icons.Rounded.ContentCut,
-                            summary = stringResource(R.string.webdav_trim_cloud_summary),
-                            checked = trimCloud,
-                            onCheckedChange = {
-                                prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, it).apply()
-                            },
-                        ),
+            ),
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.webdav_schedule),
+                        summary = stringResource(R.string.webdav_schedule_summary),
+                        icon = Icons.Rounded.Schedule,
+                        checked = schedule,
+                        onCheckedChange = {
+                            prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, it).apply()
+                            WebDavSyncScheduler.schedule(context)
+                        },
+                    ),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.webdav_interval),
+                        icon = Icons.Rounded.Timer,
+                        summary = stringResource(R.string.webdav_interval_summary, interval),
+                        enabled = schedule,
+                        onClick = {
+                            intervalDraft = interval.toString()
+                            intervalDialog = true
+                        },
+                    ),
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.webdav_trim_cloud),
+                        icon = Icons.Rounded.ContentCut,
+                        summary = stringResource(R.string.webdav_trim_cloud_summary),
+                        checked = trimCloud,
+                        onCheckedChange = {
+                            prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, it).apply()
+                        },
                     ),
                 ),
-                SettingsGroup(
-                    entries = listOf(
-                        SettingsEntry.Custom {
-                            Column(Modifier.fillMaxWidth()) {
+            ),
+            SettingsGroup(
+                entries = listOf(
+                    SettingsEntry.Custom {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(
+                                text = stringResource(R.string.webdav_folder_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                            if (lastSync > 0 || lastResult.isNotEmpty()) {
                                 Text(
-                                    text = stringResource(R.string.webdav_folder_hint),
+                                    text = if (lastResult.isEmpty()) {
+                                        stringResource(R.string.webdav_last_sync, formatTime(lastSync))
+                                    } else {
+                                        stringResource(R.string.webdav_last_error, lastResult)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
@@ -248,123 +268,108 @@ class WebDavSettingsActivity : StyledActivity() {
                                         .padding(horizontal = 16.dp, vertical = 8.dp),
                                     textAlign = TextAlign.Center,
                                 )
-                                if (lastSync > 0 || lastResult.isNotEmpty()) {
-                                    Text(
-                                        text = if (lastResult.isEmpty()) {
-                                            stringResource(R.string.webdav_last_sync, formatTime(lastSync))
-                                        } else {
-                                            stringResource(R.string.webdav_last_error, lastResult)
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
                             }
-                        },
-                    )
-                ),
+                        }
+                    },
+                )
             ),
-        )
+        ),
+    )
 
-        if (serverDialog) {
-            StyleDialog(
-                onDismissRequest = { serverDialog = false },
-                title = { Text(stringResource(R.string.webdav_server)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StyleTextField(
-                            value = urlDraft,
-                            onValueChange = { urlDraft = it },
-                            label = { Text(stringResource(R.string.webdav_url)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        StyleTextField(
-                            value = userDraft,
-                            onValueChange = { userDraft = it },
-                            label = { Text(stringResource(R.string.webdav_user)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        StyleTextField(
-                            value = passwordDraft,
-                            onValueChange = { passwordDraft = it },
-                            label = { Text(stringResource(R.string.webdav_password)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
-                confirmButton = {
-                    StyleTextButton(onClick = { saveServer() }) {
-                        Text(stringResource(R.string.save))
-                    }
-                },
-                dismissButton = {
-                    StyleTextButton(onClick = { serverDialog = false }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                },
-            )
-        }
-
-        if (intervalDialog) {
-            StyleDialog(
-                onDismissRequest = { intervalDialog = false },
-                title = { Text(stringResource(R.string.webdav_interval)) },
-                text = {
+    if (serverDialog) {
+        StyleDialog(
+            onDismissRequest = { serverDialog = false },
+            title = { Text(stringResource(R.string.webdav_server)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     StyleTextField(
-                        value = intervalDraft,
-                        onValueChange = { intervalDraft = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.webdav_interval_hours)) },
+                        value = urlDraft,
+                        onValueChange = { urlDraft = it },
+                        label = { Text(stringResource(R.string.webdav_url)) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                },
-                confirmButton = {
-                    StyleTextButton(onClick = {
-                        val hours = intervalDraft.toIntOrNull()?.coerceIn(1, 24 * 7)
-                        if (hours != null) {
-                            prefs.edit().putInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, hours).apply()
-                            WebDavSyncScheduler.schedule(context)
-                            intervalDialog = false
-                        }
-                    }) {
-                        Text(stringResource(R.string.save))
-                    }
-                },
-                dismissButton = {
-                    StyleTextButton(onClick = { intervalDialog = false }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                },
-            )
-        }
-
-        message?.let {
-            StyleDialog(
-                onDismissRequest = { message = null },
-                title = { Text(stringResource(R.string.webdav_title)) },
-                text = { Text(it) },
-                confirmButton = {
-                    StyleTextButton(onClick = { message = null }) {
-                        Text(stringResource(R.string.confirm))
-                    }
-                },
-            )
-        }
+                    StyleTextField(
+                        value = userDraft,
+                        onValueChange = { userDraft = it },
+                        label = { Text(stringResource(R.string.webdav_user)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    StyleTextField(
+                        value = passwordDraft,
+                        onValueChange = { passwordDraft = it },
+                        label = { Text(stringResource(R.string.webdav_password)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                StyleTextButton(onClick = { saveServer() }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                StyleTextButton(onClick = { serverDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 
-    private fun formatTime(millis: Long): String {
-        if (millis <= 0) return ""
-        return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(millis))
+    if (intervalDialog) {
+        StyleDialog(
+            onDismissRequest = { intervalDialog = false },
+            title = { Text(stringResource(R.string.webdav_interval)) },
+            text = {
+                StyleTextField(
+                    value = intervalDraft,
+                    onValueChange = { intervalDraft = it.filter(Char::isDigit) },
+                    label = { Text(stringResource(R.string.webdav_interval_hours)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                StyleTextButton(onClick = {
+                    val hours = intervalDraft.toIntOrNull()?.coerceIn(1, 24 * 7)
+                    if (hours != null) {
+                        prefs.edit().putInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, hours).apply()
+                        WebDavSyncScheduler.schedule(context)
+                        intervalDialog = false
+                    }
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                StyleTextButton(onClick = { intervalDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
+
+    message?.let {
+        StyleDialog(
+            onDismissRequest = { message = null },
+            title = { Text(stringResource(R.string.webdav_title)) },
+            text = { Text(it) },
+            confirmButton = {
+                StyleTextButton(onClick = { message = null }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+        )
+    }
+}
+
+private fun formatTime(millis: Long): String {
+    if (millis <= 0) return ""
+    return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(millis))
 }
 
 

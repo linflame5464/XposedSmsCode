@@ -91,6 +91,8 @@ public interface PrefConst {
     String KEY_FLOATING_BOTTOM_BAR_BLUR = "pref_floating_bottom_bar_blur";
     /** 页面缩放比例 */
     String KEY_PAGE_SCALE = "pref_page_scale";
+    String KEY_ENABLE_PREDICTIVE_BACK = "pref_enable_predictive_back";
+    String KEY_ENABLE_SWIPE_DISMISS = "pref_enable_swipe_dismiss";
 
     // SIM 卡槽备注（0/1 对应卡1/卡2）
     String KEY_SIM_SLOT1_REMARK = "pref_sim_slot1_remark";

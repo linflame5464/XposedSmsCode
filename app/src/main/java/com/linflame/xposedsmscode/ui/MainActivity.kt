@@ -3,7 +3,6 @@ package com.linflame.xposedsmscode.ui
 import android.Manifest
 import android.content.Context
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold as Material3Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,7 +23,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion
 import com.linflame.xposedsmscode.data.repository.DataRepository
 import com.linflame.xposedsmscode.ui.component.bottombar.BottomBar
@@ -33,6 +38,7 @@ import com.linflame.xposedsmscode.ui.compose.ModuleConnection
 import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeDialog
 import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeState
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
+import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.screen.automation.AutomationScreen
 import com.linflame.xposedsmscode.ui.screen.common.AppUpdateDialog
 import com.linflame.xposedsmscode.ui.screen.common.UpdateCheckResult
@@ -45,6 +51,15 @@ import com.linflame.xposedsmscode.ui.screen.settings.SettingsScreen
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
+import com.linflame.xposedsmscode.ui.navigation.Route
+import com.linflame.xposedsmscode.ui.screen.theme.ThemeScreen
+import com.linflame.xposedsmscode.ui.rule.RulesScreen
+import com.linflame.xposedsmscode.ui.record.compose.CodeRecordScreen
+import com.linflame.xposedsmscode.ui.record.compose.RecordCleanupScreen
+import com.linflame.xposedsmscode.ui.block.AppBlockScreen
+import com.linflame.xposedsmscode.ui.screen.settings.SimCardManagementScreen
+import com.linflame.xposedsmscode.ui.screen.settings.WebDavSettingsScreen
+import com.linflame.xposedsmscode.ui.screen.settings.SponsorScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,15 +67,69 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import com.linflame.xposedsmscode.common.constant.PrefConst
 
 class MainActivity : StyledActivity() {
     // Kept on the Activity so changing the Material/MIUIX style does not jump back to page 0.
     private var selectedPage by mutableIntStateOf(0)
+    private var navigateTo: ((Route) -> Unit)? = null
+
+    fun navigate(route: Route): Boolean {
+        val action = navigateTo ?: return false
+        action(route)
+        return true
+    }
 
     @Composable
     override fun Content() {
-        MainScreen(initialPage = selectedPage, onPageChanged = { selectedPage = it })
+        val backStack = rememberNavBackStack<Route>(Route.Main)
+        val prefs = remember { getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE) }
+        val revision = rememberPreferenceRevision(prefs)
+        val swipeEnabled = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_SWIPE_DISMISS, true) }
+        val swipe = if (swipeEnabled) {
+            if (LocalLayoutDirection.current == LayoutDirection.Rtl) NavSwipeDirection.RightToLeft
+            else NavSwipeDirection.LeftToRight
+        } else NavSwipeDirection.None
+        var rulesEditing by remember { mutableStateOf(false) }
+        var recordsEditing by remember { mutableStateOf(false) }
+        DisposableEffect(backStack) {
+            navigateTo = { route -> if (route != backStack.lastOrNull()) backStack.add(route) }
+            onDispose { navigateTo = null }
+        }
+        NavDisplay(
+            backStack = backStack,
+            effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
+            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+        ) {
+            entry<Route.Main>(swipeDismiss = swipe) {
+                MainScreen(
+                    initialPage = selectedPage,
+                    onPageChanged = { selectedPage = it },
+                    isRoot = backStack.size == 1 && backStack.lastOrNull() == Route.Main,
+                )
+            }
+            entry<Route.Theme>(swipeDismiss = swipe) { ThemeScreen { backStack.removeLastOrNull() } }
+            entry<Route.Rules>(swipeDismiss = if (rulesEditing) NavSwipeDirection.None else swipe) {
+                RulesScreen(onBack = { backStack.removeLastOrNull() }, onEditingChange = { rulesEditing = it })
+            }
+            entry<Route.Records>(swipeDismiss = if (recordsEditing) NavSwipeDirection.None else swipe) {
+                CodeRecordScreen(
+                    onBack = { backStack.removeLastOrNull() },
+                    onEditingChange = { recordsEditing = it },
+                    isActive = backStack.lastOrNull() == Route.Records,
+                )
+            }
+            entry<Route.RecordCleanup>(swipeDismiss = swipe) { RecordCleanupScreen { backStack.removeLastOrNull() } }
+            entry<Route.AppBlock>(swipeDismiss = swipe) { AppBlockScreen { backStack.removeLastOrNull() } }
+            entry<Route.SimCards>(swipeDismiss = swipe) { SimCardManagementScreen { backStack.removeLastOrNull() } }
+            entry<Route.WebDav>(swipeDismiss = swipe) { WebDavSettingsScreen { backStack.removeLastOrNull() } }
+            entry<Route.Sponsor>(swipeDismiss = swipe) { SponsorScreen { backStack.removeLastOrNull() } }
+        }
     }
 }
 
@@ -68,6 +137,7 @@ class MainActivity : StyledActivity() {
 private fun MainScreen(
     initialPage: Int = 0,
     onPageChanged: (Int) -> Unit = {},
+    isRoot: Boolean = true,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember(context) {
@@ -120,9 +190,12 @@ private fun MainScreen(
     LaunchedEffect(pagerState.currentPage) {
         mainPagerState.syncPage()
     }
-    BackHandler(enabled = mainPagerState.selectedPage != 0) {
-        mainPagerState.animateToPage(0)
-    }
+    val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backEventState,
+        isBackEnabled = isRoot && mainPagerState.selectedPage != 0,
+        onBackCompleted = { mainPagerState.animateToPage(0) },
+    )
 
     CompositionLocalProvider(LocalMainPagerState provides mainPagerState) {
         val pagerContent: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { bottomPadding ->

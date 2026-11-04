@@ -50,198 +50,204 @@ class AppBlockActivity : StyledActivity() {
     companion object {
         @JvmStatic
         fun startMe(context: Context) {
+            if (context is com.linflame.xposedsmscode.ui.MainActivity &&
+                context.navigate(com.linflame.xposedsmscode.ui.navigation.Route.AppBlock)) return
             context.startActivity(Intent(context, AppBlockActivity::class.java))
         }
     }
 
     @Composable
-    override fun Content() {
-        var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
-        var systemApps by remember { mutableStateOf<Set<String>>(emptySet()) }
-        var blocked by remember { mutableStateOf<Set<String>>(emptySet()) }
-        var search by rememberSaveable { mutableStateOf("") }
-        var onlyBlocked by rememberSaveable { mutableStateOf(false) }
-        var showSystemApps by rememberSaveable { mutableStateOf(false) }
-        var systemMenuExpanded by remember { mutableStateOf(false) }
-        var loading by remember { mutableStateOf(true) }
-        var refreshing by remember { mutableStateOf(false) }
-        var saving by remember { mutableStateOf(false) }
-        var message by remember { mutableStateOf<String?>(null) }
-        val scope = rememberCoroutineScope()
-        val db = remember { DBManager.get(this) }
+    override fun Content() = AppBlockScreen { finish() }
+}
 
-        suspend fun loadApps() {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    val selected = db.queryAllBlockedApps().map { it.packageName }.toSet()
-                    val installed = packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
-                        .map { info ->
-                            AppInfo(packageManager.getApplicationLabel(info).toString(), info.packageName) to
-                                (info.flags and
-                                    (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
-                        }
-                    Triple(
-                        installed.map { it.first },
-                        selected,
-                        installed.filter { it.second }.map { it.first.packageName }.toSet(),
-                    )
-                }
-                apps = result.first
-                blocked = result.second
-                systemApps = result.third
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                message = getString(R.string.read_apps_failed, e.localizedMessage)
-            }
-        }
+@Composable
+fun AppBlockScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
+    var systemApps by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var blocked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var onlyBlocked by rememberSaveable { mutableStateOf(false) }
+    var showSystemApps by rememberSaveable { mutableStateOf(false) }
+    var systemMenuExpanded by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val db = remember { DBManager.get(context) }
 
-        LaunchedEffect(Unit) {
-            loadApps()
-            loading = false
-        }
-
-        fun refresh() {
-            if (refreshing) return
-            refreshing = true
-            scope.launch {
-                try {
-                    loadApps()
-                    delay(500)
-                } finally {
-                    refreshing = false
-                }
-            }
-        }
-
-        val visibleApps = remember(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
-            apps.filter {
-                (!onlyBlocked || it.packageName in blocked) &&
-                        (showSystemApps || it.packageName !in systemApps) &&
-                        (it.label.contains(search, true) || it.packageName.contains(search, true))
-            }.sortedWith(
-                compareByDescending<AppInfo> { it.packageName in blocked }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
-                    .thenBy { it.packageName }
-            )
-        }
-
-        val entries = buildList {
-            if (loading || refreshing || saving) {
-                add(SettingsEntry.Custom {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-                })
-            }
-            visibleApps.forEach { app ->
-                add(
-                    SettingsEntry.Switch(
-                        title = app.label,
-                        summary = app.packageName,
-                        leadingContent = { PackageAppIcon(app.packageName) },
-                        checked = app.packageName in blocked,
-                        enabled = !saving,
-                        onCheckedChange = { checked ->
-                            saving = true
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) {
-                                        if (checked) {
-                                            db.insertOrReplace(
-                                                AppInfo::class.java,
-                                                AppInfo(app.packageName, app.label, true)
-                                            )
-                                        } else {
-                                            db.removeBlockedApps(listOf(app))
-                                        }
-                                        com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
-                                            com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
-                                            db.queryAllBlockedApps()
-                                        )
-                                    }
-                                    blocked = if (checked) blocked + app.packageName else blocked - app.packageName
-                                    PrefSyncUtils.broadcastPreferences(this@AppBlockActivity)
-                                } catch (e: Exception) {
-                                    if (e is CancellationException) throw e
-                                    message = getString(R.string.save_failed, e.localizedMessage)
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        },
-                    )
+    suspend fun loadApps() {
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val selected = db.queryAllBlockedApps().map { it.packageName }.toSet()
+                val installed = context.packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
+                    .map { info ->
+                        AppInfo(context.packageManager.getApplicationLabel(info).toString(), info.packageName) to
+                            (info.flags and
+                                (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
+                    }
+                Triple(
+                    installed.map { it.first },
+                    selected,
+                    installed.filter { it.second }.map { it.first.packageName }.toSet(),
                 )
             }
+            apps = result.first
+            blocked = result.second
+            systemApps = result.third
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            message = context.getString(R.string.read_apps_failed, e.localizedMessage)
         }
-        // 所有应用放在同一个分组里，避免每个应用之间留下整块卡片间距。
-        val groups = listOf(SettingsGroup(entries = entries))
+    }
 
-        SettingsScaffold(
-            title = stringResource(R.string.app_block_settings),
-            groups = groups,
-            bottomInnerPadding = 32.dp,
-            onBack = { finish() },
-            isRefreshing = refreshing,
-            onRefresh = { refresh() },
-            header = {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    StyleTextField(
-                        search, { search = it },
-                        label = { Text(stringResource(R.string.search_app)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            actions = {
-                Box {
-                    StyleIconButton(onClick = { systemMenuExpanded = true }) {
-                        Icon(
-                            Icons.Rounded.FilterList,
-                            stringResource(R.string.show_system_apps),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = systemMenuExpanded,
-                        onDismissRequest = { systemMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.show_system_apps)) },
-                            trailingIcon = {
-                                Switch(
-                                    checked = showSystemApps,
-                                    onCheckedChange = null,
-                                )
-                            },
-                            onClick = {
-                                showSystemApps = !showSystemApps
-                                systemMenuExpanded = false
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.only_disabled, blocked.size)) },
-                            trailingIcon = {
-                                Switch(
-                                    checked = onlyBlocked,
-                                    onCheckedChange = null,
-                                )
-                            },
-                            onClick = {
-                                onlyBlocked = !onlyBlocked
-                                systemMenuExpanded = false
-                            },
-                        )
-                    }
-                }
-            },
+    LaunchedEffect(Unit) {
+        loadApps()
+        loading = false
+    }
+
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            try {
+                loadApps()
+                delay(500)
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
+    val visibleApps = remember(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
+        apps.filter {
+            (!onlyBlocked || it.packageName in blocked) &&
+                    (showSystemApps || it.packageName !in systemApps) &&
+                    (it.label.contains(search, true) || it.packageName.contains(search, true))
+        }.sortedWith(
+            compareByDescending<AppInfo> { it.packageName in blocked }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+                .thenBy { it.packageName }
         )
+    }
 
-        message?.let { value ->
-            StyleDialog(
-                onDismissRequest = { message = null },
-                title = { Text(stringResource(R.string.notice)) },
-                text = { Text(value) },
-                confirmButton = {
-                    StyleTextButton(onClick = { message = null }) { Text(stringResource(R.string.confirm)) }
-                }
+    val entries = buildList {
+        if (loading || refreshing || saving) {
+            add(SettingsEntry.Custom {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+            })
+        }
+        visibleApps.forEach { app ->
+            add(
+                SettingsEntry.Switch(
+                    title = app.label,
+                    summary = app.packageName,
+                    leadingContent = { PackageAppIcon(app.packageName) },
+                    checked = app.packageName in blocked,
+                    enabled = !saving,
+                    onCheckedChange = { checked ->
+                        saving = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    if (checked) {
+                                        db.insertOrReplace(
+                                            AppInfo::class.java,
+                                            AppInfo(app.packageName, app.label, true)
+                                        )
+                                    } else {
+                                        db.removeBlockedApps(listOf(app))
+                                    }
+                                    com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
+                                        com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
+                                        db.queryAllBlockedApps()
+                                    )
+                                }
+                                blocked = if (checked) blocked + app.packageName else blocked - app.packageName
+                                PrefSyncUtils.broadcastPreferences(context)
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                message = context.getString(R.string.save_failed, e.localizedMessage)
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    },
+                )
             )
         }
+    }
+    // 所有应用放在同一个分组里，避免每个应用之间留下整块卡片间距。
+    val groups = listOf(SettingsGroup(entries = entries))
+
+    SettingsScaffold(
+        title = stringResource(R.string.app_block_settings),
+        groups = groups,
+        bottomInnerPadding = 32.dp,
+        onBack = onBack,
+        isRefreshing = refreshing,
+        onRefresh = { refresh() },
+        header = {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                StyleTextField(
+                    search, { search = it },
+                    label = { Text(stringResource(R.string.search_app)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        actions = {
+            Box {
+                StyleIconButton(onClick = { systemMenuExpanded = true }) {
+                    Icon(
+                        Icons.Rounded.FilterList,
+                        stringResource(R.string.show_system_apps),
+                    )
+                }
+                DropdownMenu(
+                    expanded = systemMenuExpanded,
+                    onDismissRequest = { systemMenuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.show_system_apps)) },
+                        trailingIcon = {
+                            Switch(
+                                checked = showSystemApps,
+                                onCheckedChange = null,
+                            )
+                        },
+                        onClick = {
+                            showSystemApps = !showSystemApps
+                            systemMenuExpanded = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.only_disabled, blocked.size)) },
+                        trailingIcon = {
+                            Switch(
+                                checked = onlyBlocked,
+                                onCheckedChange = null,
+                            )
+                        },
+                        onClick = {
+                            onlyBlocked = !onlyBlocked
+                            systemMenuExpanded = false
+                        },
+                    )
+                }
+            }
+        },
+    )
+
+    message?.let { value ->
+        StyleDialog(
+            onDismissRequest = { message = null },
+            title = { Text(stringResource(R.string.notice)) },
+            text = { Text(value) },
+            confirmButton = {
+                StyleTextButton(onClick = { message = null }) { Text(stringResource(R.string.confirm)) }
+            }
+        )
     }
 }

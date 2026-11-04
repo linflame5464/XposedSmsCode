@@ -14,6 +14,8 @@ class ThemeActivity : StyledActivity() {
     companion object {
         @JvmStatic
         fun start(context: Context) {
+            if (context is com.linflame.xposedsmscode.ui.MainActivity &&
+                context.navigate(com.linflame.xposedsmscode.ui.navigation.Route.Theme)) return
             context.startActivity(Intent(context, ThemeActivity::class.java))
         }
     }
