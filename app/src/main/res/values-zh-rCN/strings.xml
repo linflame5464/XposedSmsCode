@@ -29,7 +29,6 @@
   <string name="pref_kill_me_title">结束进程</string>
   <string name="pref_kill_me_summary">验证码提取成功后结束本应用进程</string>
   <string name="app_block_settings">自动输入屏蔽设置</string>
-    <string name="load_more_apps">加载更多（剩余 %1$d 个应用）</string>
   <string name="pref_code_rules_title">验证码规则</string>
   <string name="revoke">撤回</string>
   <string name="import_rules">导入规则</string>

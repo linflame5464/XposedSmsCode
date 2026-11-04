@@ -2,31 +2,36 @@ package com.linflame.xposedsmscode.ui.block
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.AppCatalog
@@ -61,7 +66,6 @@ class AppBlockActivity : StyledActivity() {
     override fun Content() = AppBlockScreen { finish() }
 }
 
-private const val APP_LIST_PAGE_SIZE = 80
 
 @Composable
 fun AppBlockScreen(onBack: () -> Unit) {
@@ -77,7 +81,6 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var visibleLimit by rememberSaveable { mutableIntStateOf(APP_LIST_PAGE_SIZE) }
     val scope = rememberCoroutineScope()
     val db = remember { DBManager.get(context) }
 
@@ -122,84 +125,84 @@ fun AppBlockScreen(onBack: () -> Unit) {
         }
     }
 
-    val filteredApps = remember(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
-        apps.filter {
-            (!onlyBlocked || it.packageName in blocked) &&
-                    (showSystemApps || it.packageName !in systemApps) &&
-                    (it.label.contains(search, true) || it.packageName.contains(search, true))
-        }.sortedWith(
-            compareByDescending<AppInfo> { it.packageName in blocked }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
-                .thenBy { it.packageName }
-        )
-    }
+    var groupedApps by remember { mutableStateOf<List<Pair<Char, List<AppInfo>>>>(emptyList()) }
+    var listLoading by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    val collator = remember { java.text.Collator.getInstance(java.util.Locale.CHINA) }
 
-    LaunchedEffect(search, onlyBlocked, showSystemApps) {
-        visibleLimit = APP_LIST_PAGE_SIZE
-    }
-    val shownApps = filteredApps.take(visibleLimit)
-
-    val entries = buildList {
-        if (loading || refreshing || saving) {
-            add(SettingsEntry.Custom {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-            })
+    LaunchedEffect(apps, blocked, systemApps, search, onlyBlocked, showSystemApps) {
+        listLoading = true
+        // 轻微防抖，避免搜索时每个按键都闪烁一次转圈。
+        delay(120)
+        val startedAt = System.currentTimeMillis()
+        val result = withContext(Dispatchers.Default) {
+            apps.asSequence()
+                .filter {
+                    (!onlyBlocked || it.packageName in blocked) &&
+                            (showSystemApps || it.packageName !in systemApps) &&
+                            (it.label.contains(search, true) || it.packageName.contains(search, true))
+                }
+                .sortedWith(
+                    compareByDescending<AppInfo> { it.packageName in blocked }
+                        .thenComparator { a, b -> collator.compare(a.label, b.label) }
+                        .thenBy { it.packageName }
+                )
+                .groupBy { AppSections.of(it.label) }
+                .toList()
+                .sortedBy { AppSections.letters.indexOf(it.first) }
         }
-        shownApps.forEach { app ->
-            add(
-                SettingsEntry.Switch(
-                    title = app.label,
-                    summary = app.packageName,
-                    leadingContent = { PackageAppIcon(app.packageName) },
-                    checked = app.packageName in blocked,
-                    enabled = !saving,
-                    onCheckedChange = { checked ->
-                        saving = true
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    if (checked) {
-                                        db.insertOrReplace(
-                                            AppInfo::class.java,
-                                            AppInfo(app.packageName, app.label, true)
+        val elapsed = System.currentTimeMillis() - startedAt
+        if (elapsed < 260) delay(260 - elapsed)
+        groupedApps = result
+        listLoading = false
+    }
+
+    val groups = remember(groupedApps, blocked, saving) {
+        groupedApps.map { (letter, letterApps) ->
+            SettingsGroup(
+                title = letter.toString(),
+                entries = letterApps.map { app ->
+                    SettingsEntry.Switch(
+                        title = app.label,
+                        summary = app.packageName,
+                        leadingContent = { PackageAppIcon(app.packageName) },
+                        checked = app.packageName in blocked,
+                        enabled = !saving,
+                        onCheckedChange = { checked ->
+                            saving = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        if (checked) {
+                                            db.insertOrReplace(
+                                                AppInfo::class.java,
+                                                AppInfo(app.packageName, app.label, true)
+                                            )
+                                        } else {
+                                            db.removeBlockedApps(listOf(app))
+                                        }
+                                        com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
+                                            com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
+                                            db.queryAllBlockedApps()
                                         )
-                                    } else {
-                                        db.removeBlockedApps(listOf(app))
                                     }
-                                    com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
-                                        com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
-                                        db.queryAllBlockedApps()
-                                    )
+                                    blocked = if (checked) blocked + app.packageName else blocked - app.packageName
+                                    PrefSyncUtils.broadcastPreferences(context)
+                                } catch (e: Exception) {
+                                    if (e is CancellationException) throw e
+                                    message = context.getString(R.string.save_failed, e.localizedMessage)
+                                } finally {
+                                    saving = false
                                 }
-                                blocked = if (checked) blocked + app.packageName else blocked - app.packageName
-                                PrefSyncUtils.broadcastPreferences(context)
-                            } catch (e: Exception) {
-                                if (e is CancellationException) throw e
-                                message = context.getString(R.string.save_failed, e.localizedMessage)
-                            } finally {
-                                saving = false
                             }
-                        }
-                    },
-                )
-            )
-        }
-        if (filteredApps.size > shownApps.size) {
-            add(
-                SettingsEntry.Link(
-                    title = stringResource(
-                        R.string.load_more_apps,
-                        filteredApps.size - shownApps.size,
-                    ),
-                    icon = Icons.Rounded.ExpandMore,
-                    onClick = { visibleLimit += APP_LIST_PAGE_SIZE },
-                )
+                        },
+                    )
+                },
             )
         }
     }
-    // 所有应用放在同一个分组里，避免每个应用之间留下整块卡片间距。
-    val groups = listOf(SettingsGroup(entries = entries))
 
+    Box(Modifier.fillMaxSize()) {
     SettingsScaffold(
         title = stringResource(R.string.app_block_settings),
         groups = groups,
@@ -207,6 +210,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
         onBack = onBack,
         isRefreshing = refreshing,
         onRefresh = { refresh() },
+        listState = listState,
         header = {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 StyleTextField(
@@ -258,6 +262,30 @@ fun AppBlockScreen(onBack: () -> Unit) {
             }
         },
     )
+        if (listLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        } else if (groupedApps.isNotEmpty()) {
+            AlphabetIndexBar(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 2.dp),
+                available = groupedApps.mapTo(HashSet()) { it.first },
+                onSelect = { letter ->
+                    val index = groupedApps.indexOfFirst { it.first == letter }
+                    if (index >= 0) {
+                        scope.launch { listState.animateScrollToItem(1 + index * 2) }
+                    }
+                },
+            )
+        }
+    }
 
     message?.let { value ->
         StyleDialog(
@@ -271,4 +299,30 @@ fun AppBlockScreen(onBack: () -> Unit) {
     }
 }
 
+
+
+@Composable
+private fun AlphabetIndexBar(
+    available: Set<Char>,
+    onSelect: (Char) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AppSections.letters.forEach { letter ->
+            val enabled = letter in available
+            Text(
+                text = letter.toString(),
+                fontSize = 9.sp,
+                color = if (enabled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                modifier = Modifier
+                    .clickable(enabled = enabled) { onSelect(letter) }
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            )
+        }
+    }
+}
 

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -130,6 +132,7 @@ fun SettingsScaffold(
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
+    listState: LazyListState? = null,
 ) {
     when (com.linflame.xposedsmscode.ui.LocalUiMode.current) {
         com.linflame.xposedsmscode.ui.UiMode.Material -> SettingsScaffoldMaterial(
@@ -142,6 +145,7 @@ fun SettingsScaffold(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
             snackbarHostState = snackbarHostState,
+            listState = listState,
         )
 
         com.linflame.xposedsmscode.ui.UiMode.Miuix -> SettingsScaffoldMiuix(
@@ -153,6 +157,7 @@ fun SettingsScaffold(
             onBack = onBack,
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
+            listState = listState,
         )
     }
 }
@@ -169,7 +174,10 @@ private fun SettingsScaffoldMaterial(
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)?,
     snackbarHostState: SnackbarHostState?,
+    listState: LazyListState? = null,
 ) {
+    val defaultListState = rememberLazyListState()
+    val lazyState = listState ?: defaultListState
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ExpressiveScaffold(
         topBar = {
@@ -195,6 +203,7 @@ private fun SettingsScaffoldMaterial(
         val pullState = rememberMaterialPullToRefreshState()
         val content: @Composable (Modifier) -> Unit = { contentModifier ->
             LazyColumn(
+                state = lazyState,
                 modifier = contentModifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(bottom = 8.dp + bottomInnerPadding),
             ) {
@@ -202,6 +211,16 @@ private fun SettingsScaffoldMaterial(
                     item(key = "header") { headerContent() }
                 }
                 groups.forEachIndexed { index, group ->
+                    group.title?.let { groupTitle ->
+                        item(key = "title_$index") {
+                            Text(
+                                text = groupTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
+                            )
+                        }
+                    }
                     item(key = "group_$index") {
                         Spacer(Modifier.height(4.dp))
                         val items: List<@Composable () -> Unit> = group.entries.map { entry ->
@@ -291,7 +310,10 @@ private fun SettingsScaffoldMiuix(
     onBack: (() -> Unit)?,
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)?,
+    listState: LazyListState? = null,
 ) {
+    val defaultListState = rememberLazyListState()
+    val lazyState = listState ?: defaultListState
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
@@ -337,6 +359,7 @@ private fun SettingsScaffoldMiuix(
         val content: @Composable () -> Unit = {
             Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
                 LazyColumn(
+                state = lazyState,
                 modifier = Modifier
                     .fillMaxHeight()
                     .scrollEndHaptic()
@@ -350,6 +373,16 @@ private fun SettingsScaffoldMiuix(
                     item(key = "header") { headerContent() }
                 }
                 groups.forEachIndexed { index, group ->
+                    group.title?.let { groupTitle ->
+                        item(key = "title_$index") {
+                            Text(
+                                text = groupTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
+                            )
+                        }
+                    }
                     item(key = "group_$index") {
                         Card(
                             modifier = Modifier
@@ -457,5 +490,7 @@ private fun SettingsScaffoldMiuix(
         }
     }
 }
+
+
 
 
