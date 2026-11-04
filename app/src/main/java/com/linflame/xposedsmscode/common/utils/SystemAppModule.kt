@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 /**
  * 通过 root 将本应用安装为 Magisk/KernelSU 系统应用模块。
  *
- * 模块只写入 /data/adb/modules，重启后由 Magisk/KernelSU 做 system 挂载。
+ * 模块只写入 /data/adb/modules，重启后优先由 KernelSU 元模块/Magisk 挂载；无元模块时由自带脚本尝试挂载。
  * 不直接修改 /system，因此系统 OTA 不会破坏模块。
  */
 object SystemAppModule {
@@ -133,6 +133,7 @@ object SystemAppModule {
         val stagedApk = File(cacheDir, "xposedsmscode-system.apk")
         val propFile = File(cacheDir, "xposedsmscode-module.prop")
         val serviceFile = File(cacheDir, "xposedsmscode-service.sh")
+        val postFsDataFile = File(cacheDir, "xposedsmscode-post-fs-data.sh")
         val scriptFile = File(cacheDir, "xposedsmscode-install-module.sh")
         return try {
             // 先复制到缓存，避免模块已挂载时 rm -rf 后 sourceDir 失效。
@@ -140,6 +141,9 @@ object SystemAppModule {
             propFile.writeText(moduleProp())
             appContext.assets.open("systemapp/service.sh").use { input ->
                 serviceFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            appContext.assets.open("systemapp/post-fs-data.sh").use { input ->
+                postFsDataFile.outputStream().use { output -> input.copyTo(output) }
             }
 
             val script = """
@@ -153,10 +157,11 @@ object SystemAppModule {
                 cp ${shellQuote(stagedApk.absolutePath)} "${'$'}MODDIR/$APK_RELATIVE_PATH"
                 cp ${shellQuote(propFile.absolutePath)} "${'$'}MODDIR/module.prop"
                 cp ${shellQuote(serviceFile.absolutePath)} "${'$'}MODDIR/service.sh"
+                cp ${shellQuote(postFsDataFile.absolutePath)} "${'$'}MODDIR/post-fs-data.sh"
                 chown -R 0:0 "${'$'}MODDIR" 2>/dev/null || true
                 chmod -R 0755 "${'$'}MODDIR"
                 chmod 0644 "${'$'}MODDIR/module.prop" "${'$'}MODDIR/$APK_RELATIVE_PATH"
-                chmod 0755 "${'$'}MODDIR/service.sh"
+                chmod 0755 "${'$'}MODDIR/service.sh" "${'$'}MODDIR/post-fs-data.sh"
                 chcon -R u:object_r:system_file:s0 "${'$'}MODDIR/system" 2>/dev/null || true
                 echo INSTALL_OK
             """.trimIndent()
@@ -168,6 +173,7 @@ object SystemAppModule {
             stagedApk.delete()
             propFile.delete()
             serviceFile.delete()
+            postFsDataFile.delete()
             scriptFile.delete()
         }
     }
@@ -239,3 +245,4 @@ object SystemAppModule {
     private fun shellQuote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
 }
+

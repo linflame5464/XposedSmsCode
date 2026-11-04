@@ -5,6 +5,7 @@
 - 优化系统固化说明，补充后台保活设置
 - 由本应用通知增加电池优化白名单与固化提醒
 - 开启由本应用通知时禁用“结束进程”
+- 适配 KernelSU 元模块：优先由元模块挂载，缺失时尝试自带挂载
 
 ### English
 
@@ -155,6 +156,7 @@
 - Restored pull-to-refresh on secondary screens and added haptic feedback on both styles
 - Added a changelog section to update prompts and update-check dialogs
 - Removed redundant code, empty directories and unused resources
+
 
 
 
