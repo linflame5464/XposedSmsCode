@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -924,17 +925,22 @@ private fun AppIconPickerDialog(
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val apps by produceState(initialValue = emptyList<AppIconChoice>()) {
-        value = withContext(Dispatchers.IO) {
-            AppCatalog.load(context)
-                .asSequence()
-                .filter { it.isLaunchable && it.hasCode && !it.isXposedModule }
-                .map { AppIconChoice(it.packageName, it.label.trim()) }
-                .filter { it.label.isNotEmpty() }
-                .distinctBy { it.packageName }
-                .sortedBy { it.label.lowercase() }
-                .toList()
-        }
+    var showXposed by rememberSaveable { mutableStateOf(false) }
+    val catalog by produceState(initialValue = emptyList<AppCatalog.Entry>()) {
+        value = withContext(Dispatchers.IO) { AppCatalog.load(context) }
+    }
+    val apps = remember(catalog, showXposed) {
+        catalog.asSequence()
+            .filter {
+                it.hasCode &&
+                        (it.isLaunchable || (showXposed && it.isXposedModule)) &&
+                        (showXposed || !it.isXposedModule)
+            }
+            .map { AppIconChoice(it.packageName, it.label.trim()) }
+            .filter { it.label.isNotEmpty() }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+            .toList()
     }
     val filteredApps = remember(apps, query, seedQuery) {
         val typed = query.trim()
@@ -986,6 +992,17 @@ private fun AppIconPickerDialog(
                 )
                 StyleTextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.record_edit_icon_default))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.show_xposed_modules),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(checked = showXposed, onCheckedChange = { showXposed = it })
                 }
                 LazyColumn(
                     modifier = Modifier
@@ -1074,5 +1091,6 @@ internal fun SmsMsg.senderLabel(): String {
 internal fun SmsMsg.codeLabel(): String = smsCode?.takeIf { it.isNotBlank() } ?: "—"
 
 internal fun SmsMsg.hasBody(): Boolean = !body.isNullOrBlank()
+
 
 
