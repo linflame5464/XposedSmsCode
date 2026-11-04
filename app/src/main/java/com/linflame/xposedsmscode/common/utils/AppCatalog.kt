@@ -66,11 +66,14 @@ object AppCatalog {
                                             meta.containsKey("xposedminversion") ||
                                             meta.containsKey("xposeddescription")
                                     )
-                            if (!xposed && !isLaunchable && hasCode && !system) {
-                                // 新版 LSPosed 模块可能只用 assets/xposed_init 声明，不再写 meta-data。
+                            if (!xposed && !system && hasCode) {
+                                // 新版 LSPosed/libxposed 模块把声明放在 APK 的 META-INF/xposed 下，
+                                // 旧式模块放在 assets/xposed_init，manifest 里可能完全没有 meta-data。
                                 xposed = runCatching {
                                     ZipFile(File(info.publicSourceDir)).use { zip ->
-                                        zip.getEntry("assets/xposed_init") != null
+                                        zip.getEntry("META-INF/xposed/module.prop") != null ||
+                                                zip.getEntry("META-INF/xposed/java_init.list") != null ||
+                                                zip.getEntry("assets/xposed_init") != null
                                     }
                                 }.getOrDefault(false)
                             }
@@ -118,5 +121,6 @@ object AppCatalog {
     private const val SYSTEM_FLAGS =
         ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
 }
+
 
 
