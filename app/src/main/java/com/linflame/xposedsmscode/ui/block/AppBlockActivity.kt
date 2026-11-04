@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
@@ -91,6 +94,8 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var searchDialog by remember { mutableStateOf(false) }
+    var previewLetter by remember { mutableStateOf<Char?>(null) }
+    var previewTick by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val db = remember { DBManager.get(context) }
 
@@ -138,6 +143,12 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var groupedApps by remember { mutableStateOf<List<Pair<Char, List<AppInfo>>>>(emptyList()) }
     var listLoading by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
+    LaunchedEffect(previewTick) {
+        if (previewLetter != null) {
+            delay(700)
+            previewLetter = null
+        }
+    }
     val collapsed by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8
@@ -305,6 +316,8 @@ fun AppBlockScreen(onBack: () -> Unit) {
                     .padding(end = 20.dp),
                 available = groupedApps.mapTo(HashSet()) { it.first },
                 onSelect = { letter ->
+                    previewLetter = letter
+                    previewTick++
                     val index = groupedApps.indexOfFirst { it.first == letter }
                     if (index >= 0) {
                         scope.launch {
@@ -315,12 +328,34 @@ fun AppBlockScreen(onBack: () -> Unit) {
                 },
             )
         }
+        previewLetter?.let { letter ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.18f)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(116.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.96f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = letter.toString(),
+                    fontSize = 54.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
     }
 
     if (searchDialog) {
         StyleDialog(
             onDismissRequest = { searchDialog = false },
-            title = { Text(stringResource(R.string.search_app)) },
+            title = { Text(stringResource(R.string.search_title)) },
             text = {
                 StyleTextField(
                     search, { search = it },
@@ -406,6 +441,7 @@ private fun AlphabetIndexBar(
         }
     }
 }
+
 
 
 
