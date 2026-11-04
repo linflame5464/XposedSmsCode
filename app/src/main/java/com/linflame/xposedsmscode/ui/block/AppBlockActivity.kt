@@ -33,7 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -148,8 +148,10 @@ fun AppBlockScreen(onBack: () -> Unit) {
 
     var groupedApps by remember { mutableStateOf<List<Pair<Char, List<AppInfo>>>>(emptyList()) }
     var pinnedApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
+    var didInitialScroll by remember { mutableStateOf(false) }
     var listLoading by remember { mutableStateOf(true) }
-    val listState = rememberLazyListState()
+    // 不使用 rememberSaveable 的列表状态，避免重新进入时恢复上次滚动位置。
+    val listState = remember { LazyListState() }
     LaunchedEffect(previewTick) {
         if (previewLetter != null) {
             delay(700)
@@ -241,6 +243,13 @@ fun AppBlockScreen(onBack: () -> Unit) {
         }
     }
     val indexOffset = if (pinnedApps.isNotEmpty()) 2 else 0
+
+    LaunchedEffect(pinnedApps, groupedApps) {
+        if (!didInitialScroll && (pinnedApps.isNotEmpty() || groupedApps.isNotEmpty())) {
+            listState.scrollToItem(0)
+            didInitialScroll = true
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     SettingsScaffold(
         title = stringResource(R.string.app_block_settings),
@@ -449,6 +458,9 @@ private fun AlphabetIndexBar(
         }
     }
 }
+
+
+
 
 
 
