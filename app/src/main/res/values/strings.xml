@@ -251,6 +251,11 @@
   <string name="refresh_complete">Refresh complete</string>
   <string name="system_app_title">System app mode</string>
   <string name="system_app_summary">Lifts some background restrictions (root required)</string>
+    <string name="system_app_meta_missing">Module installed, but no KernelSU meta module detected; it will not be mounted after reboot.</string>
+    <string name="system_app_meta_title">KernelSU meta module required</string>
+    <string name="system_app_meta_summary">KernelSU needs a meta module such as meta-overlayfs to mount the system app. Without it, the module is written but will not take effect.</string>
+    <string name="system_app_meta_continue">Install anyway</string>
+    <string name="system_app_meta_cancel">Cancel</string>
   <string name="system_app_installed">Takes effect after reboot</string>
   <string name="system_app_active">Active</string>
   <string name="system_app_checking">Checking root and module status…</string>

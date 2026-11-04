@@ -79,6 +79,7 @@ fun SettingsScreen(
     var systemBusy by remember { mutableStateOf(false) }
     var systemError by remember { mutableStateOf<String?>(null) }
     var systemRebootPrompt by remember { mutableStateOf<Boolean?>(null) }
+    var systemNeedMeta by remember { mutableStateOf(false) }
 
     suspend fun refreshSystemStatus() {
         systemStatus = withContext(Dispatchers.IO) { SystemAppModule.queryStatus(context) }
@@ -97,11 +98,38 @@ fun SettingsScreen(
         )
         systemStatus == null -> stringResource(R.string.system_app_checking)
         !systemRootAvailable -> stringResource(R.string.system_app_summary)
+        systemInstalled && systemStatus?.metaModuleAvailable == false ->
+            stringResource(R.string.system_app_meta_missing)
         systemInstalled -> stringResource(
             if (systemStatus?.active == true) R.string.system_app_active
             else R.string.system_app_installed
         )
         else -> stringResource(R.string.system_app_summary)
+    }
+
+    fun changeSystemModule(enable: Boolean) {
+        if (systemBusy) return
+        systemBusy = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                if (enable) SystemAppModule.install(context)
+                else SystemAppModule.uninstall()
+            }
+            systemBusy = false
+            result.fold(
+                onSuccess = {
+                    refreshSystemStatus()
+                    systemRebootPrompt = enable
+                },
+                onFailure = { throwable ->
+                    systemError = context.getString(
+                        if (enable) R.string.system_app_install_failed
+                        else R.string.system_app_remove_failed,
+                        throwable.localizedMessage ?: "unknown",
+                    )
+                },
+            )
+        }
     }
 
     fun setUiMode(mode: UiMode) {
@@ -168,28 +196,10 @@ fun SettingsScreen(
                         checked = systemInstalled,
                         enabled = systemStatus != null && systemRootAvailable && !systemBusy,
                         onCheckedChange = { enable ->
-                            if (!systemBusy) {
-                                systemBusy = true
-                                scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        if (enable) SystemAppModule.install(context)
-                                        else SystemAppModule.uninstall()
-                                    }
-                                    systemBusy = false
-                                    result.fold(
-                                        onSuccess = {
-                                            refreshSystemStatus()
-                                            systemRebootPrompt = enable
-                                        },
-                                        onFailure = { throwable ->
-                                            systemError = context.getString(
-                                                if (enable) R.string.system_app_install_failed
-                                                else R.string.system_app_remove_failed,
-                                                throwable.localizedMessage ?: "unknown",
-                                            )
-                                        },
-                                    )
-                                }
+                            if (enable && systemStatus?.metaModuleAvailable == false) {
+                                systemNeedMeta = true
+                            } else {
+                                changeSystemModule(enable)
                             }
                         },
                     ),
@@ -298,6 +308,27 @@ fun SettingsScreen(
             confirmButton = {
                 StyleTextButton(onClick = { systemError = null }) {
                     Text(stringResource(R.string.confirm))
+                }
+            },
+        )
+    }
+
+    if (systemNeedMeta) {
+        StyleDialog(
+            onDismissRequest = { systemNeedMeta = false },
+            title = { Text(stringResource(R.string.system_app_meta_title)) },
+            text = { Text(stringResource(R.string.system_app_meta_summary)) },
+            confirmButton = {
+                StyleTextButton(onClick = {
+                    systemNeedMeta = false
+                    changeSystemModule(true)
+                }) {
+                    Text(stringResource(R.string.system_app_meta_continue))
+                }
+            },
+            dismissButton = {
+                StyleTextButton(onClick = { systemNeedMeta = false }) {
+                    Text(stringResource(R.string.system_app_meta_cancel))
                 }
             },
         )

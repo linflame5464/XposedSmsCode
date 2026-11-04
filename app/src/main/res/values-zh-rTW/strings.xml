@@ -250,6 +250,11 @@
   <string name="refresh_complete">重新整理完成</string>
   <string name="system_app_title">固化系統應用</string>
   <string name="system_app_summary">解除部分後台限制（需要 root）</string>
+    <string name="system_app_meta_missing">已安裝模組，但未偵測到 KernelSU 元模組，重新啟動後不會掛載。</string>
+    <string name="system_app_meta_title">需要 KernelSU 元模組</string>
+    <string name="system_app_meta_summary">KernelSU 需要安裝元模組（如 meta-overlayfs）才能掛載系統應用程式。未安裝元模組時，模組會寫入但不會生效。</string>
+    <string name="system_app_meta_continue">仍然安裝</string>
+    <string name="system_app_meta_cancel">取消</string>
   <string name="system_app_installed">重新啟動後生效</string>
   <string name="system_app_active">已生效</string>
   <string name="system_app_checking">正在檢查 root 和模組狀態…</string>
