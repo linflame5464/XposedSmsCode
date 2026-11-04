@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.Uri;
 
 import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.data.db.DBManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -27,11 +28,16 @@ public final class AllDataBackup {
     public static boolean exportAll(Context context, Uri target) {
         File settings = new File(context.getCacheDir(), "settings-export.json");
         File records = new File(context.getCacheDir(), "records-export.json");
+        File rules = new File(context.getCacheDir(), "rules-export.json");
         try {
             if (!SettingsBackup.exportSettings(context, Uri.fromFile(settings))) return false;
             if (!CodeRecordsBackup.exportRecords(context, Uri.fromFile(records))) return false;
+            try (RuleExporter exporter = new RuleExporter(rules)) {
+                exporter.doExport(DBManager.get(context).queryAllSmsCodeRules());
+            }
             JSONObject settingsJson = new JSONObject(readFile(settings));
             JSONObject recordsJson = new JSONObject(readFile(records));
+            JSONObject rulesJson = new JSONObject(readFile(rules));
             JSONObject all = new JSONObject();
             all.put(BackupConst.KEY_VERSION, BackupConst.BACKUP_VERSION);
             all.put(BackupConst.KEY_SETTINGS, settingsJson.optJSONObject(BackupConst.KEY_SETTINGS));
@@ -40,6 +46,7 @@ public final class AllDataBackup {
             JSONArray blockedApps = settingsJson.optJSONArray(BackupConst.KEY_BLOCKED_APPS);
             if (blockedApps != null) all.put(BackupConst.KEY_BLOCKED_APPS, blockedApps);
             all.put(BackupConst.KEY_RECORDS, recordsJson.optJSONArray(BackupConst.KEY_RECORDS));
+            all.put(BackupConst.KEY_RULES, rulesJson.optJSONArray(BackupConst.KEY_RULES));
             try (OutputStream out = context.getContentResolver().openOutputStream(target)) {
                 if (out == null) return false;
                 out.write(all.toString(2).getBytes(StandardCharsets.UTF_8));
@@ -51,12 +58,14 @@ public final class AllDataBackup {
         } finally {
             settings.delete();
             records.delete();
+            rules.delete();
         }
     }
 
     public static int importAll(Context context, Uri source) {
         File settings = new File(context.getCacheDir(), "settings-import.json");
         File records = new File(context.getCacheDir(), "records-import.json");
+        File rules = new File(context.getCacheDir(), "rules-import.json");
         try {
             JSONObject all = new JSONObject(readUri(context, source));
             JSONObject settingsWrapper = new JSONObject();
@@ -77,6 +86,16 @@ public final class AllDataBackup {
             recordsWrapper.put(BackupConst.KEY_RECORDS, array != null ? array : new JSONArray());
             writeFile(settings, settingsWrapper.toString());
             writeFile(records, recordsWrapper.toString());
+            JSONArray rulesArray = all.optJSONArray(BackupConst.KEY_RULES);
+            if (rulesArray != null) {
+                JSONObject rulesWrapper = new JSONObject();
+                rulesWrapper.put(BackupConst.KEY_VERSION, BackupConst.BACKUP_VERSION);
+                rulesWrapper.put(BackupConst.KEY_RULES, rulesArray);
+                writeFile(rules, rulesWrapper.toString());
+                try (RuleImporter importer = new RuleImporter(rules)) {
+                    importer.doImport(context, true);
+                }
+            }
             int settingsCount = SettingsBackup.importSettings(context, Uri.fromFile(settings));
             int recordsCount = CodeRecordsBackup.importRecords(context, Uri.fromFile(records));
             if (settingsCount < 0 || recordsCount < 0) return -1;
@@ -87,6 +106,7 @@ public final class AllDataBackup {
         } finally {
             settings.delete();
             records.delete();
+            rules.delete();
         }
     }
 
@@ -143,4 +163,5 @@ public final class AllDataBackup {
         }
     }
 }
+
 
