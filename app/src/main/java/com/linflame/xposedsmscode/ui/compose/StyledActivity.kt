@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import com.linflame.xposedsmscode.common.constant.PrefConst
 import com.linflame.xposedsmscode.ui.LocalUiMode
+import com.linflame.xposedsmscode.ui.navigation.BackGestureSettings
 import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.theme.KernelSUTheme
 import com.linflame.xposedsmscode.ui.theme.LocalColorMode
@@ -49,6 +50,12 @@ abstract class StyledActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyRecentsVisibility()
+        // 每次回到前台都重新应用一次预测性返回开关，避免系统状态偶发失效。
+        val prefs = getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+        BackGestureSettings.setPredictiveBack(
+            applicationInfo,
+            prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, true),
+        )
     }
 
     /**
@@ -163,3 +170,4 @@ abstract class StyledActivity : AppCompatActivity() {
     @Composable
     abstract fun Content()
 }
+
