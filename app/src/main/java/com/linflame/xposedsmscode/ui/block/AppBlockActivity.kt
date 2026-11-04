@@ -88,7 +88,6 @@ fun AppBlockScreen(onBack: () -> Unit) {
     var onlyBlocked by rememberSaveable { mutableStateOf(false) }
     var showSystemApps by rememberSaveable { mutableStateOf(false) }
     var showXposedModules by rememberSaveable { mutableStateOf(false) }
-    var showNonLaunchable by rememberSaveable { mutableStateOf(false) }
     var launchableApps by remember { mutableStateOf<Set<String>>(emptySet()) }
     var xposedApps by remember { mutableStateOf<Set<String>>(emptySet()) }
     var noCodeApps by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -148,6 +147,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
     }
 
     var groupedApps by remember { mutableStateOf<List<Pair<Char, List<AppInfo>>>>(emptyList()) }
+    var pinnedApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var listLoading by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
     LaunchedEffect(previewTick) {
@@ -158,84 +158,87 @@ fun AppBlockScreen(onBack: () -> Unit) {
     }
     val collator = remember { java.text.Collator.getInstance(java.util.Locale.CHINA) }
 
-    LaunchedEffect(apps, blocked, systemApps, search, onlyBlocked, showSystemApps, showXposedModules, showNonLaunchable) {
+    LaunchedEffect(apps, blocked, systemApps, search, onlyBlocked, showSystemApps, showXposedModules) {
         listLoading = true
         // 轻微防抖，避免搜索时每个按键都闪烁一次转圈。
         delay(120)
         val startedAt = System.currentTimeMillis()
         val result = withContext(Dispatchers.Default) {
-            apps.asSequence()
+            val filtered = apps.asSequence()
                 .filter {
                     val pinned = it.packageName in blocked
-                    (!onlyBlocked || pinned) &&
-                            (showSystemApps || it.packageName !in systemApps) &&
+                    (if (onlyBlocked) pinned else true) &&
                             (pinned ||
-                                    ((showNonLaunchable || it.packageName in launchableApps) &&
-                                            (showNonLaunchable || it.packageName !in noCodeApps) &&
+                                    ((showSystemApps || it.packageName !in systemApps) &&
+                                            it.packageName in launchableApps &&
+                                            it.packageName !in noCodeApps &&
                                             (showXposedModules || it.packageName !in xposedApps))) &&
                             (it.label.contains(search, true) || it.packageName.contains(search, true))
                 }
-                .sortedWith(
-                    compareByDescending<AppInfo> { it.packageName in blocked }
-                        .thenComparator { a, b -> collator.compare(a.label, b.label) }
-                        .thenBy { it.packageName }
-                )
+                .sortedWith(compareBy<AppInfo> { it.label }.thenBy { it.packageName })
+                .toList()
+            val pinned = filtered.filter { it.packageName in blocked }
+            val letters = filtered.filter { it.packageName !in blocked }
                 .groupBy { AppSections.of(it.label) }
                 .toList()
                 .sortedBy { AppSections.letters.indexOf(it.first) }
+            Pair(pinned, letters)
         }
         val elapsed = System.currentTimeMillis() - startedAt
         if (elapsed < 260) delay(260 - elapsed)
-        groupedApps = result
+        pinnedApps = result.first
+        groupedApps = result.second
         listLoading = false
     }
+    val selectedTitle = stringResource(R.string.selected_apps)
+    fun appEntry(app: AppInfo): SettingsEntry = SettingsEntry.Switch(
+        title = app.label,
+        summary = app.packageName,
+        leadingContent = { PackageAppIcon(app.packageName) },
+        endPadding = 18.dp,
+        checked = app.packageName in blocked,
+        enabled = !saving,
+        onCheckedChange = { checked ->
+            saving = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        if (checked) {
+                            db.insertOrReplace(
+                                AppInfo::class.java,
+                                AppInfo(app.packageName, app.label, true)
+                            )
+                        } else {
+                            db.removeBlockedApps(listOf(app))
+                        }
+                        com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
+                            com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
+                            db.queryAllBlockedApps()
+                        )
+                    }
+                    blocked = if (checked) blocked + app.packageName else blocked - app.packageName
+                    PrefSyncUtils.broadcastPreferences(context)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    message = context.getString(R.string.save_failed, e.localizedMessage)
+                } finally {
+                    saving = false
+                }
+            }
+        },
+    )
 
-    val groups = remember(groupedApps, blocked, saving) {
-        groupedApps.map { (letter, letterApps) ->
-            SettingsGroup(
-                title = letter.toString(),
-                entries = letterApps.map { app ->
-                    SettingsEntry.Switch(
-                        title = app.label,
-                        summary = app.packageName,
-                        leadingContent = { PackageAppIcon(app.packageName) },
-                        endPadding = 18.dp,
-                        checked = app.packageName in blocked,
-                        enabled = !saving,
-                        onCheckedChange = { checked ->
-                            saving = true
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) {
-                                        if (checked) {
-                                            db.insertOrReplace(
-                                                AppInfo::class.java,
-                                                AppInfo(app.packageName, app.label, true)
-                                            )
-                                        } else {
-                                            db.removeBlockedApps(listOf(app))
-                                        }
-                                        com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
-                                            com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
-                                            db.queryAllBlockedApps()
-                                        )
-                                    }
-                                    blocked = if (checked) blocked + app.packageName else blocked - app.packageName
-                                    PrefSyncUtils.broadcastPreferences(context)
-                                } catch (e: Exception) {
-                                    if (e is CancellationException) throw e
-                                    message = context.getString(R.string.save_failed, e.localizedMessage)
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        },
-                    )
-                },
-            )
+    val groups = remember(pinnedApps, groupedApps, blocked, saving, selectedTitle) {
+        buildList {
+            if (pinnedApps.isNotEmpty()) {
+                add(SettingsGroup(title = selectedTitle, entries = pinnedApps.map { appEntry(it) }))
+            }
+            groupedApps.forEach { (letter, letterApps) ->
+                add(SettingsGroup(title = letter.toString(), entries = letterApps.map { appEntry(it) }))
+            }
         }
     }
-
+    val indexOffset = if (pinnedApps.isNotEmpty()) 2 else 0
     Box(Modifier.fillMaxSize()) {
     SettingsScaffold(
         title = stringResource(R.string.app_block_settings),
@@ -299,16 +302,6 @@ fun AppBlockScreen(onBack: () -> Unit) {
                             systemMenuExpanded = false
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.show_non_launchable)) },
-                        trailingIcon = {
-                            Switch(checked = showNonLaunchable, onCheckedChange = null)
-                        },
-                        onClick = {
-                            showNonLaunchable = !showNonLaunchable
-                            systemMenuExpanded = false
-                        },
-                    )
                 }
             }
         },
@@ -335,7 +328,7 @@ fun AppBlockScreen(onBack: () -> Unit) {
                     val index = groupedApps.indexOfFirst { it.first == letter }
                     if (index >= 0) {
                         scope.launch {
-                            listState.scrollToItem(index * 2)
+                            listState.scrollToItem(indexOffset + index * 2)
                         }
                     }
                 },
@@ -454,6 +447,9 @@ private fun AlphabetIndexBar(
         }
     }
 }
+
+
+
 
 
 

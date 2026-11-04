@@ -282,7 +282,7 @@
   <string name="rule_example_bilibili_summary">符合「【嗶哩嗶哩】驗證碼 583711」</string>
   <string name="show_system_apps">系統應用</string>
     <string name="show_xposed_modules">顯示 Xposed 模組</string>
-    <string name="show_non_launchable">顯示不可啟動元件</string>
+    <string name="selected_apps">已選擇</string>
   <string name="record_search_label">搜尋驗證碼、簡訊或應用程式</string>
   <string name="record_filter_all_apps">全部應用程式</string>
   <string name="record_filter_all_sims">全部卡</string>
