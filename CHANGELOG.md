@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.9
+
+- 优化悬浮底栏文字着色
+- 增加悬浮底栏仅图标模式
+
+### English
+
+- Improved floating bottom-bar label coloring
+- Added an icons-only floating bottom-bar mode
+
 ## 3.8
 
 - 优化系统固化说明，补充后台保活设置
@@ -156,6 +166,7 @@
 - Restored pull-to-refresh on secondary screens and added haptic feedback on both styles
 - Added a changelog section to update prompts and update-check dialogs
 - Removed redundant code, empty directories and unused resources
+
 
 
 

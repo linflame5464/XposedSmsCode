@@ -523,7 +523,3 @@ fun FloatingBottomBar(
     }
 }
 
-
-
-
-

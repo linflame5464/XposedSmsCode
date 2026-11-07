@@ -649,27 +649,31 @@ private fun ThemeScreenMiuix(state: ThemeUiState, actions: ThemeActions) {
                             checked = state.floating,
                             onCheckedChange = actions.onSetFloating,
                         )
-                        val barModes = listOf(
-                            PrefConst.BOTTOM_BAR_MODE_ICONS,
-                            PrefConst.BOTTOM_BAR_MODE_LABELS,
-                        )
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.bottom_bar_mode_title),
-                            items = listOf(
-                                stringResource(R.string.bottom_bar_mode_icons),
-                                stringResource(R.string.bottom_bar_mode_labels),
-                            ),
-                            startAction = {
-                                MiuixIcon(
-                                    Icons.Rounded.CallToAction,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = stringResource(R.string.bottom_bar_mode_title),
-                                    tint = colorScheme.onBackground,
+                        AnimatedVisibility(visible = state.floating) {
+                            Column {
+                                val barModes = listOf(
+                                    PrefConst.BOTTOM_BAR_MODE_ICONS,
+                                    PrefConst.BOTTOM_BAR_MODE_LABELS,
                                 )
-                            },
-                            selectedIndex = barModes.indexOf(state.barMode).coerceAtLeast(0),
-                            onSelectedIndexChange = { actions.onSetBarMode(barModes[it]) },
-                        )
+                                OverlayDropdownPreference(
+                                    title = stringResource(R.string.bottom_bar_mode_title),
+                                    items = listOf(
+                                        stringResource(R.string.bottom_bar_mode_icons),
+                                        stringResource(R.string.bottom_bar_mode_labels),
+                                    ),
+                                    startAction = {
+                                        MiuixIcon(
+                                            Icons.Rounded.CallToAction,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                            contentDescription = stringResource(R.string.bottom_bar_mode_title),
+                                            tint = colorScheme.onBackground,
+                                        )
+                                    },
+                                    selectedIndex = barModes.indexOf(state.barMode).coerceAtLeast(0),
+                                    onSelectedIndexChange = { actions.onSetBarMode(barModes[it]) },
+                                )
+                            }
+                        }
                         AnimatedVisibility(visible = state.floating && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             SwitchPreference(
                                 title = stringResource(R.string.settings_enable_glass),
@@ -1195,7 +1199,4 @@ private fun ThemePreviewCardMiuix(
         }
     }
 }
-
-
-
 

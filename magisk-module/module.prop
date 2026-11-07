@@ -1,6 +1,6 @@
 id=xposedsmscode_system
 name=XposedSmsCode System
-version=3.8
-versionCode=38
+version=3.9
+versionCode=39
 author=linflame
 description=将 XposedSmsCode 固化为系统应用，解除部分后台限制。
