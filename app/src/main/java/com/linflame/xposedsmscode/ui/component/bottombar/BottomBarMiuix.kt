@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -37,9 +38,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.common.constant.PrefConst
 import com.linflame.xposedsmscode.ui.component.FloatingBottomBar
 import com.linflame.xposedsmscode.ui.component.FloatingBottomBarItem
 import com.linflame.xposedsmscode.ui.component.LocalFloatingBottomBarTabWidthPx
+import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.linflame.xposedsmscode.ui.util.BlurredBar
@@ -58,6 +61,13 @@ fun BottomBarMiuix(
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
+    val barMode = LocalBottomBarMode.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val showLabels = when (barMode) {
+        PrefConst.BOTTOM_BAR_MODE_LABELS -> true
+        PrefConst.BOTTOM_BAR_MODE_AUTO -> screenWidthDp >= 600
+        else -> false
+    }
 
     val items = BottomBarDestination.entries.mapIndexed { index, destination ->
         NavigationItem(
@@ -81,6 +91,7 @@ fun BottomBarMiuix(
     val normalFontSize = remember(labels, normalLabelWidthPx, normalLabelStyle) {
         uniformBottomBarFontSize(labels, normalLabelWidthPx, normalLabelStyle, measurer)
     }
+
     if (!enableFloatingBottomBar) {
         BlurredBar(blurBackdrop) {
             Column(
@@ -89,43 +100,79 @@ fun BottomBarMiuix(
                     .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .navigationBarsPadding()
             ) {
-                Row(
-                    Modifier.fillMaxWidth().height(64.dp)
-                        .padding(horizontal = 20.dp)
-                        .selectableGroup(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items.forEachIndexed { index, item ->
-                        val selected = mainState.selectedPage == index
-                        val itemColor = if (selected) MiuixTheme.colorScheme.onBackground
-                        else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        val interaction = remember { MutableInteractionSource() }
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight()
-                                .selectable(
-                                    selected = selected,
-                                    interactionSource = interaction,
-                                    indication = null,
-                                    role = Role.Tab,
-                                    onClick = { mainState.animateToPage(index) }
+                if (showLabels) {
+                    Row(
+                        Modifier.fillMaxWidth().height(64.dp)
+                            .padding(horizontal = 20.dp)
+                            .selectableGroup(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items.forEachIndexed { index, item ->
+                            val selected = mainState.selectedPage == index
+                            val itemColor = if (selected) MiuixTheme.colorScheme.onBackground
+                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            val interaction = remember { MutableInteractionSource() }
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight()
+                                    .selectable(
+                                        selected = selected,
+                                        interactionSource = interaction,
+                                        indication = null,
+                                        role = Role.Tab,
+                                        onClick = { mainState.animateToPage(index) }
+                                    )
+                                    .testTag("nav_$index"),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    modifier = Modifier.size(24.dp),
+                                    tint = itemColor
                                 )
-                                .testTag("nav_$index"),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label,
-                                modifier = Modifier.size(24.dp),
-                                tint = itemColor
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            AutoSizeBottomBarLabel(
-                                text = item.label,
-                                style = normalLabelStyle.copy(color = itemColor),
-                                modifier = Modifier.padding(horizontal = 2.dp),
-                                fontSizeOverride = normalFontSize,
-                            )
+                                Spacer(Modifier.height(2.dp))
+                                AutoSizeBottomBarLabel(
+                                    text = item.label,
+                                    style = normalLabelStyle.copy(color = itemColor),
+                                    modifier = Modifier.padding(horizontal = 2.dp),
+                                    fontSizeOverride = normalFontSize,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().height(56.dp)
+                            .padding(horizontal = 24.dp)
+                            .selectableGroup(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        items.forEachIndexed { index, item ->
+                            val selected = mainState.selectedPage == index
+                            val itemColor = if (selected) MiuixTheme.colorScheme.onBackground
+                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            val interaction = remember { MutableInteractionSource() }
+                            Box(
+                                Modifier.weight(1f).fillMaxHeight()
+                                    .selectable(
+                                        selected = selected,
+                                        interactionSource = interaction,
+                                        indication = null,
+                                        role = Role.Tab,
+                                        onClick = { mainState.animateToPage(index) }
+                                    )
+                                    .testTag("nav_$index"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    modifier = Modifier.size(24.dp),
+                                    tint = itemColor,
+                                )
+                            }
                         }
                     }
                 }
@@ -139,56 +186,65 @@ fun BottomBarMiuix(
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.Center,
         ) {
-            FloatingBottomBar(
-                modifier = modifier
-                    .pointerInput(Unit) {
-                        detectTapGestures { }
-                    }
-                    .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
-                selectedIndex = mainState.selectedPage,
-                onSelected = { mainState.animateToPage(it) },
-                backdrop = backdrop,
-                tabsCount = items.size,
-                isBlurEnabled = enableFloatingBottomBarBlur,
-            ) { activateTab ->
-                items.forEachIndexed { index, item ->
-                FloatingBottomBarItem(
-                    selected = mainState.selectedPage == index,
-                    onClick = {
-                        activateTab(index)
-                    },
-                    modifier = Modifier.defaultMinSize(minWidth = 64.dp)
-                ) {
-                    val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
-                    val floatingLabelWidthPx = with(density) {
-                        if (tabWidthPx > 0f) {
-                            (tabWidthPx.toDp() - 6.dp).roundToPx()
-                        } else {
-                            0
+            if (showLabels) {
+                FloatingBottomBar(
+                    modifier = modifier
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+                    selectedIndex = mainState.selectedPage,
+                    onSelected = { mainState.animateToPage(it) },
+                    backdrop = backdrop,
+                    tabsCount = items.size,
+                    isBlurEnabled = enableFloatingBottomBarBlur,
+                ) { activateTab ->
+                    items.forEachIndexed { index, item ->
+                        FloatingBottomBarItem(
+                            selected = mainState.selectedPage == index,
+                            onClick = { activateTab(index) },
+                            modifier = Modifier.defaultMinSize(minWidth = 64.dp)
+                        ) {
+                            val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
+                            val floatingLabelWidthPx = with(density) {
+                                if (tabWidthPx > 0f) {
+                                    (tabWidthPx.toDp() - 6.dp).roundToPx()
+                                } else {
+                                    0
+                                }
+                            }
+                            val floatingFontSize = remember(labels, floatingLabelWidthPx, normalLabelStyle) {
+                                uniformBottomBarFontSize(
+                                    labels,
+                                    floatingLabelWidthPx,
+                                    normalLabelStyle,
+                                    measurer,
+                                )
+                            }
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            AutoSizeBottomBarLabel(
+                                text = item.label,
+                                style = normalLabelStyle.copy(color = MiuixTheme.colorScheme.onSurface),
+                                modifier = Modifier.padding(horizontal = 2.dp),
+                                fontSizeOverride = floatingFontSize,
+                            )
                         }
                     }
-                    val floatingFontSize = remember(labels, floatingLabelWidthPx, normalLabelStyle) {
-                        uniformBottomBarFontSize(
-                            labels,
-                            floatingLabelWidthPx,
-                            normalLabelStyle,
-                            measurer,
-                        )
-                    }
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    AutoSizeBottomBarLabel(
-                        text = item.label,
-                        style = normalLabelStyle.copy(color = MiuixTheme.colorScheme.onSurface),
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                        fontSizeOverride = floatingFontSize,
-                    )
                 }
+            } else {
+                IconOnlyFloatingBottomBar(
+                    modifier = modifier
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+                    selectedIndex = mainState.selectedPage,
+                    onSelected = { mainState.animateToPage(it) },
+                    backdrop = backdrop,
+                    isBlurEnabled = enableFloatingBottomBarBlur,
+                    items = BottomBarDestination.entries,
+                )
             }
-        }
         }
     }
 }

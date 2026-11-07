@@ -170,6 +170,10 @@ fun ThemeScreen(onBack: () -> Unit) {
     val blur = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_BLUR, false) }
     val floating = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false) }
     val glass = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false) }
+    val barMode = remember(revision) {
+        prefs.getString(PrefConst.KEY_BOTTOM_BAR_MODE, PrefConst.BOTTOM_BAR_MODE_DEFAULT)
+            ?: PrefConst.BOTTOM_BAR_MODE_DEFAULT
+    }
     val pageScale = remember(revision) { prefs.getFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT) }
     val predictiveBack = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, false) }
     val swipeDismiss = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_SWIPE_DISMISS, true) }
@@ -184,6 +188,7 @@ fun ThemeScreen(onBack: () -> Unit) {
         blur = blur,
         floating = floating,
         glass = glass,
+        barMode = barMode,
         pageScale = pageScale,
         predictiveBack = predictiveBack,
         swipeDismiss = swipeDismiss,
@@ -211,6 +216,7 @@ fun ThemeScreen(onBack: () -> Unit) {
         onSetBlur = { setBoolean(PrefConst.KEY_ENABLE_BLUR, it) },
         onSetFloating = { setBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, it) },
         onSetGlass = { setBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, it) },
+        onSetBarMode = { setString(PrefConst.KEY_BOTTOM_BAR_MODE, it) },
         onSetPageScale = { prefs.edit().putFloat(PrefConst.KEY_PAGE_SCALE, it).apply() },
         onSetPredictiveBack = {
             setBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, it)
@@ -232,6 +238,7 @@ private data class ThemeUiState(
     val blur: Boolean,
     val floating: Boolean,
     val glass: Boolean,
+    val barMode: String,
     val pageScale: Float,
     val predictiveBack: Boolean,
     val swipeDismiss: Boolean,
@@ -247,6 +254,7 @@ private class ThemeActions(
     val onSetBlur: (Boolean) -> Unit,
     val onSetFloating: (Boolean) -> Unit,
     val onSetGlass: (Boolean) -> Unit,
+    val onSetBarMode: (String) -> Unit,
     val onSetPageScale: (Float) -> Unit,
     val onSetPredictiveBack: (Boolean) -> Unit,
     val onSetSwipeDismiss: (Boolean) -> Unit,
@@ -398,6 +406,29 @@ private fun ThemeScreenMaterial(state: ThemeUiState, actions: ThemeActions) {
                             items = specs.map { it.name },
                             selectedIndex = specs.indexOf(colorSpec).coerceAtLeast(0),
                             onItemSelected = { actions.onSetColorSpec(specs[it].name) },
+                        )
+                    }
+                }
+            }
+
+            item {
+                SegmentedColumn(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    val barModes = listOf(
+                        PrefConst.BOTTOM_BAR_MODE_ICONS,
+                        PrefConst.BOTTOM_BAR_MODE_LABELS,
+                        PrefConst.BOTTOM_BAR_MODE_AUTO,
+                    )
+                    item {
+                        SegmentedDropdownItem(
+                            icon = Icons.Rounded.CallToAction,
+                            title = stringResource(R.string.bottom_bar_mode_title),
+                            items = listOf(
+                                stringResource(R.string.bottom_bar_mode_icons),
+                                stringResource(R.string.bottom_bar_mode_labels),
+                                stringResource(R.string.bottom_bar_mode_auto),
+                            ),
+                            selectedIndex = barModes.indexOf(state.barMode).coerceAtLeast(0),
+                            onItemSelected = { actions.onSetBarMode(barModes[it]) },
                         )
                     }
                 }
@@ -640,6 +671,29 @@ private fun ThemeScreenMiuix(state: ThemeUiState, actions: ThemeActions) {
                             },
                             checked = state.floating,
                             onCheckedChange = actions.onSetFloating,
+                        )
+                        val barModes = listOf(
+                            PrefConst.BOTTOM_BAR_MODE_ICONS,
+                            PrefConst.BOTTOM_BAR_MODE_LABELS,
+                            PrefConst.BOTTOM_BAR_MODE_AUTO,
+                        )
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.bottom_bar_mode_title),
+                            items = listOf(
+                                stringResource(R.string.bottom_bar_mode_icons),
+                                stringResource(R.string.bottom_bar_mode_labels),
+                                stringResource(R.string.bottom_bar_mode_auto),
+                            ),
+                            startAction = {
+                                MiuixIcon(
+                                    Icons.Rounded.CallToAction,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = stringResource(R.string.bottom_bar_mode_title),
+                                    tint = colorScheme.onBackground,
+                                )
+                            },
+                            selectedIndex = barModes.indexOf(state.barMode).coerceAtLeast(0),
+                            onSelectedIndexChange = { actions.onSetBarMode(barModes[it]) },
                         )
                         AnimatedVisibility(visible = state.floating && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             SwitchPreference(
@@ -1166,3 +1220,5 @@ private fun ThemePreviewCardMiuix(
         }
     }
 }
+
+

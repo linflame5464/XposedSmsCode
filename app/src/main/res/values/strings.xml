@@ -226,6 +226,10 @@
   <string name="settings_enable_blur_summary">Blur the top and bottom bars</string>
   <string name="settings_floating_bottom_bar">Floating bottom bar</string>
   <string name="settings_floating_bottom_bar_summary">Use an Apple-style floating navigation bar</string>
+    <string name="bottom_bar_mode_title">Bottom bar display mode</string>
+    <string name="bottom_bar_mode_icons">Icons only</string>
+    <string name="bottom_bar_mode_labels">Icons and labels</string>
+    <string name="bottom_bar_mode_auto">Automatic</string>
   <string name="settings_enable_glass">Liquid glass</string>
   <string name="settings_enable_glass_summary">Apply liquid glass to the floating bottom bar</string>
   <string name="settings_page_scale">Interface scale</string>

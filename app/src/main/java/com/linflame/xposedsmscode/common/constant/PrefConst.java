@@ -89,6 +89,11 @@ public interface PrefConst {
     String KEY_FLOATING_BOTTOM_BAR = "pref_floating_bottom_bar";
     /** 悬浮底栏玻璃效果 */
     String KEY_FLOATING_BOTTOM_BAR_BLUR = "pref_floating_bottom_bar_blur";
+    String KEY_BOTTOM_BAR_MODE = "pref_bottom_bar_mode";
+    String BOTTOM_BAR_MODE_ICONS = "icons";
+    String BOTTOM_BAR_MODE_LABELS = "labels";
+    String BOTTOM_BAR_MODE_AUTO = "auto";
+    String BOTTOM_BAR_MODE_DEFAULT = BOTTOM_BAR_MODE_ICONS;
     /** 页面缩放比例 */
     String KEY_PAGE_SCALE = "pref_page_scale";
     String KEY_ENABLE_PREDICTIVE_BACK = "pref_enable_predictive_back";
@@ -111,3 +116,4 @@ public interface PrefConst {
     String COLOR_SPEC_DEFAULT = "SPEC_2025";
     float PAGE_SCALE_DEFAULT = 1.0f;
 }
+

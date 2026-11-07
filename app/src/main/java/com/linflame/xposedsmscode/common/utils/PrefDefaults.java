@@ -42,6 +42,7 @@ public final class PrefDefaults {
         bundle.putBoolean(PrefConst.KEY_ENABLE_BLUR, false);
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false);
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false);
+        bundle.putString(PrefConst.KEY_BOTTOM_BAR_MODE, PrefConst.BOTTOM_BAR_MODE_DEFAULT);
         bundle.putFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT);
         bundle.putBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, false);
         bundle.putBoolean(PrefConst.KEY_ENABLE_SWIPE_DISMISS, true);
@@ -75,3 +76,4 @@ public final class PrefDefaults {
         return bundle;
     }
 }
+

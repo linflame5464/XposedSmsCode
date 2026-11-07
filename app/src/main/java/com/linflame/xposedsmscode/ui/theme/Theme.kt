@@ -155,3 +155,6 @@ val LocalEnableBlur = staticCompositionLocalOf { false }
 val LocalEnableFloatingBottomBar = staticCompositionLocalOf { false }
 
 val LocalEnableFloatingBottomBarBlur = staticCompositionLocalOf { false }
+
+val LocalBottomBarMode = staticCompositionLocalOf { PrefConst.BOTTOM_BAR_MODE_ICONS }
+

@@ -30,7 +30,9 @@ import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.theme.KernelSUTheme
 import com.linflame.xposedsmscode.ui.theme.LocalColorMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
+import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
+import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.linflame.xposedsmscode.ui.theme.ThemePreferences
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -126,6 +128,10 @@ abstract class StyledActivity : AppCompatActivity() {
             val enableFloatingBottomBarBlur = remember(revision) {
                 prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false)
             }
+            val bottomBarMode = remember(revision) {
+                prefs.getString(PrefConst.KEY_BOTTOM_BAR_MODE, PrefConst.BOTTOM_BAR_MODE_DEFAULT)
+                    ?: PrefConst.BOTTOM_BAR_MODE_DEFAULT
+            }
             val pageScale = remember(revision) {
                 prefs.getFloat(PrefConst.KEY_PAGE_SCALE, PrefConst.PAGE_SCALE_DEFAULT)
             }
@@ -140,6 +146,7 @@ abstract class StyledActivity : AppCompatActivity() {
                 LocalEnableBlur provides enableBlur,
                 LocalEnableFloatingBottomBar provides enableFloatingBottomBar,
                 LocalEnableFloatingBottomBarBlur provides enableFloatingBottomBarBlur,
+                LocalBottomBarMode provides bottomBarMode,
                 LocalDensity provides density,
             ) {
                 KernelSUTheme(appSettings = appSettings, uiMode = uiMode) {
@@ -170,4 +177,5 @@ abstract class StyledActivity : AppCompatActivity() {
     @Composable
     abstract fun Content()
 }
+
 

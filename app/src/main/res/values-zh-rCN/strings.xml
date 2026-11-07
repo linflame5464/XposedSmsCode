@@ -225,6 +225,10 @@
   <string name="settings_enable_blur_summary">启用顶栏和底栏的模糊效果</string>
   <string name="settings_floating_bottom_bar">悬浮底栏</string>
   <string name="settings_floating_bottom_bar_summary">使用 Apple 风格的悬浮底栏</string>
+    <string name="bottom_bar_mode_title">底栏显示模式</string>
+    <string name="bottom_bar_mode_icons">仅图标</string>
+    <string name="bottom_bar_mode_labels">图标和文字</string>
+    <string name="bottom_bar_mode_auto">自动切换</string>
   <string name="settings_enable_glass">液态玻璃</string>
   <string name="settings_enable_glass_summary">为悬浮底栏启用液态玻璃效果</string>
   <string name="settings_page_scale">界面缩放</string>

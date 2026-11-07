@@ -44,9 +44,8 @@ public class SmsCodeApplication extends Application {
                         : AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         DynamicColors.applyToActivitiesIfAvailable(this);
 
-        // 三态底栏已在 2.3 的 KernelSU 界面中移除，清理遗留的旧配置键。
+        // 旧版的底栏文字开关已废弃；底栏模式现在由 pref_bottom_bar_mode 控制。
         prefs.edit()
-                .remove("pref_bottom_bar_mode")
                 .remove("pref_bottom_bar_labels")
                 .apply();
 
