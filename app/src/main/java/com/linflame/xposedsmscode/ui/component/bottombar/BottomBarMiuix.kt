@@ -20,7 +20,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Sms
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -192,13 +191,12 @@ fun BottomBarMiuix(
                     onClick = {
                         activateTab(index)
                     },
-                    modifier = Modifier.defaultMinSize(minWidth = if (showLabels) 64.dp else 44.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = if (showLabels) 64.dp else 48.dp)
                 ) {
                     Icon(
                         imageVector = item.icon,
                         contentDescription = item.label,
                         modifier = Modifier.size(24.dp),
-                        tint = LocalContentColor.current,
                     )
                     if (showLabels) {
                         val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
@@ -246,5 +244,6 @@ enum class BottomBarDestination(
     Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
+
 
 
