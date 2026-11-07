@@ -228,7 +228,7 @@
     <string name="bottom_bar_mode_title">底欄顯示模式</string>
     <string name="bottom_bar_mode_icons">僅圖示</string>
     <string name="bottom_bar_mode_labels">圖示和文字</string>
-    <string name="bottom_bar_mode_auto">自動切換</string>
+    <string name="bottom_bar_mode_auto">長按展開文字</string>
   <string name="settings_enable_glass">液態玻璃</string>
   <string name="settings_enable_glass_summary">為懸浮底欄啟用液態玻璃效果</string>
   <string name="settings_page_scale">介面縮放</string>
@@ -389,4 +389,5 @@
     <string name="settings_enable_swipe_dismiss">橫移返回手勢</string>
     <string name="settings_enable_swipe_dismiss_summary">橫向滑動頁面返回上一級</string>
 </resources>
+
 

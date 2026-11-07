@@ -229,7 +229,7 @@
     <string name="bottom_bar_mode_title">Bottom bar display mode</string>
     <string name="bottom_bar_mode_icons">Icons only</string>
     <string name="bottom_bar_mode_labels">Icons and labels</string>
-    <string name="bottom_bar_mode_auto">Automatic</string>
+    <string name="bottom_bar_mode_auto">Long press to show labels</string>
   <string name="settings_enable_glass">Liquid glass</string>
   <string name="settings_enable_glass_summary">Apply liquid glass to the floating bottom bar</string>
   <string name="settings_page_scale">Interface scale</string>
@@ -390,4 +390,5 @@
     <string name="settings_enable_swipe_dismiss">Swipe to go back</string>
     <string name="settings_enable_swipe_dismiss_summary">Swipe a page sideways to return</string>
 </resources>
+
 

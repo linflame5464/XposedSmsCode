@@ -104,6 +104,10 @@ fun BottomBarMiuix(
     val normalFontSize = remember(labels, normalLabelWidthPx, normalLabelStyle) {
         uniformBottomBarFontSize(labels, normalLabelWidthPx, normalLabelStyle, measurer)
     }
+    val autoLabelWidthPx = with(density) { (64.dp - 6.dp).roundToPx() }
+    val autoFontSize = remember(labels, autoLabelWidthPx, normalLabelStyle) {
+        uniformBottomBarFontSize(labels, autoLabelWidthPx, normalLabelStyle, measurer)
+    }
     if (!enableFloatingBottomBar) {
         BlurredBar(blurBackdrop) {
             Column(
@@ -257,7 +261,7 @@ fun BottomBarMiuix(
                                     text = item.label,
                                     style = normalLabelStyle.copy(color = LocalContentColor.current),
                                     modifier = Modifier.padding(horizontal = 2.dp),
-                                    fontSizeOverride = normalLabelStyle.fontSize.value,
+                                    fontSizeOverride = autoFontSize,
                                 )
                             }
                         }
@@ -284,6 +288,7 @@ enum class BottomBarDestination(
     Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
+
 
 
 
