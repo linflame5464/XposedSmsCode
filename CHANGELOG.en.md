@@ -37,9 +37,7 @@
 
 ## 3.3
 
-- Fully rebuilt the UI around KernelSU: unified Material 3 and MIUIX styles, and reorganized settings, records, rules and dialogs
 - Added import and export for settings, rules and verification-code records, with JSON backup and migration
-- Added system-app persistence to lift some background restrictions
 - Added background and privacy options such as hiding the app from recent tasks
 - Added filtering by app and keyword search for verification-code records
 
