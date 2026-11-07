@@ -6,8 +6,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -201,7 +199,10 @@ fun BottomBarMiuix(
                 items.forEachIndexed { index, item ->
                 val itemMinWidth by animateDpAsState(
                     targetValue = if (showLabels) 64.dp else 48.dp,
-                    animationSpec = tween(180),
+                    animationSpec = tween(
+                        durationMillis = 180,
+                        delayMillis = if (showLabels) 0 else 180,
+                    ),
                     label = "barItemWidth",
                 )
                 FloatingBottomBarItem(
@@ -242,14 +243,8 @@ fun BottomBarMiuix(
                     } else {
                         AnimatedVisibility(
                             visible = showLabels,
-                            enter = fadeIn(tween(150)) + scaleIn(
-                                initialScale = 0.8f,
-                                animationSpec = tween(200),
-                            ),
-                            exit = fadeOut(tween(120)) + scaleOut(
-                                targetScale = 0.8f,
-                                animationSpec = tween(160),
-                            ),
+                            enter = fadeIn(tween(180)),
+                            exit = fadeOut(tween(180)),
                         ) {
                             Box(
                                 Modifier
@@ -288,6 +283,7 @@ enum class BottomBarDestination(
     Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
+
 
 
 

@@ -221,12 +221,18 @@ fun FloatingBottomBar(
     val isInDark = isInDarkTheme()
     val barHeight by animateDpAsState(
         targetValue = if (compact) 56.dp else 64.dp,
-        animationSpec = tween(200),
+        animationSpec = tween(
+            durationMillis = 200,
+            delayMillis = if (compact) 0 else 180,
+        ),
         label = "barHeight",
     )
     val innerHeight by animateDpAsState(
         targetValue = if (compact) 48.dp else 56.dp,
-        animationSpec = tween(200),
+        animationSpec = tween(
+            durationMillis = 200,
+            delayMillis = if (compact) 0 else 180,
+        ),
         label = "barInnerHeight",
     )
     val pillShape = remember { CircleShape }
@@ -532,6 +538,7 @@ fun FloatingBottomBar(
         }
     }
 }
+
 
 
 
