@@ -4,10 +4,10 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -211,23 +212,19 @@ fun BottomBarMiuix(
                         contentDescription = item.label,
                         modifier = Modifier.size(24.dp),
                     )
-                    AnimatedVisibility(
-                        visible = showLabels,
-                        enter = fadeIn(tween(160)) + expandHorizontally(tween(200)),
-                        exit = fadeOut(tween(120)) + shrinkHorizontally(tween(160)),
-                    ) {
+                    if (barMode == PrefConst.BOTTOM_BAR_MODE_LABELS) {
                         val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
-                        val floatingLabelWidthPx = with(density) {
+                        val labelWidthPx = with(density) {
                             if (tabWidthPx > 0f) {
                                 (tabWidthPx.toDp() - 6.dp).roundToPx()
                             } else {
                                 0
                             }
                         }
-                        val floatingFontSize = remember(labels, floatingLabelWidthPx, normalLabelStyle) {
+                        val labelFontSize = remember(labels, labelWidthPx, normalLabelStyle) {
                             uniformBottomBarFontSize(
                                 labels,
-                                floatingLabelWidthPx,
+                                labelWidthPx,
                                 normalLabelStyle,
                                 measurer,
                             )
@@ -236,8 +233,34 @@ fun BottomBarMiuix(
                             text = item.label,
                             style = normalLabelStyle.copy(color = LocalContentColor.current),
                             modifier = Modifier.padding(horizontal = 2.dp),
-                            fontSizeOverride = floatingFontSize,
+                            fontSizeOverride = labelFontSize,
                         )
+                    } else {
+                        AnimatedVisibility(
+                            visible = showLabels,
+                            enter = fadeIn(tween(150)) + scaleIn(
+                                initialScale = 0.8f,
+                                animationSpec = tween(200),
+                            ),
+                            exit = fadeOut(tween(120)) + scaleOut(
+                                targetScale = 0.8f,
+                                animationSpec = tween(160),
+                            ),
+                        ) {
+                            Box(
+                                Modifier
+                                    .width((itemMinWidth - 4.dp).coerceAtLeast(0.dp))
+                                    .clipToBounds(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AutoSizeBottomBarLabel(
+                                    text = item.label,
+                                    style = normalLabelStyle.copy(color = LocalContentColor.current),
+                                    modifier = Modifier.padding(horizontal = 2.dp),
+                                    fontSizeOverride = normalLabelStyle.fontSize.value,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -261,6 +284,7 @@ enum class BottomBarDestination(
     Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
+
 
 
 
