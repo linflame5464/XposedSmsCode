@@ -1,6 +1,13 @@
 package com.linflame.xposedsmscode.ui.component.bottombar
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,6 +27,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -186,19 +194,28 @@ fun BottomBarMiuix(
                 compact = !showLabels,
             ) { activateTab ->
                 items.forEachIndexed { index, item ->
+                val itemMinWidth by animateDpAsState(
+                    targetValue = if (showLabels) 64.dp else 48.dp,
+                    animationSpec = tween(180),
+                    label = "barItemWidth",
+                )
                 FloatingBottomBarItem(
                     selected = mainState.selectedPage == index,
                     onClick = {
                         activateTab(index)
                     },
-                    modifier = Modifier.defaultMinSize(minWidth = if (showLabels) 64.dp else 48.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = itemMinWidth)
                 ) {
                     Icon(
                         imageVector = item.icon,
                         contentDescription = item.label,
                         modifier = Modifier.size(24.dp),
                     )
-                    if (showLabels) {
+                    AnimatedVisibility(
+                        visible = showLabels,
+                        enter = fadeIn(tween(160)) + expandHorizontally(tween(200)),
+                        exit = fadeOut(tween(120)) + shrinkHorizontally(tween(160)),
+                    ) {
                         val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
                         val floatingLabelWidthPx = with(density) {
                             if (tabWidthPx > 0f) {
@@ -217,7 +234,7 @@ fun BottomBarMiuix(
                         }
                         AutoSizeBottomBarLabel(
                             text = item.label,
-                            style = normalLabelStyle.copy(color = MiuixTheme.colorScheme.onSurface),
+                            style = normalLabelStyle.copy(color = LocalContentColor.current),
                             modifier = Modifier.padding(horizontal = 2.dp),
                             fontSizeOverride = floatingFontSize,
                         )
@@ -244,6 +261,7 @@ enum class BottomBarDestination(
     Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
+
 
 
 
