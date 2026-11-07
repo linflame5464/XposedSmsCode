@@ -35,5 +35,4 @@ Based on [tianma8023/XposedSmsCode](https://github.com/tianma8023/XposedSmsCode)
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for the full release history.
-
+[View the full changelog](CHANGELOG.en.md)
