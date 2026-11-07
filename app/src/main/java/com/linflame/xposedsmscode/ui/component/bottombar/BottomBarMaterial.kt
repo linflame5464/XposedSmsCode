@@ -1,15 +1,10 @@
 package com.linflame.xposedsmscode.ui.component.bottombar
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -40,27 +35,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
 
 @Composable
 fun BottomBarMaterial() {
     val mainPagerState = LocalMainPagerState.current
-    val barMode = LocalBottomBarMode.current
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val showLabels = when (barMode) {
-        PrefConst.BOTTOM_BAR_MODE_LABELS -> true
-        PrefConst.BOTTOM_BAR_MODE_AUTO -> screenWidthDp >= 600
-        else -> false
-    }
 
     val items = listOf(
         Triple(R.string.tab_recognition, Icons.Filled.Sms, Icons.Outlined.Sms),
@@ -90,7 +75,6 @@ fun BottomBarMaterial() {
             .onSizeChanged { barWidthPx = it.width }
             .background(MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        if (showLabels) {
         ShortNavigationBar(
             modifier = Modifier.padding(horizontal = 20.dp),
             containerColor = Color.Transparent,
@@ -126,31 +110,5 @@ fun BottomBarMaterial() {
                 )
             }
         }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                items.forEachIndexed { index, (label, selectedIcon, unselectedIcon) ->
-                    val selected = mainPagerState.selectedPage == index
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().clickable {
-                            if (!selected) mainPagerState.animateToPage(index)
-                        },
-                        contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (selected) selectedIcon else unselectedIcon,
-                            contentDescription = stringResource(label),
-                            modifier = Modifier.size(24.dp),
-                            tint = if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
-

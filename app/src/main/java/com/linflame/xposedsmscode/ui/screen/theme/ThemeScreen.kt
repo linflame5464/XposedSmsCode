@@ -412,29 +412,6 @@ private fun ThemeScreenMaterial(state: ThemeUiState, actions: ThemeActions) {
             }
 
             item {
-                SegmentedColumn(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    val barModes = listOf(
-                        PrefConst.BOTTOM_BAR_MODE_ICONS,
-                        PrefConst.BOTTOM_BAR_MODE_LABELS,
-                        PrefConst.BOTTOM_BAR_MODE_AUTO,
-                    )
-                    item {
-                        SegmentedDropdownItem(
-                            icon = Icons.Rounded.CallToAction,
-                            title = stringResource(R.string.bottom_bar_mode_title),
-                            items = listOf(
-                                stringResource(R.string.bottom_bar_mode_icons),
-                                stringResource(R.string.bottom_bar_mode_labels),
-                                stringResource(R.string.bottom_bar_mode_auto),
-                            ),
-                            selectedIndex = barModes.indexOf(state.barMode).coerceAtLeast(0),
-                            onItemSelected = { actions.onSetBarMode(barModes[it]) },
-                        )
-                    }
-                }
-            }
-
-            item {
                 PageScaleCardMaterial(state.pageScale, actions.onSetPageScale)
             }
 
@@ -1220,5 +1197,6 @@ private fun ThemePreviewCardMiuix(
         }
     }
 }
+
 
 
