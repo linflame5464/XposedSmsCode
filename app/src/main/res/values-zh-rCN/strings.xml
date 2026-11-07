@@ -228,7 +228,6 @@
     <string name="bottom_bar_mode_title">底栏显示模式</string>
     <string name="bottom_bar_mode_icons">仅图标</string>
     <string name="bottom_bar_mode_labels">图标和文字</string>
-    <string name="bottom_bar_mode_auto">长按展开文字</string>
   <string name="settings_enable_glass">液态玻璃</string>
   <string name="settings_enable_glass_summary">为悬浮底栏启用液态玻璃效果</string>
   <string name="settings_page_scale">界面缩放</string>

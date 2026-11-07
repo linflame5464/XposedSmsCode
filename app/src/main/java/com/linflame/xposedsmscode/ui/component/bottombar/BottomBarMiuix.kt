@@ -1,14 +1,7 @@
 package com.linflame.xposedsmscode.ui.component.bottombar
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -24,18 +17,14 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Sms
-import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -60,6 +49,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -71,15 +61,7 @@ fun BottomBarMiuix(
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
-    val barMode = LocalBottomBarMode.current
-    var autoExpanded by remember { mutableStateOf(false) }
-    val labelsLayout = barMode != PrefConst.BOTTOM_BAR_MODE_ICONS
-    val itemMinWidth = if (labelsLayout) 64.dp else 48.dp
-    val showLabels = when (barMode) {
-        PrefConst.BOTTOM_BAR_MODE_LABELS -> true
-        PrefConst.BOTTOM_BAR_MODE_AUTO -> autoExpanded
-        else -> false
-    }
+    val showLabels = LocalBottomBarMode.current == PrefConst.BOTTOM_BAR_MODE_LABELS
 
     val items = BottomBarDestination.entries.mapIndexed { index, destination ->
         NavigationItem(
@@ -102,10 +84,6 @@ fun BottomBarMiuix(
     }
     val normalFontSize = remember(labels, normalLabelWidthPx, normalLabelStyle) {
         uniformBottomBarFontSize(labels, normalLabelWidthPx, normalLabelStyle, measurer)
-    }
-    val autoLabelWidthPx = with(density) { (64.dp - 6.dp).roundToPx() }
-    val autoFontSize = remember(labels, autoLabelWidthPx, normalLabelStyle) {
-        uniformBottomBarFontSize(labels, autoLabelWidthPx, normalLabelStyle, measurer)
     }
     if (!enableFloatingBottomBar) {
         BlurredBar(blurBackdrop) {
@@ -160,28 +138,9 @@ fun BottomBarMiuix(
     } else {
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
-        val autoLongPressModifier = if (barMode == PrefConst.BOTTOM_BAR_MODE_AUTO) {
-            Modifier.pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val released = withTimeoutOrNull(240) {
-                        waitForUpOrCancellation(pass = PointerEventPass.Initial)
-                    }
-                    if (released == null) {
-                        autoExpanded = true
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.changes.none { it.pressed }) break
-                        }
-                        autoExpanded = false
-                    }
-                }
-            }
-        } else Modifier
         Box(
             modifier = Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                .then(autoLongPressModifier),
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.Center,
         ) {
             FloatingBottomBar(
@@ -195,7 +154,7 @@ fun BottomBarMiuix(
                 backdrop = backdrop,
                 tabsCount = items.size,
                 isBlurEnabled = enableFloatingBottomBarBlur,
-                compact = !labelsLayout,
+                compact = !showLabels,
             ) { activateTab ->
                 items.forEachIndexed { index, item ->
                 FloatingBottomBarItem(
@@ -203,14 +162,14 @@ fun BottomBarMiuix(
                     onClick = {
                         activateTab(index)
                     },
-                    modifier = Modifier.defaultMinSize(minWidth = itemMinWidth)
+                    modifier = Modifier.defaultMinSize(minWidth = if (showLabels) 64.dp else 48.dp)
                 ) {
                     Icon(
                         imageVector = item.icon,
                         contentDescription = item.label,
                         modifier = Modifier.size(24.dp),
                     )
-                    if (barMode == PrefConst.BOTTOM_BAR_MODE_LABELS) {
+                    if (showLabels) {
                         val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
                         val labelWidthPx = with(density) {
                             if (tabWidthPx > 0f) {
@@ -220,12 +179,7 @@ fun BottomBarMiuix(
                             }
                         }
                         val labelFontSize = remember(labels, labelWidthPx, normalLabelStyle) {
-                            uniformBottomBarFontSize(
-                                labels,
-                                labelWidthPx,
-                                normalLabelStyle,
-                                measurer,
-                            )
+                            uniformBottomBarFontSize(labels, labelWidthPx, normalLabelStyle, measurer)
                         }
                         AutoSizeBottomBarLabel(
                             text = item.label,
@@ -233,26 +187,6 @@ fun BottomBarMiuix(
                             modifier = Modifier.padding(horizontal = 2.dp),
                             fontSizeOverride = labelFontSize,
                         )
-                    } else {
-                        AnimatedVisibility(
-                            visible = showLabels,
-                            enter = fadeIn(tween(180)),
-                            exit = fadeOut(tween(180)),
-                        ) {
-                            Box(
-                                Modifier
-                                    .width((itemMinWidth - 4.dp).coerceAtLeast(0.dp))
-                                    .clipToBounds(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AutoSizeBottomBarLabel(
-                                    text = item.label,
-                                    style = normalLabelStyle.copy(color = LocalContentColor.current),
-                                    modifier = Modifier.padding(horizontal = 2.dp),
-                                    fontSizeOverride = autoFontSize,
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -276,12 +210,4 @@ enum class BottomBarDestination(
     Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
-
-
-
-
-
-
-
-
 

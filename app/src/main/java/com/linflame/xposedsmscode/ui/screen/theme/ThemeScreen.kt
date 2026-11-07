@@ -652,14 +652,12 @@ private fun ThemeScreenMiuix(state: ThemeUiState, actions: ThemeActions) {
                         val barModes = listOf(
                             PrefConst.BOTTOM_BAR_MODE_ICONS,
                             PrefConst.BOTTOM_BAR_MODE_LABELS,
-                            PrefConst.BOTTOM_BAR_MODE_AUTO,
                         )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.bottom_bar_mode_title),
                             items = listOf(
                                 stringResource(R.string.bottom_bar_mode_icons),
                                 stringResource(R.string.bottom_bar_mode_labels),
-                                stringResource(R.string.bottom_bar_mode_auto),
                             ),
                             startAction = {
                                 MiuixIcon(
@@ -1197,6 +1195,7 @@ private fun ThemePreviewCardMiuix(
         }
     }
 }
+
 
 
 

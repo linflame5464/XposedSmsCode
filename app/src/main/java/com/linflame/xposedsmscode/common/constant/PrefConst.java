@@ -92,7 +92,6 @@ public interface PrefConst {
     String KEY_BOTTOM_BAR_MODE = "pref_bottom_bar_mode";
     String BOTTOM_BAR_MODE_ICONS = "icons";
     String BOTTOM_BAR_MODE_LABELS = "labels";
-    String BOTTOM_BAR_MODE_AUTO = "auto";
     String BOTTOM_BAR_MODE_DEFAULT = BOTTOM_BAR_MODE_ICONS;
     /** 页面缩放比例 */
     String KEY_PAGE_SCALE = "pref_page_scale";
