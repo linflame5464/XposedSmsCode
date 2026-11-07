@@ -43,20 +43,10 @@
 - Added background and privacy options such as hiding the app from recent tasks
 - Added filtering by app and keyword search for verification-code records
 
-## 3.2
-
-- Fully rebuilt the UI around KernelSU: unified Material 3 and MIUIX styles, and reorganized settings, records, rules and dialogs
-- Added import and export for settings, rules and verification-code records, with JSON backup and migration
-- Added system-app persistence to lift some background restrictions
-- Added background and privacy options such as hiding the app from recent tasks
-
 ## 3.1
 
 - Added Advanced options: install the app as a system app to lift some background restrictions
 - The system-app module now syncs newer APKs automatically on boot
-
-
-- Fully rewrote the UI after KernelSU's implementation
 
 ## 3.0
 
@@ -89,4 +79,16 @@
 - Restored pull-to-refresh on secondary screens and added haptic feedback on both styles
 - Added a changelog section to update prompts and update-check dialogs
 - Removed redundant code, empty directories and unused resources
+
+## 2.2
+
+- First stable release built on Jetpack Compose, with five tabs: Recognition / Automation / Notifications / Data / Settings
+- Material 3 and MIUIX styles, with Material 3 as the default on first install
+- Bottom bar supports icons only, icons with labels, and long-press to expand labels
+- Floating liquid-glass bottom bar with press/slide animation and icon tinting
+- Code history rewritten in Compose with search, multi-select, deletion, import and export
+- Auto-input delay supports fractional seconds
+- Moved to GitLab; update checks now read GitLab Releases
+- Simplified Chinese, English and Traditional Chinese support
+- Settings and record backup/restore, privacy notice and module connection status
 
