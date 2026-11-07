@@ -46,10 +46,6 @@
 - Added Advanced options: install the app as a system app to lift some background restrictions
 - The system-app module now syncs newer APKs automatically on boot
 
-## 3.0
-
-- Fully rewrote the UI after KernelSU's implementation
-
 ## 2.6
 
 - Update dialog now offers three choices: don't remind, update now, or open in browser
