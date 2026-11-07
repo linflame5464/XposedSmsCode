@@ -2,7 +2,6 @@ package com.linflame.xposedsmscode.ui.component.bottombar
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,6 +73,8 @@ fun BottomBarMiuix(
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val barMode = LocalBottomBarMode.current
     var autoExpanded by remember { mutableStateOf(false) }
+    val labelsLayout = barMode != PrefConst.BOTTOM_BAR_MODE_ICONS
+    val itemMinWidth = if (labelsLayout) 64.dp else 48.dp
     val showLabels = when (barMode) {
         PrefConst.BOTTOM_BAR_MODE_LABELS -> true
         PrefConst.BOTTOM_BAR_MODE_AUTO -> autoExpanded
@@ -194,17 +195,9 @@ fun BottomBarMiuix(
                 backdrop = backdrop,
                 tabsCount = items.size,
                 isBlurEnabled = enableFloatingBottomBarBlur,
-                compact = !showLabels,
+                compact = !labelsLayout,
             ) { activateTab ->
                 items.forEachIndexed { index, item ->
-                val itemMinWidth by animateDpAsState(
-                    targetValue = if (showLabels) 64.dp else 48.dp,
-                    animationSpec = tween(
-                        durationMillis = 180,
-                        delayMillis = if (showLabels) 0 else 180,
-                    ),
-                    label = "barItemWidth",
-                )
                 FloatingBottomBarItem(
                     selected = mainState.selectedPage == index,
                     onClick = {
@@ -283,6 +276,8 @@ enum class BottomBarDestination(
     Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
+
+
 
 
 

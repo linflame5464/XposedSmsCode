@@ -3,7 +3,6 @@
 package com.linflame.xposedsmscode.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
@@ -219,22 +218,8 @@ fun FloatingBottomBar(
     content: @Composable RowScope.((Int) -> Unit) -> Unit
 ) {
     val isInDark = isInDarkTheme()
-    val barHeight by animateDpAsState(
-        targetValue = if (compact) 56.dp else 64.dp,
-        animationSpec = tween(
-            durationMillis = 200,
-            delayMillis = if (compact) 0 else 180,
-        ),
-        label = "barHeight",
-    )
-    val innerHeight by animateDpAsState(
-        targetValue = if (compact) 48.dp else 56.dp,
-        animationSpec = tween(
-            durationMillis = 200,
-            delayMillis = if (compact) 0 else 180,
-        ),
-        label = "barInnerHeight",
-    )
+    val barHeight = if (compact) 56.dp else 64.dp
+    val innerHeight = if (compact) 48.dp else 56.dp
     val pillShape = remember { CircleShape }
     val accentColor = MiuixTheme.colorScheme.primary
     val tabContentColor = MiuixTheme.colorScheme.onSurface
@@ -538,6 +523,7 @@ fun FloatingBottomBar(
         }
     }
 }
+
 
 
 
