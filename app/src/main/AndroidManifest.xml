@@ -9,6 +9,7 @@
     <!-- Android 13+ 由 App 自身发送验证码通知需要该权限（运行时申请） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -98,6 +99,13 @@
             android:exported="false"
             android:label="@string/record_cleanup_title" />
 
+                <receiver
+            android:name="com.linflame.xposedsmscode.feature.backup.WebDavBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="com.linflame.xposedsmscode.feature.backup.WebDavSyncReceiver"
             android:exported="false" />
@@ -199,4 +207,5 @@
     </application>
 
 </manifest>
+
 

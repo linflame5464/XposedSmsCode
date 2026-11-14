@@ -18,8 +18,17 @@ class WebDavSyncReceiver : BroadcastReceiver() {
         executor.execute {
             try {
                 if (WebDavSync.hasConfig(context)) {
-                    WebDavSync.sync(context)
-                    XLog.i("WebDAV scheduled sync completed")
+                    val result = WebDavSync.sync(context)
+                    context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
+                        .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
+                        .apply()
+                    XLog.i(
+                        "WebDAV scheduled sync completed: imported=%d uploaded=%d",
+                        result.importedRecords,
+                        result.uploadedRecords,
+                    )
                 }
             } catch (t: Throwable) {
                 XLog.e("WebDAV scheduled sync failed", t)
@@ -33,3 +42,4 @@ class WebDavSyncReceiver : BroadcastReceiver() {
         }
     }
 }
+
