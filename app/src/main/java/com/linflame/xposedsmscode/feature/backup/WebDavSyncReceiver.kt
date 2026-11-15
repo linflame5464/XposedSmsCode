@@ -37,9 +37,11 @@ class WebDavSyncReceiver : BroadcastReceiver() {
                     .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, t.message.orEmpty())
                     .apply()
             } finally {
+                WebDavSyncScheduler.schedule(context, force = true)
                 pending.finish()
             }
         }
     }
 }
+
 

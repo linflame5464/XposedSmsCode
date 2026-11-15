@@ -93,7 +93,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             .putString(PrefConst.KEY_WEBDAV_USER, userDraft.trim())
             .putString(PrefConst.KEY_WEBDAV_PASSWORD, passwordDraft)
             .apply()
-        WebDavSyncScheduler.schedule(context)
+        WebDavSyncScheduler.schedule(context, force = true)
         serverDialog = false
     }
 
@@ -217,7 +217,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                         checked = schedule,
                         onCheckedChange = {
                             prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, it).apply()
-                            WebDavSyncScheduler.schedule(context)
+                            WebDavSyncScheduler.schedule(context, force = true)
                         },
                     ),
                     SettingsEntry.Link(
@@ -337,7 +337,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                     val hours = intervalDraft.toIntOrNull()?.coerceIn(1, 24 * 7)
                     if (hours != null) {
                         prefs.edit().putInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, hours).apply()
-                        WebDavSyncScheduler.schedule(context)
+                        WebDavSyncScheduler.schedule(context, force = true)
                         intervalDialog = false
                     }
                 }) {
@@ -371,5 +371,6 @@ private fun formatTime(millis: Long): String {
     return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
         .format(java.util.Date(millis))
 }
+
 
 

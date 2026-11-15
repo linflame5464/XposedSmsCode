@@ -5,12 +5,18 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.common.utils.XLog
 
 object WebDavSyncScheduler {
 
     private const val REQUEST_CODE = 4317
+    private const val KEY_NEXT_SYNC = "pref_webdav_next_sync"
 
-    fun schedule(context: Context) {
+    /**
+     * @param force true 时从当前时间重新计算下一次同步；普通启动只恢复已保存的时间，
+     *              避免每次打开应用都把定时任务往后推 24 小时。
+     */
+    fun schedule(context: Context, force: Boolean = false) {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val pendingIntent = PendingIntent.getBroadcast(
@@ -20,16 +26,25 @@ object WebDavSyncScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         alarmManager.cancel(pendingIntent)
-        if (!prefs.getBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, false)) return
-        if (!WebDavSync.hasConfig(context)) return
+        if (!prefs.getBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, false)) {
+            prefs.edit().remove(KEY_NEXT_SYNC).apply()
+            return
+        }
+        if (!WebDavSync.hasConfig(context)) {
+            prefs.edit().remove(KEY_NEXT_SYNC).apply()
+            return
+        }
         val hours = prefs.getInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, 24)
             .coerceIn(1, 24 * 7)
         val interval = hours * 60L * 60L * 1000L
-        alarmManager.setInexactRepeating(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            android.os.SystemClock.elapsedRealtime() + interval,
-            interval,
-            pendingIntent,
-        )
+        val now = System.currentTimeMillis()
+        val stored = prefs.getLong(KEY_NEXT_SYNC, 0L)
+        val next = when {
+            force || stored <= now -> now + interval
+            else -> stored
+        }
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pendingIntent)
+        prefs.edit().putLong(KEY_NEXT_SYNC, next).apply()
+        XLog.i("WebDAV next sync scheduled at %d", next)
     }
 }

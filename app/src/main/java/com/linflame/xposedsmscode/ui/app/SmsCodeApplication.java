@@ -81,7 +81,7 @@ public class SmsCodeApplication extends Application {
         ExecutorService moduleSync = Executors.newSingleThreadExecutor();
         moduleSync.execute(() -> SystemAppModule.INSTANCE.syncAfterUpdate(this));
         moduleSync.shutdown();
-        WebDavSyncScheduler.INSTANCE.schedule(this);
+        WebDavSyncScheduler.INSTANCE.schedule(this, false);
         PrefSyncUtils.broadcastPreferences(this);
     }
 }
