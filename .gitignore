@@ -94,8 +94,9 @@ app/signature.properties
 # Local packaged release artifacts
 /release/
 
-# Local reference sources (KernelSU etc.)
-/anotherModule/
-/KernelSU-3.3.1/
-
-/LuckyTool/
+# Local reference sources: read-only upstream copies kept for code reading.
+# Never committed, never built. Put any new third-party reference tree in
+# reference/ so it stays ignored automatically.
+# (reference/LuckyTool is no longer needed: upstream dropped Miuix, which was
+#  the only thing it was kept for — it can simply be deleted.)
+/reference/
