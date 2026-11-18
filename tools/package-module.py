@@ -32,9 +32,24 @@ def read_version():
     return match.group(1).strip()
 
 
+def check_service_sh():
+    """模块里的 service.sh 与 APK 内置的那份必须一致（应用内固化会用到后者）。"""
+    a = os.path.join(MODULE_DIR, "service.sh")
+    b = os.path.join(ROOT, "app", "src", "main", "assets", "systemapp", "service.sh")
+    if not os.path.isfile(b):
+        return
+    with open(a, "rb") as f1, open(b, "rb") as f2:
+        if f1.read() != f2.read():
+            raise SystemExit(
+                "service.sh 两份不一致：\n  %s\n  %s\n请先把其中一份同步过去再打包。"
+                % (a, b)
+            )
+
+
 def main():
     if not os.path.isfile(APK_SRC):
         raise SystemExit("先构建 APK：gradlew assembleRelease")
+    check_service_sh()
     os.makedirs(os.path.dirname(APK_DST), exist_ok=True)
     shutil.copyfile(APK_SRC, APK_DST)
 

@@ -7,6 +7,9 @@ print_modname() {
   ui_print "*******************************"
   ui_print " XposedSmsCode System"
   ui_print " by linflame"
+  MOD_VER=$(grep -m1 '^version=' "$MODPATH/module.prop" 2>/dev/null | cut -d= -f2)
+  MOD_CODE=$(grep -m1 '^versionCode=' "$MODPATH/module.prop" 2>/dev/null | cut -d= -f2)
+  [ -n "$MOD_VER" ] && ui_print " version ${MOD_VER} (${MOD_CODE})"
   ui_print "*******************************"
 }
 
