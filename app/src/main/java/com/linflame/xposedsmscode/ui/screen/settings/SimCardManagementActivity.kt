@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,19 +92,56 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
     var activeSlots by remember { mutableStateOf(emptyList<Int>()) }
     var permissionGranted by remember { mutableStateOf(SimCardReader.hasPermission(context)) }
     var refreshing by remember { mutableStateOf(false) }
+    // 每次刷新自增，用来让行内的号码缓存重新读取
+    var refreshToken by remember { mutableIntStateOf(0) }
 
     fun refreshSlots() {
         permissionGranted = SimCardReader.hasPermission(context)
         activeSlots = SimCardReader.read(context).map { it.slot }.distinct().sorted()
     }
 
-    // 和其它设置页一致：下拉刷新
+    /**
+     * 把系统里读到的号码写进配置（卡槽 + ICCID 两份），返回读到号码的卡数量。
+     * 供「读取本机号码」按钮和下拉刷新共用。
+     */
+    fun applySystemNumbers(): Int {
+        val cards = SimCardReader.read(context)
+        val withNumber = cards.filter { !it.number.isNullOrBlank() }
+        if (withNumber.isEmpty()) return 0
+        val editor = prefs.edit()
+        withNumber.forEach { card ->
+            val (prefix, local) = SimSlotUtils.splitPrefix(card.number)
+            SimSlotUtils.prefixKey(card.slot)?.let { editor.putString(it, prefix) }
+            SimSlotUtils.numberKey(card.slot)?.let { editor.putString(it, local) }
+        }
+        editor.apply()
+        // 同时按「卡」（ICCID）存一份：换槽/换卡后号码跟着卡走
+        withNumber.forEach { card ->
+            val (prefix, local) = SimSlotUtils.splitPrefix(card.number)
+            SimCardConfigStore.saveForSlot(
+                context, prefs, card.slot, prefix, local,
+                SimSlotUtils.remark(context, card.slot),
+            )
+        }
+        PrefSyncUtils.broadcastPreferences(context)
+        SimCardDataBinder.bindExisting(context)
+        return withNumber.size
+    }
+
+    // 和其它设置页一致：下拉刷新。
+    // 除了卡槽状态，号码也重新从系统读一次，否则界面上的号码不会变。
     fun refresh() {
         if (refreshing) return
         refreshing = true
         scope.launch {
             try {
+                val count = withContext(Dispatchers.IO) { applySystemNumbers() }
                 refreshSlots()
+                refreshToken++
+                com.linflame.xposedsmscode.common.utils.XLog.i(
+                    "SIM refresh: system numbers=%d, active slots=%s",
+                    count, activeSlots,
+                )
                 delay(500)
             } finally {
                 refreshing = false
@@ -140,30 +178,11 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
 
     fun saveNumbers() {
         scope.launch {
-            val cards = withContext(Dispatchers.IO) { SimCardReader.read(context) }
-            val withNumber = cards.filter { !it.number.isNullOrBlank() }
-            if (withNumber.isEmpty()) {
-                message = context.getString(R.string.sim_number_unavailable)
-                return@launch
-            }
-            val editor = prefs.edit()
-            withNumber.forEach { card ->
-                val (prefix, local) = SimSlotUtils.splitPrefix(card.number)
-                SimSlotUtils.prefixKey(card.slot)?.let { editor.putString(it, prefix) }
-                SimSlotUtils.numberKey(card.slot)?.let { editor.putString(it, local) }
-            }
-            editor.apply()
-            // 同时按「卡」（ICCID）存一份：换槽/换卡后号码跟着卡走
-            withNumber.forEach { card ->
-                val (prefix, local) = SimSlotUtils.splitPrefix(card.number)
-                SimCardConfigStore.saveForSlot(
-                    context, prefs, card.slot, prefix, local,
-                    SimSlotUtils.remark(context, card.slot),
-                )
-            }
-            PrefSyncUtils.broadcastPreferences(context)
-            SimCardDataBinder.bindExisting(context)
-            message = context.getString(R.string.sim_number_found)
+            val count = withContext(Dispatchers.IO) { applySystemNumbers() }
+            message = context.getString(
+                if (count > 0) R.string.sim_number_found else R.string.sim_number_unavailable
+            )
+            refreshToken++
         }
     }
 
@@ -235,6 +254,7 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
                             SimCardRow(
                                 context = context,
                                 revision = revision,
+                                token = refreshToken,
                                 slot = slot,
                                 expandedSlot = expandedSlot,
                                 onExpandedChange = { expandedSlot = it },
@@ -322,14 +342,15 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
 private fun SimCardRow(
     context: Context,
     revision: Int,
+    token: Int,
     slot: Int,
     expandedSlot: Int?,
     onExpandedChange: (Int?) -> Unit,
     onEdit: () -> Unit,
 ) {
-    val remark = remember(revision, slot) { SimSlotUtils.remark(context, slot) }
-    val prefix = remember(revision, slot) { SimSlotUtils.prefix(context, slot) }
-    val number = remember(revision, slot) { SimSlotUtils.number(context, slot) }
+    val remark = remember(revision, token, slot) { SimSlotUtils.remark(context, slot) }
+    val prefix = remember(revision, token, slot) { SimSlotUtils.prefix(context, slot) }
+    val number = remember(revision, token, slot) { SimSlotUtils.number(context, slot) }
     val expanded = expandedSlot == slot
     val title = if (slot == 0) stringResource(R.string.sim_slot_1) else stringResource(R.string.sim_slot_2)
     val displayNumber = number.ifEmpty { stringResource(R.string.sim_number_empty) }
