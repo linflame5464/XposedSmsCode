@@ -650,7 +650,11 @@ public class ModernHookEntry extends XposedModule {
             }
         }
 
-        Object countObj = invokeNoArg(tracker, "getCount");
+        // 不同版本/ROM 的方法名不同：AOSP 新版是 getMessageCount，旧版/部分 ROM 是 getCount
+        Object countObj = invokeNoArg(tracker, "getMessageCount");
+        if (!(countObj instanceof Integer)) {
+            countObj = invokeNoArg(tracker, "getCount");
+        }
         XLog.d("early: enter tracker=%s count=%s", tracker.getClass().getSimpleName(), countObj);
         if (!(countObj instanceof Integer) || (Integer) countObj != 1) {
             return false;
@@ -666,6 +670,10 @@ public class ModernHookEntry extends XposedModule {
         Object formatObj = invokeNoArg(tracker, "getFormat");
         String format = formatObj instanceof String ? (String) formatObj : null;
 
+        // tracker 自己往往已经带了解析好的正文（getMessageBody），优先用，省掉 PDU 解码
+        Object bodyObj = invokeNoArg(tracker, "getMessageBody");
+        String body = bodyObj instanceof String ? (String) bodyObj : null;
+
         SmsMessage sms = null;
         try {
             sms = SmsMessage.createFromPdu(pdu, format);
@@ -675,13 +683,24 @@ public class ModernHookEntry extends XposedModule {
             } catch (Throwable ignored2) {
             }
         }
-        if (sms == null) {
+        if (sms == null && TextUtils.isEmpty(body)) {
             XLog.d("early: decode failed (pduLen=%d format=%s)", pdu.length, format);
             return false;
         }
 
-        String body = sms.getDisplayMessageBody();
-        String sender = sms.getDisplayOriginatingAddress();
+        if (TextUtils.isEmpty(body) && sms != null) {
+            body = sms.getDisplayMessageBody();
+        }
+        String sender = sms != null ? sms.getDisplayOriginatingAddress() : null;
+        if (TextUtils.isEmpty(sender)) {
+            Object addressObj = invokeNoArg(tracker, "getDisplayAddress");
+            if (!(addressObj instanceof String)) {
+                addressObj = invokeNoArg(tracker, "getAddress");
+            }
+            if (addressObj instanceof String) {
+                sender = (String) addressObj;
+            }
+        }
         XLog.d("early: sender=%s bodyLen=%d", com.linflame.xposedsmscode.common.utils.StringUtils.escape(sender),
                 body == null ? 0 : body.length());
         if (TextUtils.isEmpty(body) || TextUtils.isEmpty(sender)) return false;
@@ -689,7 +708,14 @@ public class ModernHookEntry extends XposedModule {
         SharedPreferences sp = getModulePreferences();
         if (!XSPUtils.blockSmsEnabled(sp)) return false;
 
-        long timestamp = sms.getTimestampMillis();
+        long timestamp = sms != null ? sms.getTimestampMillis() : 0L;
+        if (timestamp <= 0) {
+            Object tsObj = invokeNoArg(tracker, "getTimestamp");
+            if (tsObj instanceof Long) {
+                timestamp = (Long) tsObj;
+                if (timestamp > 0 && timestamp < 100000000000L) timestamp *= 1000L;
+            }
+        }
         XLog.i("SMS lag (early): %d ms", System.currentTimeMillis() - timestamp);
 
         // 路由：优先 tracker 的 subId，其次用号码解析出的 subId
