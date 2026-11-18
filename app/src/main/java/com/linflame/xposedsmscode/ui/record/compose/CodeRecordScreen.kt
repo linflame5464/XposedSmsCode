@@ -2,7 +2,6 @@ package com.linflame.xposedsmscode.ui.record.compose
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
