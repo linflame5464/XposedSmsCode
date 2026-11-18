@@ -62,6 +62,8 @@ public final class PrefDefaults {
         bundle.putBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, false);
         bundle.putInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, 24);
         bundle.putBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false);
+        bundle.putString(PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE,
+                PrefConst.WEBDAV_SCHEDULE_SCOPE_DEFAULT);
         bundle.putString(PrefConst.KEY_APP_ICON_RULES, "");
         bundle.putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "");
         bundle.putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, 0L);

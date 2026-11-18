@@ -223,6 +223,9 @@ public final class SettingsBackup {
             if (PrefConst.KEY_UI_STYLE.equals(key) && !PrefConst.UI_STYLE_MIUIX.equals(text)
                     && !PrefConst.UI_STYLE_MATERIAL3.equals(text)
                     && !"material".equals(text)) throw new IllegalArgumentException("Invalid UI style");
+            if (PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE.equals(key)
+                    && !"settings".equals(text) && !"records".equals(text)
+                    && !"all".equals(text)) throw new IllegalArgumentException("Invalid schedule scope");
             if (PrefConst.KEY_SMSCODE_KEYWORDS.equals(key)) java.util.regex.Pattern.compile(text);
             if (PrefConst.KEY_AUTO_INPUT_CODE_DELAY.equals(key) || PrefConst.KEY_NOTIFICATION_RETENTION_TIME.equals(key)) {
                 double number = Double.parseDouble(text);
