@@ -54,6 +54,7 @@ public class ModernHookEntry extends XposedModule {
     private final ThreadLocal<Boolean> mInDispatch = new ThreadLocal<>();
     private final java.util.concurrent.atomic.AtomicBoolean mProviderHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.concurrent.atomic.AtomicInteger mProviderBlockedCount = new java.util.concurrent.atomic.AtomicInteger(0);
+    private volatile boolean mTrackerDumped = false;
     private BroadcastReceiver mLogExportReceiver;
 
     @Override
@@ -634,13 +635,32 @@ public class ModernHookEntry extends XposedModule {
     private boolean shouldBlockSinglePartTracker(Object tracker) {
         if (tracker == null || mPhoneContext == null) return false;
 
+        if (!mTrackerDumped) {
+            mTrackerDumped = true;
+            try {
+                Method[] methods = tracker.getClass().getDeclaredMethods();
+                StringBuilder names = new StringBuilder();
+                for (Method m : methods) {
+                    if (names.length() > 0) names.append(',');
+                    names.append(m.getName());
+                }
+                XLog.i("early: tracker=%s methods=[%s]",
+                        tracker.getClass().getName(), names);
+            } catch (Throwable ignored) {
+            }
+        }
+
         Object countObj = invokeNoArg(tracker, "getCount");
+        XLog.d("early: enter tracker=%s count=%s", tracker.getClass().getSimpleName(), countObj);
         if (!(countObj instanceof Integer) || (Integer) countObj != 1) {
             return false;
         }
 
         Object pduObj = invokeNoArg(tracker, "getPdu");
-        if (!(pduObj instanceof byte[])) return false;
+        if (!(pduObj instanceof byte[])) {
+            XLog.d("early: no pdu (%s)", pduObj);
+            return false;
+        }
         byte[] pdu = (byte[]) pduObj;
 
         Object formatObj = invokeNoArg(tracker, "getFormat");
@@ -655,16 +675,22 @@ public class ModernHookEntry extends XposedModule {
             } catch (Throwable ignored2) {
             }
         }
-        if (sms == null) return false;
+        if (sms == null) {
+            XLog.d("early: decode failed (pduLen=%d format=%s)", pdu.length, format);
+            return false;
+        }
 
         String body = sms.getDisplayMessageBody();
         String sender = sms.getDisplayOriginatingAddress();
+        XLog.d("early: sender=%s bodyLen=%d", com.linflame.xposedsmscode.common.utils.StringUtils.escape(sender),
+                body == null ? 0 : body.length());
         if (TextUtils.isEmpty(body) || TextUtils.isEmpty(sender)) return false;
 
         SharedPreferences sp = getModulePreferences();
         if (!XSPUtils.blockSmsEnabled(sp)) return false;
 
         long timestamp = sms.getTimestampMillis();
+        XLog.i("SMS lag (early): %d ms", System.currentTimeMillis() - timestamp);
 
         // 路由：优先 tracker 的 subId，其次用号码解析出的 subId
         int subId = -1;
@@ -683,7 +709,7 @@ public class ModernHookEntry extends XposedModule {
                 timestamp, subIdValue, simSlot, sp);
         ParseResult parseResult = worker.parse();
 
-        XLog.i("SMS lag (early): %d ms", System.currentTimeMillis() - timestamp);
+        XLog.i("early: parse done, blocked=%s", parseResult != null && parseResult.isBlockSms());
         return parseResult != null && parseResult.isBlockSms();
     }
 
