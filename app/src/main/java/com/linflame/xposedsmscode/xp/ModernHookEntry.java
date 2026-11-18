@@ -354,27 +354,48 @@ public class ModernHookEntry extends XposedModule {
             return false;
         }
 
-        Integer subId = getIntegerSafe(values, "sub_id");
+        // SIM 路由：云短信没有 Intent，只能从 ContentValues 里读。
+        // 关键是 MIUI/HyperOS 只给 sim_id（0 基卡槽下标），没有 sub_id，
+        // 所以先取卡槽，再从卡槽反查 subId；反过来也一样兼容。
+        int subIdRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSubId(values);
+        int slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSlot(values);
+        if (slotRaw < 0 && subIdRaw >= 0) {
+            slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
+                    .resolveSlot(mPhoneContext, subIdRaw, null);
+        }
+        if (subIdRaw < 0 && slotRaw >= 0) {
+            subIdRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
+                    .getSubIdForSlot(mPhoneContext, slotRaw);
+        }
+        Integer subId = subIdRaw >= 0 ? subIdRaw : null;
+        Integer simSlot = slotRaw >= 0 ? slotRaw : null;
         Long date = getLongSafe(values, "date");
 
         if (verbose) {
             log(Log.DEBUG, TAG, String.format(Locale.US,
-                    "provider insert: uri=%s type=%s from=%s subId=%s date=%s bodyLen=%d",
+                    "provider insert: uri=%s type=%s from=%s subId=%s slot=%s date=%s bodyLen=%d keys=%s",
                     uri, type,
                     com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
-                    subId, date, body.length()));
+                    subId, simSlot, date, body.length(), values.keySet()));
         }
 
         Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
         CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, address, body,
-                date != null ? date : 0L, subId, null, sp);
+                date != null ? date : 0L, subId, simSlot, sp);
         ParseResult parseResult = worker.parse();
         boolean blocked = parseResult != null && parseResult.isBlockSms();
 
-        // 一条 INFO 摘要：谁发的、有没有验证码、最终处理方式
+        // 有验证码但认不出卡槽时，把 ContentValues 的字段名打出来，方便定位厂商用了哪个 key
+        if (parseResult != null && simSlot == null) {
+            log(Log.INFO, TAG, "provider insert routing unknown: subId=" + subId
+                    + " keys=" + values.keySet());
+        }
+
+        // 一条 INFO 摘要：谁发的、哪张卡、有没有验证码、最终处理方式
         log(Log.INFO, TAG, String.format(Locale.US,
-                "provider insert result: from=%s code=%s action=%s",
+                "provider insert result: from=%s sub=%s slot=%s code=%s action=%s",
                 com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
+                subId, simSlot,
                 parseResult == null ? "none" : "found",
                 parseResult == null ? "pass" : (blocked ? "block" : "pass(block off)")));
 

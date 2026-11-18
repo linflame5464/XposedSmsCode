@@ -24,7 +24,10 @@ public final class SmsRoutingUtils {
             "subscription", "sub_id", "subscription_id", "subscriptionId", "subId"
     };
     private static final String[] SLOT_KEYS = {
-            "slot", "simSlot", "sim_slot", "slot_id", "slotId", "phoneId", "simSlotIndex"
+            "slot", "simSlot", "sim_slot", "slot_id", "slotId", "phoneId", "simSlotIndex",
+            // MIUI/HyperOS 的 sms 表用 sim_id 表示 0 基卡槽下标（0=卡1，1=卡2），
+            // 云短信的 Provider 写入里只有它、没有 sub_id。
+            "sim_id"
     };
 
     private SmsRoutingUtils() {
@@ -32,6 +35,42 @@ public final class SmsRoutingUtils {
 
     public static int readSubId(Intent intent) {
         return readIntExtra(intent, SUB_ID_KEYS, UNKNOWN_SUB_ID);
+    }
+
+    /**
+     * 从卡槽下标反查 subId（反方向）。读不到返回 {@link #UNKNOWN_SUB_ID}。
+     */
+    public static int getSubIdForSlot(Context context, int slotIndex) {
+        if (context == null || slotIndex < 0) return UNKNOWN_SUB_ID;
+        try {
+            SubscriptionManager manager = context.getSystemService(SubscriptionManager.class);
+            if (manager == null) return UNKNOWN_SUB_ID;
+            Method method = SubscriptionManager.class.getMethod("getSubId", int.class);
+            Object result = method.invoke(manager, slotIndex);
+            if (result instanceof int[]) {
+                int[] subIds = (int[]) result;
+                if (subIds.length > 0 && subIds[0] >= 0) return subIds[0];
+            }
+        } catch (Throwable ignored) {
+        }
+        return UNKNOWN_SUB_ID;
+    }
+
+    /**
+     * 从 Provider 写入的 ContentValues 里读 subId。
+     *
+     * <p>云短信没有 Intent，SIM 信息只能从 ContentValues 里读；值可能是
+     * Integer 也可能是 String，所以不能直接用 getAsInteger。</p>
+     */
+    public static int readSubId(android.content.ContentValues values) {
+        return readIntValue(values, SUB_ID_KEYS, UNKNOWN_SUB_ID);
+    }
+
+    /**
+     * 从 ContentValues 里读卡槽下标（slotIndex）。读不到返回 {@link #UNKNOWN_SLOT}。
+     */
+    public static int readSlot(android.content.ContentValues values) {
+        return readIntValue(values, SLOT_KEYS, UNKNOWN_SLOT);
     }
 
     public static int resolveSlot(Context context, int subId, Intent intent) {
@@ -110,6 +149,32 @@ public final class SmsRoutingUtils {
         if (extras == null) return fallback;
         for (String key : keys) {
             Object value = extras.get(key);
+            if (value instanceof Number) {
+                int parsed = ((Number) value).intValue();
+                if (parsed >= 0) return parsed;
+            } else if (value instanceof String) {
+                try {
+                    int parsed = Integer.parseInt(((String) value).trim());
+                    if (parsed >= 0) return parsed;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return fallback;
+    }
+
+    /**
+     * 从 ContentValues 里按候选 key 读一个非负整数；值可能是 Number 也可能是 String。
+     */
+    private static int readIntValue(android.content.ContentValues values, String[] keys, int fallback) {
+        if (values == null) return fallback;
+        for (String key : keys) {
+            Object value;
+            try {
+                value = values.get(key);
+            } catch (Throwable ignored) {
+                continue;
+            }
             if (value instanceof Number) {
                 int parsed = ((Number) value).intValue();
                 if (parsed >= 0) return parsed;
