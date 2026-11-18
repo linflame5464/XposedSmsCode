@@ -333,7 +333,7 @@ private fun MiuixRecordCard(
 ) {
     val shape = RoundedCornerShape(20.dp)
     val simLabel = if (record.simSlot != null) {
-        SimSlotUtils.label(LocalContext.current, record.simSlot)
+        SimSlotUtils.labelForRecord(LocalContext.current, record)
     } else {
         ""
     }
@@ -513,7 +513,7 @@ private fun MiuixRecordDetailsDialog(
     onCopySms: () -> Unit
 ) {
     val simRemark = if (record.simSlot != null) {
-        SimSlotUtils.label(LocalContext.current, record.simSlot)
+        SimSlotUtils.labelForRecord(LocalContext.current, record)
     } else {
         ""
     }

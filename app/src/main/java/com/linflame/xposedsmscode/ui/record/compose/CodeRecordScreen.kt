@@ -84,7 +84,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState as MiuixSnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult as MiuixSnackbarResult
 
 internal data class SimFilterOption(
-    val slot: Int,
+    /** 以号码为身份（num:号码）；老记录没有号码时退回卡槽（slot:N）。 */
+    val key: String,
     val label: String,
 )
 
@@ -95,7 +96,7 @@ internal data class CodeRecordUiState(
     val simOptions: List<SimFilterOption> = emptyList(),
     val searchQuery: String = "",
     val selectedCompany: String? = null,
-    val selectedSimSlot: Int? = null,
+    val selectedSimKey: String? = null,
     val favoritesOnly: Boolean = false,
     val editing: Boolean = false,
     val selectedIds: Set<Long> = emptySet(),
@@ -122,7 +123,7 @@ internal class CodeRecordActions(
     val onCopySms: (SmsMsg) -> Unit,
     val onSearchChange: (String) -> Unit,
     val onCompanyFilterChange: (String?) -> Unit,
-    val onSimFilterChange: (Int?) -> Unit,
+    val onSimFilterChange: (String?) -> Unit,
     val onAssignSim: () -> Unit,
     val onCleanup: () -> Unit,
     val onToggleFavoritesView: () -> Unit,
@@ -152,7 +153,7 @@ fun CodeRecordScreen(
     var refreshToken by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCompany by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedSimSlot by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedSimKey by rememberSaveable { mutableStateOf<String?>(null) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var assignDialog by remember { mutableStateOf(false) }
     var actionRecord by remember { mutableStateOf<SmsMsg?>(null) }
@@ -168,15 +169,16 @@ fun CodeRecordScreen(
     val preferenceRevision = rememberPreferenceRevision(prefs)
 
     val simOptions = remember(records, preferenceRevision) {
-        val slots = records.mapNotNull { it.simSlot }.distinct().sorted()
-        buildList {
-            slots.forEach { slot ->
-                add(SimFilterOption(slot, SimSlotUtils.label(context, slot)))
+        records.map { SimSlotUtils.keyForRecord(it) }
+            .distinct()
+            .map { key ->
+                val label = if (key.startsWith("num:")) {
+                    SimSlotUtils.labelForNumber(context, key.removePrefix("num:"))
+                } else {
+                    SimSlotUtils.label(context, key.removePrefix("slot:").toIntOrNull())
+                }
+                SimFilterOption(key, label)
             }
-            if (records.any { it.simSlot == null }) {
-                add(SimFilterOption(SimSlotUtils.UNKNOWN_SLOT, SimSlotUtils.label(context, null)))
-            }
-        }
     }
     val appOptions = remember(records) {
         records.map { it.senderLabel() }
@@ -184,15 +186,15 @@ fun CodeRecordScreen(
             .distinct()
             .sorted()
     }
-    val visibleRecords = remember(records, searchQuery, selectedCompany, selectedSimSlot, favoritesOnly) {
+    val visibleRecords = remember(records, searchQuery, selectedCompany, selectedSimKey, favoritesOnly) {
         val tokens = searchQuery.trim()
             .split(Regex("\\s+"))
             .filter { it.isNotEmpty() }
         records.filter { record ->
             val matchesFavorite = !favoritesOnly || record.isFavorite()
             val matchesCompany = selectedCompany == null || record.senderLabel() == selectedCompany
-            val matchesSim = selectedSimSlot == null ||
-                (record.simSlot ?: SimSlotUtils.UNKNOWN_SLOT) == selectedSimSlot
+            val matchesSim = selectedSimKey == null ||
+                SimSlotUtils.keyForRecord(record) == selectedSimKey
             val searchableText = listOf(
                 record.senderLabel(),
                 record.company.orEmpty(),
@@ -399,7 +401,7 @@ fun CodeRecordScreen(
         simOptions = simOptions,
         searchQuery = searchQuery,
         selectedCompany = selectedCompany,
-        selectedSimSlot = selectedSimSlot,
+        selectedSimKey = selectedSimKey,
         favoritesOnly = favoritesOnly,
         editing = editing,
         selectedIds = selectedIds,
@@ -421,7 +423,7 @@ fun CodeRecordScreen(
         onCopySms = { copySms(it) },
         onSearchChange = { searchQuery = it },
         onCompanyFilterChange = { selectedCompany = it },
-        onSimFilterChange = { selectedSimSlot = it },
+        onSimFilterChange = { selectedSimKey = it },
         onAssignSim = { assignDialog = true },
         onCleanup = { RecordCleanupActivity.start(context) },
         onToggleFavoritesView = { favoritesOnly = !favoritesOnly },
@@ -695,8 +697,8 @@ internal fun CodeRecordFilterBar(
 ) {
     var appExpanded by remember { mutableStateOf(false) }
     var simExpanded by remember { mutableStateOf(false) }
-    val selectedSimLabel = state.selectedSimSlot?.let { slot ->
-        state.simOptions.firstOrNull { it.slot == slot }?.label
+    val selectedSimLabel = state.selectedSimKey?.let { key ->
+        state.simOptions.firstOrNull { it.key == key }?.label
     }
 
     Column(
@@ -788,7 +790,7 @@ internal fun CodeRecordFilterBar(
                 ) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.record_filter_all_sims)) },
-                        leadingIcon = if (state.selectedSimSlot == null) {
+                        leadingIcon = if (state.selectedSimKey == null) {
                             { Icon(Icons.Rounded.Check, contentDescription = null) }
                         } else {
                             null
@@ -801,13 +803,13 @@ internal fun CodeRecordFilterBar(
                     state.simOptions.forEach { option ->
                         DropdownMenuItem(
                             text = { Text(option.label) },
-                            leadingIcon = if (state.selectedSimSlot == option.slot) {
+                            leadingIcon = if (state.selectedSimKey == option.key) {
                                 { Icon(Icons.Rounded.Check, contentDescription = null) }
                             } else {
                                 null
                             },
                             onClick = {
-                                actions.onSimFilterChange(option.slot)
+                                actions.onSimFilterChange(option.key)
                                 simExpanded = false
                             },
                         )

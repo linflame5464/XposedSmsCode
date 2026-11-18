@@ -41,6 +41,7 @@ import com.linflame.xposedsmscode.common.constant.PrefConst
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
 import com.linflame.xposedsmscode.common.utils.SimCardReader
+import com.linflame.xposedsmscode.common.utils.SimCardConfigStore
 import com.linflame.xposedsmscode.common.utils.SimSlotUtils
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
@@ -107,6 +108,14 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
                 SimSlotUtils.numberKey(card.slot)?.let { editor.putString(it, local) }
             }
             editor.apply()
+            // 同时按「卡」（ICCID）存一份：换槽/换卡后号码跟着卡走
+            withNumber.forEach { card ->
+                val (prefix, local) = SimSlotUtils.splitPrefix(card.number)
+                SimCardConfigStore.saveForSlot(
+                    context, prefs, card.slot, prefix, local,
+                    SimSlotUtils.remark(context, card.slot),
+                )
+            }
             PrefSyncUtils.broadcastPreferences(context)
             SimCardDataBinder.bindExisting(context)
             message = context.getString(R.string.sim_number_found)
@@ -212,6 +221,11 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
                     SimSlotUtils.numberKey(slot)?.let { editor.putString(it, numberDraft.trim()) }
                     SimSlotUtils.remarkKey(slot)?.let { editor.putString(it, remarkDraft.trim()) }
                     editor.apply()
+                    // 同时按「卡」（ICCID）存一份：换槽/换卡后号码跟着卡走
+                    SimCardConfigStore.saveForSlot(
+                        context, prefs, slot,
+                        prefixDraft.trim(), numberDraft.trim(), remarkDraft.trim(),
+                    )
                     PrefSyncUtils.broadcastPreferences(context)
                     SimCardDataBinder.bindExisting(context, listOf(slot))
                     editingSlot = null

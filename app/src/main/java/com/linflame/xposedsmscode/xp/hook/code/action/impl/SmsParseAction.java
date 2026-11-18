@@ -120,8 +120,23 @@ public class SmsParseAction extends CallableAction {
         mSmsMsg.setDate(timestamp);
 
         // 原始 PDU 时间在 raw 表重放时保持不变，用它与发送方、正文、验证码组成指纹。
+        // SIM 号码：以「卡」（ICCID）为身份，而不是卡槽。
+        // 换槽/换卡后号码跟着卡走，历史记录也不会被重新归类。
         Integer simSlot = mSmsMsg.getSimSlot();
-        if (simSlot != null && simSlot >= 0) {
+        int subIdForSim = mSmsMsg.getSubId() != null ? mSmsMsg.getSubId() : -1;
+        String iccId = com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                .iccIdForSubId(mPhoneContext, subIdForSim);
+        if (TextUtils.isEmpty(iccId) && simSlot != null && simSlot >= 0) {
+            iccId = com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                    .iccIdForSlot(mPhoneContext, simSlot);
+        }
+        com.linflame.xposedsmscode.common.utils.SimCardConfigStore.Config simConfig =
+                com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                        .configForIccId(xsp, iccId);
+        if (simConfig != null && simConfig.hasNumber()) {
+            mSmsMsg.setSimNumber(simConfig.fullNumber());
+        } else if (simSlot != null && simSlot >= 0) {
+            // 旧行为兜底：没有按卡配置时按卡槽读
             String prefixKey = simSlot == 0 ? PrefConst.KEY_SIM_SLOT1_PREFIX : PrefConst.KEY_SIM_SLOT2_PREFIX;
             String numberKey = simSlot == 0 ? PrefConst.KEY_SIM_SLOT1_NUMBER : PrefConst.KEY_SIM_SLOT2_NUMBER;
             String prefix = xsp.getString(prefixKey, "");

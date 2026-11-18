@@ -344,7 +344,7 @@ private fun Material3RecordCard(
         else -> MaterialTheme.colorScheme.surfaceBright
     }
     val simLabel = if (record.simSlot != null) {
-        SimSlotUtils.label(LocalContext.current, record.simSlot)
+        SimSlotUtils.labelForRecord(LocalContext.current, record)
     } else {
         ""
     }
@@ -518,7 +518,7 @@ private fun Material3RecordDetailsDialog(
                     textAlign = TextAlign.Center,
                 )
                 val simRemark = if (record.simSlot != null) {
-                    SimSlotUtils.label(LocalContext.current, record.simSlot)
+                    SimSlotUtils.labelForRecord(LocalContext.current, record)
                 } else {
                     ""
                 }

@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.common.utils
 import android.content.Context
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 
 object SimSlotUtils {
 
@@ -63,6 +64,39 @@ object SimSlotUtils {
             1 -> context.getString(R.string.sim_slot_2)
             else -> context.getString(R.string.sim_slot_number, slot + 1)
         }
+    }
+
+    /**
+     * 记录的卡标识：以号码为身份（记录里存的是收到时的号码快照），
+     * 没有号码时退回卡槽。用于筛选与分组，避免换槽后重新归类。
+     */
+    fun keyForRecord(record: SmsMsg): String {
+        val full = record.simNumber?.trim().orEmpty()
+        return if (full.isNotEmpty()) "num:$full" else "slot:${record.simSlot ?: UNKNOWN_SLOT}"
+    }
+
+    /**
+     * 记录的显示标签：优先用记录里存的号码（并按号码反查备注），
+     * 老记录没有号码时才退回按卡槽显示。
+     */
+    fun labelForRecord(context: Context, record: SmsMsg): String {
+        val full = record.simNumber?.trim().orEmpty()
+        if (full.isNotEmpty()) {
+            val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+            val remark = SimCardConfigStore.remarkForNumber(prefs, full)
+            if (remark.isNotEmpty()) return remark
+            return full
+        }
+        return label(context, record.simSlot)
+    }
+
+    /**
+     * 按号码取标签（用于筛选下拉项）。
+     */
+    fun labelForNumber(context: Context, fullNumber: String): String {
+        val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+        val remark = SimCardConfigStore.remarkForNumber(prefs, fullNumber)
+        return if (remark.isNotEmpty()) remark else fullNumber
     }
 
     /**
