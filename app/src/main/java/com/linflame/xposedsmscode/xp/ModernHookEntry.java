@@ -493,17 +493,27 @@ public class ModernHookEntry extends XposedModule {
     }
 
     /**
-     * 读日志用于导出：.1 在前、当前在后，总量截断到协议上限。
+     * 读日志用于导出：.1 在前、当前在后，按字符数截断到协议上限。
      */
     private String readLogForExport() {
-        int max = com.linflame.xposedsmscode.common.utils.LogExportProtocol.MAX_EXPORT_BYTES;
+        int max = com.linflame.xposedsmscode.common.utils.LogExportProtocol.MAX_EXPORT_CHARS;
         StringBuilder sb = new StringBuilder();
         java.io.File dir = new java.io.File(XLog.LOG_DIR_PATH);
         appendFileTail(sb, new java.io.File(dir, XLog.LOG_FILE_NAME + ".1"), max);
         appendFileTail(sb, new java.io.File(dir, XLog.LOG_FILE_NAME), max);
+
         String text = sb.toString();
-        if (text.length() > max) {
+        boolean truncated = text.length() > max;
+        if (truncated) {
             text = text.substring(text.length() - max);
+            // 从中间截断可能落在半行/半个多字节字符上，跳到下一行开头
+            int nl = text.indexOf('\n');
+            if (nl >= 0 && nl + 1 < text.length()) {
+                text = text.substring(nl + 1);
+            }
+        }
+        if (truncated) {
+            text = "...(日志过长，仅保留最近部分)...\n" + text;
         }
         return text;
     }

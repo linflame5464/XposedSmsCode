@@ -34,9 +34,11 @@ public class XLog {
             new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
 
     private static volatile int sLogLevel = BuildConfig.LOG_LEVEL;
-    /** 文件日志常开；只有目录不可用时才关闭，避免反复失败刷异常。 */
+    /** 文件日志常开；只有目录不可用时才临时关闭，隔一段时间自动重试。 */
     private static volatile boolean sFileLogEnabled = true;
     private static volatile boolean sFileLogBroken = false;
+    private static volatile long sFileLogRetryAt = 0L;
+    private static final long FILE_RETRY_INTERVAL_MS = 60_000L;
 
     private XLog() {
     }
@@ -60,14 +62,20 @@ public class XLog {
     }
 
     private static void writeToFile(int priority, String message) {
-        if (!sFileLogEnabled || sFileLogBroken) return;
+        if (!sFileLogEnabled) return;
+        if (sFileLogBroken) {
+            // 目录可能是开机早期还没就绪，隔一分钟再试一次，不要永久放弃
+            if (System.currentTimeMillis() < sFileLogRetryAt) return;
+            sFileLogBroken = false;
+        }
 
         synchronized (FILE_LOCK) {
             try {
                 File dir = new File(LOG_DIR_PATH);
                 if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
-                    // 没有 root 创建不出来时就不再尝试
+                    // 没有权限创建（例如 App 进程），稍后再试
                     sFileLogBroken = true;
+                    sFileLogRetryAt = System.currentTimeMillis() + FILE_RETRY_INTERVAL_MS;
                     return;
                 }
 
@@ -99,6 +107,7 @@ public class XLog {
                 }
             } catch (Throwable t) {
                 sFileLogBroken = true;
+                sFileLogRetryAt = System.currentTimeMillis() + FILE_RETRY_INTERVAL_MS;
             }
         }
     }

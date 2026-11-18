@@ -20,8 +20,14 @@ public final class LogExportProtocol {
     /** 回传的日志正文（最多约 400 KB，避免超过 Binder 事务上限）。 */
     public static final String EXTRA_TEXT = "log_text";
 
-    /** 单次回传的最大字节数。 */
-    public static final int MAX_EXPORT_BYTES = 400 * 1024;
+    /**
+     * 单次回传的最大字符数。
+     *
+     * <p>Binder 事务上限是 1 MB，而字符串在 Binder 里按 UTF-16 传输，
+     * 400 K 字符 ≈ 800 KB，已经很贴近上限（日志到 1 MB 轮转时就可能失败）。
+     * 这里取 128 K 字符（≈256 KB），足够覆盖上千行，也留足余量。</p>
+     */
+    public static final int MAX_EXPORT_CHARS = 128 * 1024;
 
     private LogExportProtocol() {
     }
