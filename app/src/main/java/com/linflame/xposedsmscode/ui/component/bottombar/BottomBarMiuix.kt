@@ -49,6 +49,7 @@ import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.linflame.xposedsmscode.ui.util.BlurredBar
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationItem
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -102,6 +103,8 @@ fun BottomBarMiuix(
                     .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .navigationBarsPadding()
             ) {
+                // 参考 KernelSU/Miuix NavigationBar：顶部分割线（NavigationBar 默认 showDivider = true）
+                HorizontalDivider()
                 Row(
                     Modifier.fillMaxWidth().height(64.dp)
                         .padding(horizontal = 20.dp)

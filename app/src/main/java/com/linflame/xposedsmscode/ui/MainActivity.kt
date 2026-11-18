@@ -205,11 +205,20 @@ private fun MainScreen(
     CompositionLocalProvider(LocalMainPagerState provides mainPagerState) {
         val pagerContent: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { bottomPadding ->
             Box(
-                modifier = if (enableFloatingBottomBar && enableFloatingBottomBarBlur) {
-                    Modifier.layerBackdrop(backdrop)
-                } else {
-                    Modifier
-                }
+                // 参考 KernelSU：普通底栏的模糊层需要页面内容注册进来，
+                // 否则 BlurredBar 采样到的是空层，看起来就是纯透明。
+                modifier = Modifier
+                    .then(
+                        if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop)
+                        else Modifier
+                    )
+                    .then(
+                        if (enableFloatingBottomBar && enableFloatingBottomBarBlur) {
+                            Modifier.layerBackdrop(backdrop)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 HorizontalPager(
                     modifier = Modifier.fillMaxSize(),
