@@ -517,14 +517,21 @@ private fun Material3RecordDetailsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                // 详情里才显示号码：列表只显示卡名（备注 / 非本机SIM卡）
                 val simRemark = if (record.simSlot != null) {
                     SimSlotUtils.labelForRecord(LocalContext.current, record)
                 } else {
                     ""
                 }
-                if (simRemark.isNotEmpty()) {
+                val simNumber = record.simNumber.orEmpty().trim()
+                val simText = when {
+                    simRemark.isEmpty() -> simNumber
+                    simNumber.isEmpty() -> simRemark
+                    else -> "$simRemark · $simNumber"
+                }
+                if (simText.isNotEmpty()) {
                     Text(
-                        text = simRemark,
+                        text = simText,
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

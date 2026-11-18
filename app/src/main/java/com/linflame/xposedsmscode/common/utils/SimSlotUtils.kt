@@ -67,6 +67,27 @@ object SimSlotUtils {
     }
 
     /**
+     * 当前插着的卡：slot -> 号码（系统读到的号码优先，其次用户配置的号码）。
+     */
+    fun activeSimNumbers(context: Context): Map<Int, String> =
+        SimCardReader.read(context).associate { card ->
+            val number = card.number?.takeIf { it.isNotBlank() }
+                ?: fullNumber(context, card.slot)
+            card.slot to number
+        }
+
+    private fun normalizeNumber(value: String?): String =
+        value.orEmpty().filter { it.isDigit() }
+
+    /** 号码比对：允许一方带/不带国家码（后缀匹配） */
+    private fun sameNumber(a: String, b: String): Boolean {
+        if (a.isEmpty() || b.isEmpty()) return false
+        if (a == b) return true
+        if (a.length >= 7 && b.length >= 7 && (a.endsWith(b) || b.endsWith(a))) return true
+        return false
+    }
+
+    /**
      * 记录的卡标识：以号码为身份（记录里存的是收到时的号码快照），
      * 没有号码时退回卡槽。用于筛选与分组，避免换槽后重新归类。
      */
@@ -76,27 +97,47 @@ object SimSlotUtils {
     }
 
     /**
-     * 记录的显示标签：优先用记录里存的号码（并按号码反查备注），
-     * 老记录没有号码时才退回按卡槽显示。
+     * 按号码取显示名：当前插着的卡用备注名（没有备注就用「卡1/卡2」），
+     * 不在本机的卡统一显示「非本机SIM卡」。号码只在详情里展示。
      */
-    fun labelForRecord(context: Context, record: SmsMsg): String {
-        val full = record.simNumber?.trim().orEmpty()
-        if (full.isNotEmpty()) {
+    fun labelForNumber(context: Context, fullNumber: String): String {
+        if (fullNumber.isBlank()) return context.getString(R.string.sim_slot_unknown)
+        val target = normalizeNumber(fullNumber)
+        val active = activeSimNumbers(context)
+
+        if (active.isEmpty()) {
+            // 读不到当前卡（无权限/运营商未写入号码）时不下「非本机」结论，
+            // 退回按号码反查备注，再退回号码本身。
             val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
-            val remark = SimCardConfigStore.remarkForNumber(prefs, full)
-            if (remark.isNotEmpty()) return remark
-            return full
+            val remark = SimCardConfigStore.remarkForNumber(prefs, fullNumber)
+            return remark.ifEmpty { fullNumber }
         }
-        return label(context, record.simSlot)
+
+        val slot = active.entries
+            .firstOrNull { sameNumber(normalizeNumber(it.value), target) }
+            ?.key
+            ?: return context.getString(R.string.sim_not_present)
+
+        val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+        val remark = remark(context, slot).ifBlank {
+            SimCardConfigStore.remarkForNumber(prefs, fullNumber)
+        }
+        if (remark.isNotEmpty()) return remark
+        return when (slot) {
+            0 -> context.getString(R.string.sim_slot_1)
+            1 -> context.getString(R.string.sim_slot_2)
+            else -> context.getString(R.string.sim_slot_number, slot + 1)
+        }
     }
 
     /**
-     * 按号码取标签（用于筛选下拉项）。
+     * 记录的显示标签：优先用记录里存的号码判断这张卡现在在不在本机。
+     * 老记录没有号码时退回按卡槽显示。
      */
-    fun labelForNumber(context: Context, fullNumber: String): String {
-        val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
-        val remark = SimCardConfigStore.remarkForNumber(prefs, fullNumber)
-        return if (remark.isNotEmpty()) remark else fullNumber
+    fun labelForRecord(context: Context, record: SmsMsg): String {
+        val full = record.simNumber?.trim().orEmpty()
+        if (full.isNotEmpty()) return labelForNumber(context, full)
+        return label(context, record.simSlot)
     }
 
     /**

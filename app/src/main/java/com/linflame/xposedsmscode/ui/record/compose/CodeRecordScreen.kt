@@ -169,16 +169,11 @@ fun CodeRecordScreen(
     val preferenceRevision = rememberPreferenceRevision(prefs)
 
     val simOptions = remember(records, preferenceRevision) {
-        records.map { SimSlotUtils.keyForRecord(it) }
+        // 按显示名分组：本机卡显示备注名，不在本机的记录统一归到「非本机SIM卡」
+        records.map { SimSlotUtils.labelForRecord(context, it) }
             .distinct()
-            .map { key ->
-                val label = if (key.startsWith("num:")) {
-                    SimSlotUtils.labelForNumber(context, key.removePrefix("num:"))
-                } else {
-                    SimSlotUtils.label(context, key.removePrefix("slot:").toIntOrNull())
-                }
-                SimFilterOption(key, label)
-            }
+            .sorted()
+            .map { label -> SimFilterOption(label, label) }
     }
     val appOptions = remember(records) {
         records.map { it.senderLabel() }
@@ -194,7 +189,7 @@ fun CodeRecordScreen(
             val matchesFavorite = !favoritesOnly || record.isFavorite()
             val matchesCompany = selectedCompany == null || record.senderLabel() == selectedCompany
             val matchesSim = selectedSimKey == null ||
-                SimSlotUtils.keyForRecord(record) == selectedSimKey
+                SimSlotUtils.labelForRecord(context, record) == selectedSimKey
             val searchableText = listOf(
                 record.senderLabel(),
                 record.company.orEmpty(),

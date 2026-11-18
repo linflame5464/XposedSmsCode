@@ -512,10 +512,17 @@ private fun MiuixRecordDetailsDialog(
     onCopyCode: () -> Unit,
     onCopySms: () -> Unit
 ) {
+    // 详情里才显示号码：列表只显示卡名（备注 / 非本机SIM卡）
     val simRemark = if (record.simSlot != null) {
         SimSlotUtils.labelForRecord(LocalContext.current, record)
     } else {
         ""
+    }
+    val simNumber = record.simNumber.orEmpty().trim()
+    val simText = when {
+        simRemark.isEmpty() -> simNumber
+        simNumber.isEmpty() -> simRemark
+        else -> "$simRemark · $simNumber"
     }
     OverlayDialog(
         show = true,
@@ -531,7 +538,7 @@ private fun MiuixRecordDetailsDialog(
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Text(
-                text = if (simRemark.isNotEmpty()) "$date · $simRemark" else date,
+                text = if (simText.isNotEmpty()) "$date · $simText" else date,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 fontSize = 12.sp,

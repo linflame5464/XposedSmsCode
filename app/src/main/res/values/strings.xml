@@ -306,6 +306,7 @@
   <string name="record_filter_all_sims">All SIMs</string>
   <string name="sim_slot_1">SIM 1</string>
   <string name="sim_slot_2">SIM 2</string>
+  <string name="sim_not_present">Not in this device</string>
   <string name="sim_slot_unknown">Unknown SIM</string>
   <string name="sim_slot_number">SIM %1$d</string>
   <string name="sim_slot_remark_label">Remark</string>

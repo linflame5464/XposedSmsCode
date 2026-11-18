@@ -305,6 +305,7 @@
   <string name="record_filter_all_sims">全部卡</string>
   <string name="sim_slot_1">卡1</string>
   <string name="sim_slot_2">卡2</string>
+  <string name="sim_not_present">非本機 SIM 卡</string>
   <string name="sim_slot_unknown">未知卡</string>
   <string name="sim_slot_number">卡%1$d</string>
   <string name="sim_slot_remark_label">備註</string>
