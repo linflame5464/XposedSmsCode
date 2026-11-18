@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +86,34 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
     var numberDraft by remember { mutableStateOf("") }
     var remarkDraft by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    // 只有插着卡的槽位才显示；未插卡的槽位直接隐藏
+    var activeSlots by remember { mutableStateOf(emptyList<Int>()) }
+    var permissionGranted by remember { mutableStateOf(SimCardReader.hasPermission(context)) }
+
+    fun refreshSlots() {
+        permissionGranted = SimCardReader.hasPermission(context)
+        activeSlots = SimCardReader.read(context).map { it.slot }.distinct().sorted()
+    }
+
+    // 进来就先确保有电话权限，否则无法判断哪些槽位插了卡
+    val autoPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        refreshSlots()
+    }
+
+    LaunchedEffect(Unit) {
+        if (!SimCardReader.hasPermission(context)) {
+            autoPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_PHONE_STATE,
+                    Manifest.permission.READ_PHONE_NUMBERS,
+                )
+            )
+        } else {
+            refreshSlots()
+        }
+    }
 
     fun openEditor(slot: Int) {
         prefixDraft = SimSlotUtils.prefix(context, slot)
@@ -158,28 +187,44 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
         },
         groups = listOf(
             SettingsGroup(
-                entries = listOf(
-                    SettingsEntry.Custom {
-                        SimCardRow(
-                            context = context,
-                            revision = revision,
-                            slot = 0,
-                            expandedSlot = expandedSlot,
-                            onExpandedChange = { expandedSlot = it },
-                            onEdit = { openEditor(0) },
-                        )
-                    },
-                    SettingsEntry.Custom {
-                        SimCardRow(
-                            context = context,
-                            revision = revision,
-                            slot = 1,
-                            expandedSlot = expandedSlot,
-                            onExpandedChange = { expandedSlot = it },
-                            onEdit = { openEditor(1) },
-                        )
-                    },
-                )
+                entries = when {
+                    !permissionGranted -> listOf(
+                        SettingsEntry.Custom {
+                            Text(
+                                text = stringResource(R.string.sim_permission_required),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = styleSecondaryColor(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                            )
+                        }
+                    )
+                    activeSlots.isEmpty() -> listOf(
+                        SettingsEntry.Custom {
+                            Text(
+                                text = stringResource(R.string.sim_empty_state),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = styleSecondaryColor(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                            )
+                        }
+                    )
+                    else -> activeSlots.map { slot ->
+                        SettingsEntry.Custom {
+                            SimCardRow(
+                                context = context,
+                                revision = revision,
+                                slot = slot,
+                                expandedSlot = expandedSlot,
+                                onExpandedChange = { expandedSlot = it },
+                                onEdit = { openEditor(slot) },
+                            )
+                        }
+                    }
+                },
             ),
         ),
     )

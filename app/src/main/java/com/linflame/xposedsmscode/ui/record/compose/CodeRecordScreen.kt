@@ -44,6 +44,8 @@ import androidx.compose.material3.SnackbarResult as M3SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -168,7 +170,27 @@ fun CodeRecordScreen(
     }
     val preferenceRevision = rememberPreferenceRevision(prefs)
 
-    val simOptions = remember(records, preferenceRevision) {
+    // 判断「非本机SIM卡」需要读当前卡槽号码，所以进页面时主动申请电话权限。
+    var simPermissionGranted by remember {
+        mutableStateOf(com.linflame.xposedsmscode.common.utils.SimCardReader.hasPermission(context))
+    }
+    val simPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        simPermissionGranted = com.linflame.xposedsmscode.common.utils.SimCardReader.hasPermission(context)
+    }
+    LaunchedEffect(Unit) {
+        if (!simPermissionGranted) {
+            simPermissionLauncher.launch(
+                arrayOf(
+                    android.Manifest.permission.READ_PHONE_STATE,
+                    android.Manifest.permission.READ_PHONE_NUMBERS,
+                )
+            )
+        }
+    }
+
+    val simOptions = remember(records, preferenceRevision, simPermissionGranted) {
         // 按显示名分组：本机卡显示备注名，不在本机的记录统一归到「非本机SIM卡」
         records.map { SimSlotUtils.labelForRecord(context, it) }
             .distinct()
@@ -181,7 +203,7 @@ fun CodeRecordScreen(
             .distinct()
             .sorted()
     }
-    val visibleRecords = remember(records, searchQuery, selectedCompany, selectedSimKey, favoritesOnly) {
+    val visibleRecords = remember(records, searchQuery, selectedCompany, selectedSimKey, favoritesOnly, simPermissionGranted) {
         val tokens = searchQuery.trim()
             .split(Regex("\\s+"))
             .filter { it.isNotEmpty() }

@@ -305,6 +305,8 @@
   <string name="record_filter_all_sims">全部卡</string>
   <string name="sim_slot_1">卡1</string>
   <string name="sim_slot_2">卡2</string>
+  <string name="sim_permission_required">需要电话权限才能读取 SIM 卡信息</string>
+  <string name="sim_empty_state">未检测到已插入的 SIM 卡</string>
   <string name="sim_not_present">非本机SIM卡</string>
   <string name="sim_slot_unknown">未知卡</string>
   <string name="sim_slot_number">卡%1$d</string>
