@@ -259,18 +259,19 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                             )
                         )
                     }
-                    add(
-                        SettingsEntry.Link(
-                            title = stringResource(R.string.webdav_interval),
-                            icon = Icons.Rounded.Timer,
-                            summary = stringResource(R.string.webdav_interval_summary, interval),
-                            enabled = schedule,
-                            onClick = {
-                                intervalDraft = interval.toString()
-                                intervalDialog = true
-                            },
+                    if (schedule) {
+                        add(
+                            SettingsEntry.Link(
+                                title = stringResource(R.string.webdav_interval),
+                                icon = Icons.Rounded.Timer,
+                                summary = stringResource(R.string.webdav_interval_summary, interval),
+                                onClick = {
+                                    intervalDraft = interval.toString()
+                                    intervalDialog = true
+                                },
+                            )
                         )
-                    )
+                    }
                     add(
                         SettingsEntry.Switch(
                             title = stringResource(R.string.webdav_trim_cloud),
