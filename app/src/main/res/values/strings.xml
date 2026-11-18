@@ -111,7 +111,7 @@
   <string name="records_history_title">Code history</string>
   <string name="records_history_summary">View, copy and manage saved records</string>
   <string name="log_export_title">Export log file</string>
-  <string name="log_export_summary">Save hook logs to the Download folder</string>
+  <string name="log_export_summary">Save to the Download folder</string>
   <string name="log_export_ok">Saved: %1$s</string>
   <string name="log_export_empty">No log file to export yet</string>
   <string name="privacy_entry_title">Privacy and permissions</string>

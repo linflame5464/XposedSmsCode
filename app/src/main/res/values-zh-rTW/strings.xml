@@ -110,7 +110,7 @@
   <string name="records_history_title">驗證碼歷史</string>
   <string name="records_history_summary">檢視、複製和管理已儲存的記錄</string>
   <string name="log_export_title">匯出記錄檔</string>
-  <string name="log_export_summary">把 hook 執行記錄存到 Download 目錄</string>
+  <string name="log_export_summary">儲存到 Download 目錄</string>
   <string name="log_export_ok">已匯出：%1$s</string>
   <string name="log_export_empty">目前沒有可匯出的記錄</string>
   <string name="privacy_entry_title">隱私與權限</string>
