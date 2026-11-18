@@ -88,15 +88,6 @@ object SimSlotUtils {
     }
 
     /**
-     * 记录的卡标识：以号码为身份（记录里存的是收到时的号码快照），
-     * 没有号码时退回卡槽。用于筛选与分组，避免换槽后重新归类。
-     */
-    fun keyForRecord(record: SmsMsg): String {
-        val full = record.simNumber?.trim().orEmpty()
-        return if (full.isNotEmpty()) "num:$full" else "slot:${record.simSlot ?: UNKNOWN_SLOT}"
-    }
-
-    /**
      * 按号码取显示名：当前插着的卡用备注名（没有备注就用「卡1/卡2」），
      * 不在本机的卡统一显示「非本机SIM卡」。号码只在详情里展示。
      */

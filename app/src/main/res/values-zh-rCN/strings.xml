@@ -326,7 +326,6 @@
   <string name="sim_number_empty">未设置号码</string>
   <string name="sim_number_title">读取本机号码</string>
   <string name="sim_get_number_title">获取电话号码</string>
-  <string name="sim_number_summary">申请电话权限并读取卡1/卡2号码</string>
   <string name="sim_number_found">本机号码读取成功</string>
   <string name="sim_number_unavailable">未读取到号码，运营商可能没有把号码写入 SIM 卡</string>
   <string name="sim_number_permission_denied">未授予电话权限</string>

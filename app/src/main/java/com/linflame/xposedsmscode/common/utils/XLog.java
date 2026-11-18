@@ -186,13 +186,6 @@ public class XLog {
         }
     }
 
-    /**
-     * 供 App 导出日志：返回日志文件（可能不存在）。
-     */
-    public static File getLogFile() {
-        return new File(new File(LOG_DIR_PATH), LOG_FILE_NAME);
-    }
-
     public static void v(String message, Object... args) {
         log(Log.VERBOSE, message, args);
     }

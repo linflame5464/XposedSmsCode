@@ -11,7 +11,6 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
 import android.provider.Telephony;
-import android.telephony.SmsMessage;
 import android.text.TextUtils;
 import android.util.Log;
 

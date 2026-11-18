@@ -327,7 +327,6 @@
   <string name="sim_number_empty">No number</string>
   <string name="sim_number_title">Read phone numbers</string>
   <string name="sim_get_number_title">Get phone numbers</string>
-  <string name="sim_number_summary">Request phone permission and read SIM 1/SIM 2 numbers</string>
   <string name="sim_number_found">Phone numbers read successfully</string>
   <string name="sim_number_unavailable">No phone number found. The carrier may not have written it to the SIM.</string>
   <string name="sim_number_permission_denied">Phone permission was not granted</string>

@@ -2,6 +2,31 @@
 
 [中文](CHANGELOG.md)
 
+## 4.0
+
+SIM & attribution
+- SIM settings are now stored per card (ICCID), so codes stay attributed correctly after swapping slots or cards; records identify the card by the number captured at receive time
+- History list shows only the card name: nickname for inserted cards (falls back to SIM 1/2), "Not in this device" for removed ones
+- The SIM filter groups by card name; removed cards collapse into a single option
+- Detail header is now two lines: date left / time right, card name left / number right; the full number only appears in details
+
+Interception
+- Cloud-SMS slot is resolved from sim_id using its real meaning (subscriptionId)
+- Fixed raw-table rows never being deleted after blocking (HyperOS uses message_body), plus periodic cleanup of stale rows so they are not re-dispatched on boot
+- Duplicate delivery across cloud and telephony channels is always de-duplicated, independent of the "filter duplicate SMS" switch
+
+Logging
+- File logging always on (including DEBUG details): 1 MB rotation, 2 backups, 7-day expiry
+- Export the log from settings (choose path, defaults to Download); long-press to clear (with confirmation)
+- New SMS delivery lag metric to separate upstream delay from module processing time
+
+WebDAV
+- Backup/restore supports scopes (settings / records / all) while keeping a single cloud file
+- Scheduled sync can pick a scope; interval and scope collapse when scheduling is off
+
+UI
+- Unified backup/restore wording and secondary text colors (custom rows now follow the active theme)
+- Updated the system-app module script
 ## 3.9
 
 - Improved floating bottom-bar label coloring
