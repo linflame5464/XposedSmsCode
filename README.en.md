@@ -15,6 +15,9 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 - Code recognition, auto-input, clipboard copying, Toast and notifications
 - SMS interception, duplicate filtering, custom rules and built-in rule examples
 - Code history with source-app icons; JSON import and export for records, rules and settings
+- Records are attributed per SIM card: shows the card name (nickname / "Not in this device"), the number only in details, and swapping cards or slots never misattributes them
+- WebDAV backup and restore support scopes (settings / records / all) while the cloud keeps a single file; scheduled sync can pick a scope too
+- Module runtime log is always written to a file and can be exported to any location or cleared on demand
 - System-app persistence (root required): lifts some background restrictions
 - Background and privacy options: hide the launcher icon and hide from recent tasks
 
