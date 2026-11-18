@@ -109,11 +109,11 @@
   <string name="records_enable_summary">在本地保留验证码历史</string>
   <string name="records_history_title">验证码历史</string>
   <string name="records_history_summary">查看已保存的记录</string>
-  <string name="log_title">模块日志</string>
-  <string name="log_summary">点击导出，长按清空（二次确认）</string>
-  <string name="log_clear_title">清空模块日志</string>
+  <string name="log_title">模块运行日志</string>
+  <string name="log_summary">点击导出，长按清空</string>
+  <string name="log_clear_title">清空模块运行日志</string>
   <string name="log_clear_message">将删除当前及历史日志，无法恢复。</string>
-  <string name="log_clear_done">已清空模块日志</string>
+  <string name="log_clear_done">已清空模块运行日志</string>
   <string name="log_empty">暂无日志可导出</string>
   <string name="privacy_entry_title">隐私与权限</string>
   <string name="privacy_entry_summary">数据处理与权限说明</string>
