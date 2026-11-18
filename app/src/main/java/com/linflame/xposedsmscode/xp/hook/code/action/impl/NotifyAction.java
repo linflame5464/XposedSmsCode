@@ -100,6 +100,11 @@ public class NotifyAction extends CallableAction {
         }
 
         String smsCode = smsMsg.getSmsCode();
+        // 同一验证码短时间内只发一次：小米运动靠通知监听镜像到手表，
+        // 多一次 notify 就可能多一条手表推送。
+        if (!com.linflame.xposedsmscode.common.utils.NotificationUtils.shouldPostCode(smsCode)) {
+            return null;
+        }
         String title = buildTitle(smsMsg);
         String content = buildContent(smsCode);
 
@@ -126,6 +131,7 @@ public class NotifyAction extends CallableAction {
                     .setContentText(content)
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
                     .setGroup(NotificationConst.GROUP_KEY_SMSCODE_NOTIFICATION);
 
             if (mPluginContext != null) {

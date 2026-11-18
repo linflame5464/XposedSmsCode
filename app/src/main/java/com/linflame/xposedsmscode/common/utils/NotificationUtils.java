@@ -25,7 +25,34 @@ public class NotificationUtils {
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
+    /** 同一验证码的通知去重窗口：防止双通道/重放让手表端收到两条推送。 */
+    private static final long POST_DEDUP_WINDOW_MS = 15_000L;
+    private static final java.util.Map<String, Long> RECENT_POSTS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private NotificationUtils() {
+    }
+
+    /**
+     * 该验证码在去重窗口内是否还没发过通知。
+     *
+     * <p>小米运动/手表通过 NotificationListenerService 镜像通知，每一次
+     * {@code notify()} 都可能变成一条手表推送；同一验证码被处理两次
+     * （双通道、重放、代理重试）就会出现"通知栏只有一条、手表两条"。</p>
+     */
+    public static boolean shouldPostCode(String code) {
+        if (code == null || code.isEmpty()) return true;
+        long now = System.currentTimeMillis();
+        Long last = RECENT_POSTS.get(code);
+        if (last != null && now - last < POST_DEDUP_WINDOW_MS) {
+            XLog.d("Skip duplicated code notification for %s", code);
+            return false;
+        }
+        RECENT_POSTS.put(code, now);
+        if (RECENT_POSTS.size() > 32) {
+            RECENT_POSTS.entrySet().removeIf(e -> now - e.getValue() > POST_DEDUP_WINDOW_MS);
+        }
+        return true;
     }
 
     /** Render the adaptive launcher icon without relying on BitmapFactory for vectors. */
@@ -89,6 +116,10 @@ public class NotificationUtils {
             return false;
         }
 
+        if (!shouldPostCode(code)) {
+            return true;
+        }
+
         ensureCodeNotificationChannel(context);
 
         Intent copyCodeIntent = CopyCodeReceiver.createIntent(code);
@@ -107,6 +138,7 @@ public class NotificationUtils {
                         .setContentText(content)
                         .setContentIntent(contentIntent)
                         .setAutoCancel(true)
+                        .setOnlyAlertOnce(true)
                         .setSmallIcon(R.drawable.ic_notification_small)
                         .setGroup(NotificationConst.GROUP_KEY_SMSCODE_NOTIFICATION)
                         .setColor(ContextCompat.getColor(context, R.color.brand_accent));
