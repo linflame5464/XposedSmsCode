@@ -4,6 +4,7 @@ import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
 
 import android.Manifest
 import android.content.Context
+import android.widget.Toast
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -178,6 +180,19 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
         onBack = onBack,
         bottomInnerPadding = 32.dp,
         actions = {
+            StyleIconButton(onClick = {
+                refreshSlots()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.sim_refreshed),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }) {
+                Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = stringResource(R.string.sim_refresh_title),
+                )
+            }
             StyleIconButton(onClick = { requestNumbers() }) {
                 Icon(
                     Icons.Rounded.Phone,
