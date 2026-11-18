@@ -17,6 +17,17 @@ public final class LogExportProtocol {
     public static final String ACTION_RESULT =
             "com.linflame.xposedsmscode.action.EXPORT_LOG_RESULT";
 
+    /** App -> 电话进程：清空日志。 */
+    public static final String ACTION_CLEAR =
+            "com.linflame.xposedsmscode.action.CLEAR_LOG";
+
+    /** 电话进程 -> App：清空完成。 */
+    public static final String ACTION_CLEAR_RESULT =
+            "com.linflame.xposedsmscode.action.CLEAR_LOG_RESULT";
+
+    /** 清空结果（boolean）。 */
+    public static final String EXTRA_OK = "ok";
+
     /** 回传的日志正文（最多约 400 KB，避免超过 Binder 事务上限）。 */
     public static final String EXTRA_TEXT = "log_text";
 

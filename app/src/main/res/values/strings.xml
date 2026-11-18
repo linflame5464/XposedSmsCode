@@ -110,10 +110,12 @@
   <string name="records_enable_summary">Keep code history locally</string>
   <string name="records_history_title">Code history</string>
   <string name="records_history_summary">View, copy and manage saved records</string>
-  <string name="log_export_title">Export log file</string>
-  <string name="log_export_summary">Save to the Download folder</string>
-  <string name="log_export_ok">Saved: %1$s</string>
-  <string name="log_export_empty">No log file to export yet</string>
+  <string name="log_title">Module log</string>
+  <string name="log_summary">Tap to export, long-press to clear (confirm)</string>
+  <string name="log_clear_title">Clear module log</string>
+  <string name="log_clear_message">Current and rotated logs will be deleted. This cannot be undone.</string>
+  <string name="log_clear_done">Module log cleared</string>
+  <string name="log_empty">No log to export</string>
   <string name="privacy_entry_title">Privacy and permissions</string>
   <string name="privacy_entry_summary">Data processing, permissions and data management</string>
   <string name="operation_success">Operation succeeded</string>

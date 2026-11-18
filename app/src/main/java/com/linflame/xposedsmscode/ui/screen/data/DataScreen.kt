@@ -1,6 +1,8 @@
 package com.linflame.xposedsmscode.ui.screen.data
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.net.Uri
 import android.content.Context
 import android.content.SharedPreferences
@@ -67,6 +69,9 @@ import com.linflame.xposedsmscode.ui.screen.settings.WebDavSettingsActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class BackupScope { SETTINGS, RECORDS, ALL }
 
@@ -101,6 +106,76 @@ fun DataScreen(
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var backupMenu by remember { mutableStateOf(false) }
     var restoreMenu by remember { mutableStateOf(false) }
+
+    // ---- 模块日志：点击导出（自选路径，默认 Download）、长按清空（二次确认） ----
+    var pendingLogText by remember { mutableStateOf<String?>(null) }
+    var confirmClearLog by remember { mutableStateOf(false) }
+
+    val logSaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val text = pendingLogText
+        pendingLogText = null
+        if (result.resultCode != Activity.RESULT_OK || text == null) {
+            return@rememberLauncherForActivityResult
+        }
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { LogExporter.writeTo(context, uri, text) }.getOrDefault(false)
+            }
+            notify(
+                if (saved) context.getString(R.string.operation_success)
+                else context.getString(R.string.operation_failed)
+            )
+        }
+    }
+
+    fun pickLogSaveTarget(text: String) {
+        pendingLogText = text
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, "XposedSmsCode-log-$stamp.txt")
+            putExtra(
+                android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                LogExporter.defaultDownloadUri()
+            )
+        }
+        runCatching { logSaveLauncher.launch(intent) }
+            .onFailure { notify(context.getString(R.string.operation_failed)) }
+    }
+
+    fun exportLog() {
+        if (busy) return
+        scope.launch {
+            busy = true
+            val text = withContext(Dispatchers.IO) {
+                runCatching { LogExporter.fetchText(context) }.getOrNull()
+            }
+            busy = false
+            if (text.isNullOrBlank()) {
+                notify(context.getString(R.string.log_empty))
+            } else {
+                pickLogSaveTarget(text)
+            }
+        }
+    }
+
+    fun clearLog() {
+        if (busy) return
+        scope.launch {
+            busy = true
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { LogExporter.clear(context) }.getOrDefault(false)
+            }
+            busy = false
+            notify(
+                context.getString(if (ok) R.string.log_clear_done else R.string.operation_failed)
+            )
+        }
+    }
 
     fun performImport(uri: Uri, permissionRequested: Boolean, notificationGranted: Boolean) {
         runBackup(
@@ -263,29 +338,15 @@ fun DataScreen(
             ),
             SettingsGroup(
                 entries = listOf(
-                    SettingsEntry.Link(
-                        title = stringResource(R.string.log_export_title),
-                        summary = stringResource(R.string.log_export_summary),
-                        icon = Icons.Rounded.BugReport,
-                        onClick = {
-                            if (!busy) {
-                                scope.launch {
-                                    busy = true
-                                    val result = withContext(Dispatchers.IO) {
-                                        runCatching { LogExporter.export(context) }.getOrNull()
-                                    }
-                                    busy = false
-                                    notify(
-                                        if (result != null) {
-                                            context.getString(R.string.log_export_ok, result.fileName)
-                                        } else {
-                                            context.getString(R.string.log_export_empty)
-                                        }
-                                    )
-                                }
-                            }
-                        },
-                    ),
+                    SettingsEntry.Custom {
+                        BackupEntryRow(
+                            icon = Icons.Rounded.BugReport,
+                            title = stringResource(R.string.log_title),
+                            summary = stringResource(R.string.log_summary),
+                            onClick = { exportLog() },
+                            onLongClick = { confirmClearLog = true },
+                        )
+                    },
                     SettingsEntry.Link(
                         title = stringResource(R.string.privacy_entry_title),
                         summary = stringResource(R.string.privacy_entry_summary),
@@ -317,6 +378,38 @@ fun DataScreen(
     if (showPrivacy) {
         PrivacyNoticeDialog(context) { showPrivacy = false }
     }
+
+    if (confirmClearLog) {
+        ClearLogDialog(
+            onDismiss = { confirmClearLog = false },
+            onConfirm = {
+                confirmClearLog = false
+                clearLog()
+            },
+        )
+    }
+}
+
+@Composable
+private fun ClearLogDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    StyleDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.log_clear_title)) },
+        text = { Text(stringResource(R.string.log_clear_message)) },
+        confirmButton = {
+            StyleTextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.clear))
+            }
+        },
+        dismissButton = {
+            StyleTextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -326,11 +419,12 @@ private fun BackupEntryRow(
     title: String,
     summary: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick ?: onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

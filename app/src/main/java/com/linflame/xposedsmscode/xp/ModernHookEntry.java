@@ -449,9 +449,15 @@ public class ModernHookEntry extends XposedModule {
             BroadcastReceiver receiver = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context ctx, Intent intent) {
-                    if (intent == null
-                            || !com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_REQUEST
-                            .equals(intent.getAction())) {
+                    if (intent == null || intent.getAction() == null) {
+                        return;
+                    }
+                    String action = intent.getAction();
+                    boolean isExport = com.linflame.xposedsmscode.common.utils.LogExportProtocol
+                            .ACTION_REQUEST.equals(action);
+                    boolean isClear = com.linflame.xposedsmscode.common.utils.LogExportProtocol
+                            .ACTION_CLEAR.equals(action);
+                    if (!isExport && !isClear) {
                         return;
                     }
                     // 只接受本 App 的请求（API 34+ 能拿到发送方包名）
@@ -462,12 +468,28 @@ public class ModernHookEntry extends XposedModule {
                         } catch (Throwable ignored) {
                         }
                     }
-                    XLog.i("export log request from %s", sender == null ? "unknown" : sender);
+                    XLog.i("%s request from %s",
+                            isClear ? "clear log" : "export log",
+                            sender == null ? "unknown" : sender);
                     if (sender != null && !SMSCODE_PACKAGE.equals(sender)) {
-                        XLog.i("export log request ignored (not %s)", SMSCODE_PACKAGE);
+                        XLog.i("log request ignored (not %s)", SMSCODE_PACKAGE);
                         return;
                     }
                     try {
+                        if (isClear) {
+                            boolean ok = clearLogFiles();
+                            Intent reply = new Intent(
+                                    com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_CLEAR_RESULT)
+                                    .setPackage(SMSCODE_PACKAGE)
+                                    .putExtra(
+                                            com.linflame.xposedsmscode.common.utils.LogExportProtocol.EXTRA_OK,
+                                            ok);
+                            context.sendBroadcast(reply);
+                            // 用框架日志记录，避免清空后又写回文件、重新生成日志
+                            log(Log.INFO, TAG, "Cleared log files: " + ok);
+                            return;
+                        }
+
                         String text = readLogForExport();
                         Intent reply = new Intent(
                                 com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_RESULT)
@@ -478,17 +500,41 @@ public class ModernHookEntry extends XposedModule {
                         context.sendBroadcast(reply);
                         XLog.i("Exported log (%d chars) to %s", text.length(), SMSCODE_PACKAGE);
                     } catch (Throwable t) {
-                        log(Log.ERROR, TAG, "Failed to export log", t);
+                        log(Log.ERROR, TAG, "Failed to handle log request", t);
                     }
                 }
             };
             IntentFilter filter = new IntentFilter(
                     com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_REQUEST);
+            filter.addAction(
+                    com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_CLEAR);
             context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
             mLogExportReceiver = receiver;
             log(Log.INFO, TAG, "Registered log export receiver");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register log export receiver: " + t.getMessage());
+        }
+    }
+
+    /**
+     * 删除所有日志文件（当前 + 轮转的历史）。
+     */
+    private boolean clearLogFiles() {
+        try {
+            java.io.File dir = new java.io.File(XLog.LOG_DIR_PATH);
+            java.io.File[] files = dir.listFiles();
+            if (files != null) {
+                for (java.io.File f : files) {
+                    if (f != null && f.isFile()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        f.delete();
+                    }
+                }
+            }
+            return true;
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "Failed to clear log files", t);
+            return false;
         }
     }
 
