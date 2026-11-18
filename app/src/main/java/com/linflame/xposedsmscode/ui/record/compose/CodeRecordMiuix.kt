@@ -519,11 +519,6 @@ private fun MiuixRecordDetailsDialog(
         ""
     }
     val simNumber = record.simNumber.orEmpty().trim()
-    val simText = when {
-        simRemark.isEmpty() -> simNumber
-        simNumber.isEmpty() -> simRemark
-        else -> "$simRemark · $simNumber"
-    }
     OverlayDialog(
         show = true,
         onDismissRequest = onDismiss
@@ -537,13 +532,35 @@ private fun MiuixRecordDetailsDialog(
                 fontWeight = FontWeight.SemiBold,
                 color = MiuixTheme.colorScheme.onSurface,
             )
+            // 第一行：日期 时间（顶左边）
             Text(
-                text = if (simText.isNotEmpty()) "$date · $simText" else date,
+                text = date,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
+            // 第二行：卡名顶左边、号码顶右边
+            if (simRemark.isNotEmpty() || simNumber.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = simRemark,
+                        textAlign = TextAlign.Start,
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Text(
+                        text = simNumber,
+                        textAlign = TextAlign.End,
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

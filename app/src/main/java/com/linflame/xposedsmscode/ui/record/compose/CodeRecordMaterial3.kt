@@ -510,33 +510,42 @@ private fun Material3RecordDetailsDialog(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                // 第一行：日期 时间（顶左边）
                 Text(
                     text = date,
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                 )
-                // 详情里才显示号码：列表只显示卡名（备注 / 非本机SIM卡）
+                // 第二行：卡名顶左边、号码顶右边
                 val simRemark = if (record.simSlot != null) {
                     SimSlotUtils.labelForRecord(LocalContext.current, record)
                 } else {
                     ""
                 }
                 val simNumber = record.simNumber.orEmpty().trim()
-                val simText = when {
-                    simRemark.isEmpty() -> simNumber
-                    simNumber.isEmpty() -> simRemark
-                    else -> "$simRemark · $simNumber"
-                }
-                if (simText.isNotEmpty()) {
-                    Text(
-                        text = simText,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                if (simRemark.isNotEmpty() || simNumber.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = simRemark,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Start,
+                        )
+                        Text(
+                            text = simNumber,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.End,
+                        )
+                    }
                 }
             }
         },
