@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
 import android.provider.Telephony;
+import android.telephony.SmsMessage;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -182,6 +183,33 @@ public class ModernHookEntry extends XposedModule {
                 });
             }
             log(Log.INFO, TAG, "Hooked InboundSmsHandler constructors");
+
+            // 5.5 提前拦截：系统是「先写 raw 表 -> 1~2 秒后才 dispatchIntent」，
+            //     这里在写 raw 之前就把单条验证码短信拦下来，省掉那段系统延迟。
+            //     多片（count > 1）短信不在这里处理，仍走 dispatchIntent 通道。
+            int hookedProcessCount = 0;
+            for (Method method : handlerClass.getDeclaredMethods()) {
+                if (!"processMessagePart".equals(method.getName())) continue;
+                if (method.getParameterTypes().length != 1) continue;
+                hook(method).intercept(chain -> {
+                    try {
+                        Object tracker = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
+                        if (shouldBlockSinglePartTracker(tracker)) {
+                            XLog.i("Blocked code SMS before raw insert (early hook)");
+                            return null;
+                        }
+                    } catch (Throwable t) {
+                        XLog.e("Error in processMessagePart hook", t);
+                    }
+                    return chain.proceed();
+                });
+                hookedProcessCount++;
+            }
+            if (hookedProcessCount > 0) {
+                log(Log.INFO, TAG, "Hooked processMessagePart (" + hookedProcessCount + "): early block before raw insert");
+            } else {
+                log(Log.WARN, TAG, "processMessagePart not found, fallback to dispatchIntent only");
+            }
 
             // 6. Hook ALL dispatchIntent overloads to ensure compatibility across all Android versions and OEM ROMs
             int hookedDispatchCount = 0;
@@ -595,6 +623,88 @@ public class ModernHookEntry extends XposedModule {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * 提前拦截用的判定：{@code InboundSmsHandler#processMessagePart} 的 tracker。
+     *
+     * <p>只处理单条短信（count == 1）。验证码短信都是短消息，
+     * 多片长短信继续交给 dispatchIntent 通道，避免影响分片拼接。</p>
+     */
+    private boolean shouldBlockSinglePartTracker(Object tracker) {
+        if (tracker == null || mPhoneContext == null) return false;
+
+        Object countObj = invokeNoArg(tracker, "getCount");
+        if (!(countObj instanceof Integer) || (Integer) countObj != 1) {
+            return false;
+        }
+
+        Object pduObj = invokeNoArg(tracker, "getPdu");
+        if (!(pduObj instanceof byte[])) return false;
+        byte[] pdu = (byte[]) pduObj;
+
+        Object formatObj = invokeNoArg(tracker, "getFormat");
+        String format = formatObj instanceof String ? (String) formatObj : null;
+
+        SmsMessage sms = null;
+        try {
+            sms = SmsMessage.createFromPdu(pdu, format);
+        } catch (Throwable ignored) {
+            try {
+                sms = SmsMessage.createFromPdu(pdu);
+            } catch (Throwable ignored2) {
+            }
+        }
+        if (sms == null) return false;
+
+        String body = sms.getDisplayMessageBody();
+        String sender = sms.getDisplayOriginatingAddress();
+        if (TextUtils.isEmpty(body) || TextUtils.isEmpty(sender)) return false;
+
+        SharedPreferences sp = getModulePreferences();
+        if (!XSPUtils.blockSmsEnabled(sp)) return false;
+
+        long timestamp = sms.getTimestampMillis();
+
+        // 路由：优先 tracker 的 subId，其次用号码解析出的 subId
+        int subId = -1;
+        Object subIdObj = invokeNoArg(tracker, "getSubId");
+        if (subIdObj instanceof Integer && (Integer) subIdObj >= 0) {
+            subId = (Integer) subIdObj;
+        }
+        Integer simSlot = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
+                .resolveSlot(mPhoneContext, subId, null);
+        Integer subIdValue = subId >= 0 ? subId : null;
+
+        XLog.i("SMS received (early, count=1): subId=%s slot=%s", subIdValue, simSlot);
+
+        Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
+        CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, sender, body,
+                timestamp, subIdValue, simSlot, sp);
+        ParseResult parseResult = worker.parse();
+
+        XLog.i("SMS lag (early): %d ms", System.currentTimeMillis() - timestamp);
+        return parseResult != null && parseResult.isBlockSms();
+    }
+
+    /**
+     * 无参反射调用，沿父类向上找。
+     */
+    private static Object invokeNoArg(Object target, String methodName) {
+        if (target == null || TextUtils.isEmpty(methodName)) return null;
+        Class<?> clazz = target.getClass();
+        while (clazz != null && clazz != Object.class) {
+            try {
+                Method method = clazz.getDeclaredMethod(methodName);
+                method.setAccessible(true);
+                return method.invoke(target);
+            } catch (NoSuchMethodException e) {
+                clazz = clazz.getSuperclass();
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static Method findDeclaredMethod(Class<?> type, String name, Class<?>... parameterTypes) {
