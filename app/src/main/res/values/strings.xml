@@ -306,8 +306,6 @@
   <string name="record_filter_all_sims">All SIMs</string>
   <string name="sim_slot_1">SIM 1</string>
   <string name="sim_slot_2">SIM 2</string>
-  <string name="sim_refresh_title">Refresh</string>
-  <string name="sim_refreshed">Refreshed</string>
   <string name="sim_permission_required">Phone permission is required to read SIM cards</string>
   <string name="sim_empty_state">No SIM card detected</string>
   <string name="sim_not_present">Not in this device</string>

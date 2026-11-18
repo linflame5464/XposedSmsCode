@@ -4,7 +4,6 @@ import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
 
 import android.Manifest
 import android.content.Context
-import android.widget.Toast
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,6 +54,7 @@ import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -91,10 +90,25 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
     // 只有插着卡的槽位才显示；未插卡的槽位直接隐藏
     var activeSlots by remember { mutableStateOf(emptyList<Int>()) }
     var permissionGranted by remember { mutableStateOf(SimCardReader.hasPermission(context)) }
+    var refreshing by remember { mutableStateOf(false) }
 
     fun refreshSlots() {
         permissionGranted = SimCardReader.hasPermission(context)
         activeSlots = SimCardReader.read(context).map { it.slot }.distinct().sorted()
+    }
+
+    // 和其它设置页一致：下拉刷新
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            try {
+                refreshSlots()
+                delay(500)
+            } finally {
+                refreshing = false
+            }
+        }
     }
 
     // 进来就先确保有电话权限，否则无法判断哪些槽位插了卡
@@ -179,20 +193,9 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
         title = stringResource(R.string.sim_management_title),
         onBack = onBack,
         bottomInnerPadding = 32.dp,
+        isRefreshing = refreshing,
+        onRefresh = { refresh() },
         actions = {
-            StyleIconButton(onClick = {
-                refreshSlots()
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.sim_refreshed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }) {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = stringResource(R.string.sim_refresh_title),
-                )
-            }
             StyleIconButton(onClick = { requestNumbers() }) {
                 Icon(
                     Icons.Rounded.Phone,

@@ -305,8 +305,6 @@
   <string name="record_filter_all_sims">全部卡</string>
   <string name="sim_slot_1">卡1</string>
   <string name="sim_slot_2">卡2</string>
-  <string name="sim_refresh_title">重新整理</string>
-  <string name="sim_refreshed">已重新整理</string>
   <string name="sim_permission_required">需要電話權限才能讀取 SIM 卡資訊</string>
   <string name="sim_empty_state">未偵測到已插入的 SIM 卡</string>
   <string name="sim_not_present">非本機 SIM 卡</string>
