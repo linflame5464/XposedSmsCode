@@ -24,10 +24,7 @@ public final class SmsRoutingUtils {
             "subscription", "sub_id", "subscription_id", "subscriptionId", "subId"
     };
     private static final String[] SLOT_KEYS = {
-            "slot", "simSlot", "sim_slot", "slot_id", "slotId", "phoneId", "simSlotIndex",
-            // MIUI/HyperOS 的 sms 表用 sim_id 表示 0 基卡槽下标（0=卡1，1=卡2），
-            // 云短信的 Provider 写入里只有它、没有 sub_id。
-            "sim_id"
+            "slot", "simSlot", "sim_slot", "slot_id", "slotId", "phoneId", "simSlotIndex"
     };
 
     private SmsRoutingUtils() {
@@ -35,6 +32,17 @@ public final class SmsRoutingUtils {
 
     public static int readSubId(Intent intent) {
         return readIntExtra(intent, SUB_ID_KEYS, UNKNOWN_SUB_ID);
+    }
+
+    /**
+     * 读 MIUI/HyperOS 云短信里的 {@code sim_id}。
+     *
+     * <p>它是 **1 基的卡槽序号**（1=slotIndex 0，2=slotIndex 1），不是 0 基下标，
+     * 所以调用方要减 1 再当 slotIndex 用。读不到返回 {@code null}。</p>
+     */
+    public static Integer readSimId(android.content.ContentValues values) {
+        int raw = readIntValue(values, new String[]{"sim_id"}, UNKNOWN_SLOT);
+        return raw >= 0 ? raw : null;
     }
 
     /**

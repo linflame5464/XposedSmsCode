@@ -359,6 +359,17 @@ public class ModernHookEntry extends XposedModule {
         // 所以先取卡槽，再从卡槽反查 subId；反过来也一样兼容。
         int subIdRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSubId(values);
         int slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSlot(values);
+
+        // MIUI/HyperOS 云短信只给 sim_id，它是 1 基卡槽序号（1 -> slotIndex 0）。
+        // 例：sms 表里 sim_id=1 的行同时是 sub_id=2，而 subId 2 的 slotIndex 是 0，
+        // 正好等于 1-1，可交叉验证。
+        if (slotRaw < 0) {
+            Integer simId = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSimId(values);
+            if (simId != null && simId >= 1) {
+                slotRaw = simId - 1;
+            }
+        }
+
         if (slotRaw < 0 && subIdRaw >= 0) {
             slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
                     .resolveSlot(mPhoneContext, subIdRaw, null);
@@ -367,6 +378,25 @@ public class ModernHookEntry extends XposedModule {
             subIdRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
                     .getSubIdForSlot(mPhoneContext, slotRaw);
         }
+
+        // sim_id 的语义在 MIUI 上不可靠（不同通道给的值含义不一致），
+        // 超出实际卡槽数就直接判为未知，宁可空着也别标错卡。
+        if (slotRaw >= 0) {
+            int modemCount = 1;
+            try {
+                android.telephony.TelephonyManager tm =
+                        mPhoneContext.getSystemService(android.telephony.TelephonyManager.class);
+                if (tm != null) modemCount = Math.max(1, tm.getActiveModemCount());
+            } catch (Throwable ignored) {
+            }
+            if (slotRaw >= modemCount) {
+                log(Log.INFO, TAG, "provider insert: slot out of range (slot=" + slotRaw
+                        + ", modems=" + modemCount + "), treat as unknown");
+                slotRaw = -1;
+                subIdRaw = -1;
+            }
+        }
+
         Integer subId = subIdRaw >= 0 ? subIdRaw : null;
         Integer simSlot = slotRaw >= 0 ? slotRaw : null;
         Long date = getLongSafe(values, "date");
@@ -389,6 +419,13 @@ public class ModernHookEntry extends XposedModule {
         if (parseResult != null && simSlot == null) {
             log(Log.INFO, TAG, "provider insert routing unknown: subId=" + subId
                     + " keys=" + values.keySet());
+        }
+        // 原始路由字段值：sim_id 的语义在各通道不一致，留作后续校准
+        if (parseResult != null) {
+            log(Log.INFO, TAG, "provider insert raw routing: sim_id=" + values.get("sim_id")
+                    + ", sub_id=" + values.get("sub_id")
+                    + ", sim=" + values.get("sim")
+                    + " -> sub=" + subId + " slot=" + simSlot);
         }
 
         // 一条 INFO 摘要：谁发的、哪张卡、有没有验证码、最终处理方式
