@@ -532,14 +532,27 @@ private fun MiuixRecordDetailsDialog(
                 fontWeight = FontWeight.SemiBold,
                 color = MiuixTheme.colorScheme.onSurface,
             )
-            // 第一行：日期 时间（顶左边）
-            Text(
-                text = date,
+            // 第一行：日期顶左边、时间顶右边
+            val datePart = date.substringBefore(' ')
+            val timePart = date.substringAfter(' ', "")
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Start,
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = datePart,
+                    textAlign = TextAlign.Start,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = timePart,
+                    textAlign = TextAlign.End,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
             // 第二行：卡名顶左边、号码顶右边
             if (simRemark.isNotEmpty() || simNumber.isNotEmpty()) {
                 Row(

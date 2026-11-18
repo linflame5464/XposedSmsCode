@@ -510,14 +510,27 @@ private fun Material3RecordDetailsDialog(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                // 第一行：日期 时间（顶左边）
-                Text(
-                    text = date,
+                // 第一行：日期顶左边、时间顶右边
+                val datePart = date.substringBefore(' ')
+                val timePart = date.substringAfter(' ', "")
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Start,
-                )
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = datePart,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Start,
+                    )
+                    Text(
+                        text = timePart,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                    )
+                }
                 // 第二行：卡名顶左边、号码顶右边
                 val simRemark = if (record.simSlot != null) {
                     SimSlotUtils.labelForRecord(LocalContext.current, record)
