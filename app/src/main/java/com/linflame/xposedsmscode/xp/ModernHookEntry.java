@@ -53,6 +53,7 @@ public class ModernHookEntry extends XposedModule {
     private final ThreadLocal<Boolean> mInDispatch = new ThreadLocal<>();
     private final java.util.concurrent.atomic.AtomicBoolean mProviderHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.concurrent.atomic.AtomicInteger mProviderBlockedCount = new java.util.concurrent.atomic.AtomicInteger(0);
+    private BroadcastReceiver mLogExportReceiver;
 
     @Override
     public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
@@ -436,6 +437,96 @@ public class ModernHookEntry extends XposedModule {
         return blocked;
     }
 
+    /**
+     * 响应 App 的「导出日志」请求：读自己的日志文件，把内容广播回去。
+     *
+     * <p>App 读不到 com.android.phone 的私有目录，走 su 又要给它 root 授权，
+     * 而模块本身不需要 root 就能用，所以改成这条广播通道。</p>
+     */
+    private void registerLogExportReceiver(Context context) {
+        if (mLogExportReceiver != null) return;
+        try {
+            BroadcastReceiver receiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (intent == null
+                            || !com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_REQUEST
+                            .equals(intent.getAction())) {
+                        return;
+                    }
+                    // 只接受本 App 的请求（API 34+ 能拿到发送方包名）
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        try {
+                            String sender = getSentFromPackage();
+                            if (sender != null && !SMSCODE_PACKAGE.equals(sender)) {
+                                log(Log.WARN, TAG, "export log request from " + sender + " ignored");
+                                return;
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    try {
+                        String text = readLogForExport();
+                        Intent reply = new Intent(
+                                com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_RESULT)
+                                .setPackage(SMSCODE_PACKAGE)
+                                .putExtra(
+                                        com.linflame.xposedsmscode.common.utils.LogExportProtocol.EXTRA_TEXT,
+                                        text);
+                        context.sendBroadcast(reply);
+                        log(Log.INFO, TAG, "Exported log (" + text.length() + " chars) to "
+                                + SMSCODE_PACKAGE);
+                    } catch (Throwable t) {
+                        log(Log.ERROR, TAG, "Failed to export log", t);
+                    }
+                }
+            };
+            IntentFilter filter = new IntentFilter(
+                    com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_REQUEST);
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            mLogExportReceiver = receiver;
+            log(Log.INFO, TAG, "Registered log export receiver");
+        } catch (Throwable t) {
+            log(Log.WARN, TAG, "Failed to register log export receiver: " + t.getMessage());
+        }
+    }
+
+    /**
+     * 读日志用于导出：.1 在前、当前在后，总量截断到协议上限。
+     */
+    private String readLogForExport() {
+        int max = com.linflame.xposedsmscode.common.utils.LogExportProtocol.MAX_EXPORT_BYTES;
+        StringBuilder sb = new StringBuilder();
+        java.io.File dir = new java.io.File(XLog.LOG_DIR_PATH);
+        appendFileTail(sb, new java.io.File(dir, XLog.LOG_FILE_NAME + ".1"), max);
+        appendFileTail(sb, new java.io.File(dir, XLog.LOG_FILE_NAME), max);
+        String text = sb.toString();
+        if (text.length() > max) {
+            text = text.substring(text.length() - max);
+        }
+        return text;
+    }
+
+    private void appendFileTail(StringBuilder sb, java.io.File file, int maxBytes) {
+        if (file == null || !file.isFile()) return;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            long skip = Math.max(0L, file.length() - maxBytes);
+            while (skip > 0) {
+                long skipped = in.skip(skip);
+                if (skipped <= 0) break;
+                skip -= skipped;
+            }
+            java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+            char[] buf = new char[4096];
+            int n;
+            while ((n = reader.read(buf)) > 0) {
+                sb.append(buf, 0, n);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static Method findDeclaredMethod(Class<?> type, String name, Class<?>... parameterTypes) {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             try {
@@ -478,6 +569,7 @@ public class ModernHookEntry extends XposedModule {
                 registerCopyCodeReceiver();
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
                 registerActivationReceivers(mPhoneContext);
+                registerLogExportReceiver(mPhoneContext);
                 requestPrefSync(mPhoneContext);
                 SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
                 log(Log.INFO, TAG, "Phone context initialized successfully");

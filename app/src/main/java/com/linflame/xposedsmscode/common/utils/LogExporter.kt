@@ -1,32 +1,39 @@
 package com.linflame.xposedsmscode.common.utils
 
+import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
- * 把 XLog 的日志文件导出到「下载」目录，方便取出来排查。
+ * 把 hook 的运行日志导出到「下载」目录。
  *
- * <p>日志由电话进程（uid radio）写在 /data/misc/radio/xsmscode/ 下，
- * 该目录的 SELinux 类型与权限只允许 radio 访问，App 直接读不到，
- * 所以这里通过 `su -c cat` 取内容（本模块本来就依赖 root）。</p>
+ * <p>日志文件在电话进程的私有目录里，App 读不到、也不要求 root，
+ * 所以走广播：发 [LogExportProtocol.ACTION_REQUEST]，
+ * 电话进程读到内容后用 [LogExportProtocol.ACTION_RESULT] 回传。</p>
  */
 object LogExporter {
 
     data class Result(val fileName: String, val uri: Uri)
 
+    private const val TIMEOUT_MS = 6000L
+
     /**
-     * 导出日志。没有任何日志或取不到 root 时返回 null。
+     * 导出日志。没有日志、或电话进程没响应（模块未激活）时返回 null。
      */
-    fun export(context: Context): Result? {
-        val content = readLogAsRoot() ?: return null
-        if (content.isBlank()) return null
+    suspend fun export(context: Context): Result? {
+        val text = requestLogText(context) ?: return null
+        if (text.isBlank()) return null
 
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val fileName = "XposedSmsCode-log-$stamp.txt"
@@ -40,31 +47,37 @@ object LogExporter {
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = context.contentResolver.insert(collection, values) ?: return null
         context.contentResolver.openOutputStream(uri)?.use { out ->
-            out.write(content.toByteArray(Charsets.UTF_8))
+            out.write(text.toByteArray(Charsets.UTF_8))
         } ?: return null
 
         return Result(fileName, uri)
     }
 
-    /**
-     * 按时间顺序拼接轮转日志：先 .1（旧）再当前日志。
-     */
-    private fun readLogAsRoot(): String? {
-        val dir = XLog.LOG_DIR_PATH
-        val name = XLog.LOG_FILE_NAME
-        val command = "cat '$dir/$name.1' 2>/dev/null; cat '$dir/$name' 2>/dev/null"
-        return try {
-            val process = ProcessBuilder("su", "-c", command)
-                .redirectErrorStream(true)
-                .start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            if (!process.waitFor(20, TimeUnit.SECONDS)) {
-                process.destroy()
-                return null
+    private suspend fun requestLogText(context: Context): String? {
+        val pending = CompletableDeferred<String>()
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action != LogExportProtocol.ACTION_RESULT) return
+                pending.complete(intent.getStringExtra(LogExportProtocol.EXTRA_TEXT) ?: "")
             }
-            if (process.exitValue() != 0 && output.isEmpty()) null else output
-        } catch (_: Throwable) {
-            null
+        }
+
+        val filter = IntentFilter(LogExportProtocol.ACTION_RESULT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            context.registerReceiver(receiver, filter)
+        }
+
+        return try {
+            context.sendBroadcast(
+                Intent(LogExportProtocol.ACTION_REQUEST).setPackage(context.packageName)
+            )
+            withTimeoutOrNull(TIMEOUT_MS) { pending.await() }
+        } finally {
+            runCatching { context.unregisterReceiver(receiver) }
         }
     }
 }
