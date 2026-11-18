@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.ui.component.bottombar
 import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -89,6 +91,13 @@ fun BottomBarMiuix(
         BlurredBar(blurBackdrop) {
             Column(
                 modifier.fillMaxWidth()
+                    // 参考 KernelSU：有模糊时用透明（背景由模糊层画），
+                    // 没有模糊（关闭毛玻璃 / ROM 不支持）时退回实色 surface，
+                    // 否则底栏完全没有背景，内容会从底下透出来。
+                    .background(
+                        if (blurBackdrop != null) Color.Transparent
+                        else MiuixTheme.colorScheme.surface
+                    )
                     .onSizeChanged { barWidthPx = it.width }
                     .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .navigationBarsPadding()
