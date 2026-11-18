@@ -98,6 +98,8 @@ public class CodeWorker {
         }
 
         boolean verboseLog = XSPUtils.isVerboseLogMode(xsp);
+        // 只有开了「Verbose logging」才双写 LSPosed 面板；否则单通道，日志更干净
+        XLog.setLogToXposed(verboseLog);
         if (verboseLog) {
             XLog.setLogLevel(Log.VERBOSE);
         } else {

@@ -9,7 +9,17 @@ public class XLog {
 
     private static final String LOG_TAG = BuildConfig.LOG_TAG;
     private static int sLogLevel = BuildConfig.LOG_LEVEL;
-    private static final boolean LOG_TO_XPOSED = BuildConfig.LOG_TO_XPOSED;
+
+    /**
+     * 是否把日志同时写一份到 LSPosed 的日志面板（tag=LSPosed-Bridge）。
+     *
+     * <p>默认关闭：只写一个 tag，避免同一个进程里出现两行重复日志、
+     * 也降低被 ROM 的 logd 节流丢掉的可能。</p>
+     *
+     * <p>由「Verbose logging」开关（PrefConst.KEY_VERBOSE_LOG_MODE）决定，
+     * 开启后恢复双写，方便在 LSPosed 面板里排查。</p>
+     */
+    private static volatile boolean sLogToXposed = false;
 
     private XLog() {
     }
@@ -26,12 +36,11 @@ public class XLog {
             message += '\n' + stacktraceStr;
         }
 
-        // Write to the default log tag
+        // 默认只写这一个 tag
         Log.println(priority, LOG_TAG, message);
 
-        // Duplicate to the Xposed log if enabled
-        if (LOG_TO_XPOSED) {
-            // only log to LSPosed
+        // 开了详细日志模式才同时写到 LSPosed 面板
+        if (sLogToXposed && BuildConfig.LOG_TO_XPOSED) {
             Log.println(priority, "LSPosed-Bridge", LOG_TAG + ": " + message);
         }
     }
@@ -58,5 +67,12 @@ public class XLog {
 
     public static void setLogLevel(int logLevel) {
         sLogLevel = logLevel;
+    }
+
+    /**
+     * 是否同时把日志写到 LSPosed 面板。由「Verbose logging」开关控制。
+     */
+    public static void setLogToXposed(boolean enabled) {
+        sLogToXposed = enabled;
     }
 }
