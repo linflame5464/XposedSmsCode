@@ -23,6 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
@@ -263,6 +265,16 @@ private fun MainScreen(
     }
 
     val permissionScope = rememberCoroutineScope()
+    // 首次启动时应用列表权限是系统弹窗，授权后回到前台要重新预加载，
+    // 否则 AppCatalog 里留着空结果，必须重启应用才能恢复。
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (AppCatalog.cached().isNullOrEmpty()) {
+            permissionScope.launch(Dispatchers.IO) {
+                AppCatalog.invalidate()
+                runCatching { AppCatalog.load(context, force = true) }
+            }
+        }
+    }
     fun requestAppListPermission() {
         permissionScope.launch(Dispatchers.IO) {
             runCatching { context.packageManager.getInstalledApplications(0) }

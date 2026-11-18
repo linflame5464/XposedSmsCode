@@ -89,10 +89,24 @@ object AppCatalog {
                 } catch (_: Throwable) {
                     emptyList()
                 }
-                entries = loaded
-                loaded
+                // 应用列表权限还没授予时会拿到空列表；绝不能把它当成有效缓存，
+                // 否则授权后整进程都用这份空结果，必须重启应用才能恢复。
+                if (loaded.isNotEmpty()) {
+                    entries = loaded
+                    loaded
+                } else {
+                    entries ?: loaded
+                }
             }
         }
+
+    /** 清空缓存，下次 load 会重新扫描（例如刚授予应用列表权限后调用）。 */
+    fun invalidate() {
+        synchronized(lock) {
+            entries = null
+            iconCache.clear()
+        }
+    }
 
     suspend fun icon(context: Context, packageName: String?): ImageBitmap? {
         if (packageName.isNullOrBlank()) return null

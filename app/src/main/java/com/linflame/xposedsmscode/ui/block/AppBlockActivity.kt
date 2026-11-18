@@ -38,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -134,6 +136,18 @@ fun AppBlockScreen(onBack: () -> Unit) {
         }
         loadApps()
         loading = false
+    }
+
+    // 初次进入时「读取应用列表」权限是系统弹窗，授权后页面还停在空列表上；
+    // 回到前台时如果列表仍为空，就清缓存重新扫一次，不需要重启应用。
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (apps.isEmpty()) {
+            scope.launch {
+                AppCatalog.invalidate()
+                loadApps(force = true)
+                loading = false
+            }
+        }
     }
     fun refresh() {
         if (refreshing) return
