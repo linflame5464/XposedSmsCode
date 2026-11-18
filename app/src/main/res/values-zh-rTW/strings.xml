@@ -360,7 +360,7 @@
   <string name="webdav_server">WebDAV 伺服器</string>
   <string name="webdav_not_configured">未設定</string>
     <string name="webdav_sync_now">備份到雲端</string>
-    <string name="webdav_sync_now_summary">本機設定覆蓋雲端，並合併驗證碼記錄</string>
+    <string name="webdav_sync_now_summary">選擇範圍備份到雲端（雲端固定一個檔案）</string>
   <string name="webdav_schedule">定時同步</string>
     <string name="webdav_schedule_summary">按設定間隔自動備份</string>
   <string name="webdav_interval">同步間隔</string>
@@ -378,7 +378,9 @@
   <string name="webdav_user">使用者名稱</string>
   <string name="webdav_password">密碼</string>
   <string name="webdav_restore_now">從雲端還原</string>
-    <string name="webdav_restore_now_summary">雲端設定覆蓋本機，並合併驗證碼記錄</string>
+    <string name="webdav_restore_now_summary">選擇範圍從雲端還原</string>
+  <string name="webdav_backup_scope_title">備份範圍</string>
+  <string name="webdav_restore_scope_title">還原範圍</string>
     <string name="webdav_restore_success">還原完成：合併 %1$d 筆記錄</string>
   <string name="webdav_restore_empty">雲端尚無備份資料</string>
   <string name="record_action_more">更多</string>

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.feature.backup.BackupScope
 import com.linflame.xposedsmscode.feature.backup.WebDavSync
 import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
@@ -76,6 +77,8 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     var intervalDraft by remember { mutableStateOf("24") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var backupScopeDialog by remember { mutableStateOf(false) }
+    var restoreScopeDialog by remember { mutableStateOf(false) }
 
     val url = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty() }
     val user = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_USER, "").orEmpty() }
@@ -97,7 +100,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         serverDialog = false
     }
 
-    fun runSync() {
+    fun runSync(backupScope: BackupScope) {
         if (url.isBlank()) {
             message = context.getString(R.string.webdav_invalid_url)
             return
@@ -106,7 +109,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         scope.launch {
             busy = true
             val result = withContext(Dispatchers.IO) {
-                runCatching { WebDavSync.sync(context) }
+                runCatching { WebDavSync.sync(context, backupScope) }
             }
             busy = false
             result.onSuccess {
@@ -130,7 +133,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    fun runRestore() {
+    fun runRestore(backupScope: BackupScope) {
         if (url.isBlank()) {
             message = context.getString(R.string.webdav_invalid_url)
             return
@@ -139,7 +142,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         scope.launch {
             busy = true
             val result = withContext(Dispatchers.IO) {
-                runCatching { WebDavSync.restore(context) }
+                runCatching { WebDavSync.restore(context, backupScope) }
             }
             busy = false
             result.onSuccess {
@@ -197,14 +200,14 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                         summary = stringResource(R.string.webdav_sync_now_summary),
                         icon = Icons.Rounded.Sync,
                         enabled = !busy,
-                        onClick = { runSync() },
+                        onClick = { backupScopeDialog = true },
                     ),
                     SettingsEntry.Link(
                         title = stringResource(R.string.webdav_restore_now),
                         summary = stringResource(R.string.webdav_restore_now_summary),
                         icon = Icons.Rounded.CloudDownload,
                         enabled = !busy,
-                        onClick = { runRestore() },
+                        onClick = { restoreScopeDialog = true },
                     ),
                 ),
             ),
@@ -352,6 +355,28 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         )
     }
 
+    if (backupScopeDialog) {
+        WebDavScopeDialog(
+            title = stringResource(R.string.webdav_backup_scope_title),
+            onDismiss = { backupScopeDialog = false },
+            onSelected = {
+                backupScopeDialog = false
+                runSync(it)
+            },
+        )
+    }
+
+    if (restoreScopeDialog) {
+        WebDavScopeDialog(
+            title = stringResource(R.string.webdav_restore_scope_title),
+            onDismiss = { restoreScopeDialog = false },
+            onSelected = {
+                restoreScopeDialog = false
+                runRestore(it)
+            },
+        )
+    }
+
     message?.let {
         StyleDialog(
             onDismissRequest = { message = null },
@@ -364,6 +389,45 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             },
         )
     }
+}
+
+@Composable
+private fun WebDavScopeDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onSelected: (BackupScope) -> Unit,
+) {
+    StyleDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StyleTextButton(
+                    onClick = { onSelected(BackupScope.SETTINGS) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.backup_scope_settings))
+                }
+                StyleTextButton(
+                    onClick = { onSelected(BackupScope.RECORDS) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.backup_scope_records))
+                }
+                StyleTextButton(
+                    onClick = { onSelected(BackupScope.ALL) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.backup_scope_all))
+                }
+            }
+        },
+        confirmButton = {
+            StyleTextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 private fun formatTime(millis: Long): String {

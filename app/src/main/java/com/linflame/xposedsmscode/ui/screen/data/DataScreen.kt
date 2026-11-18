@@ -53,6 +53,7 @@ import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.PreferenceRules
 import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
 import com.linflame.xposedsmscode.feature.backup.AllDataBackup
+import com.linflame.xposedsmscode.feature.backup.BackupScope
 import com.linflame.xposedsmscode.feature.backup.CodeRecordsBackup
 import com.linflame.xposedsmscode.feature.backup.SettingsBackup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
@@ -73,7 +74,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class BackupScope { SETTINGS, RECORDS, ALL }
 
 @Composable
 fun DataScreen(

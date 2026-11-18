@@ -24,12 +24,14 @@ object WebDavSync {
     )
 
     /**
-     * 备份到云端：
-     * 1. 先拉取云端验证码记录并合并到本机（不预先裁剪，避免丢数据）；
-     * 2. 用本机当前偏好 + 合并后的记录生成完整备份；
-     * 3. 按“裁剪云端记录”开关裁剪云端副本后整体替换。
+     * 备份到云端。云端始终只保留一个 JSON，内含设置/记录/规则；
+     * 按 [scope] 只替换其中对应部分，未包含的部分沿用云端原内容。
+     *
+     * 1. 记录范围：先拉取云端记录合并到本机（不预先裁剪，避免丢数据）；
+     * 2. 用本机当前数据生成完整备份；
+     * 3. 按范围把对应部分写回云端文件后整体上传。
      */
-    fun sync(context: Context): Result {
+    fun sync(context: Context, scope: BackupScope = BackupScope.ALL): Result {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
         require(url.isNotEmpty()) { "WebDAV URL is empty" }
@@ -49,23 +51,39 @@ object WebDavSync {
         var trimmed = 0
         try {
             val cloud = client.download()
+            var cloudJson: JSONObject? = null
             if (cloud != null) {
-                // 先合并云端记录到本机数据库，再做裁剪，保证旧记录不会在合并前被丢弃。
                 cloudFile.writeBytes(cloud)
-                val cloudJson = JSONObject(String(cloud, StandardCharsets.UTF_8))
-                if (cloudJson.has(BackupConst.KEY_RULES)) {
-                    RuleImporter(cloudFile).use { it.doImport(context, true) }
+                cloudJson = JSONObject(String(cloud, StandardCharsets.UTF_8))
+                stripWebDavSettings(cloudJson)
+                if (scope.includesRecords) {
+                    // 先合并云端记录到本机数据库，再上传，保证旧记录不会在合并前被丢弃。
+                    if (cloudJson.has(BackupConst.KEY_RULES)) {
+                        RuleImporter(cloudFile).use { it.doImport(context, true) }
+                    }
+                    imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
+                    check(imported >= 0) { "Failed to merge cloud records" }
+                    AppIconRuleStore.applyToRecords(context)
                 }
-                imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
-                check(imported >= 0) { "Failed to merge cloud records" }
-                AppIconRuleStore.applyToRecords(context)
             }
 
             check(AllDataBackup.exportAll(context, Uri.fromFile(uploadFile))) {
                 "Failed to build local backup"
             }
-            var uploadJson = JSONObject(uploadFile.readText(StandardCharsets.UTF_8))
-            stripWebDavSettings(uploadJson)
+            val localJson = JSONObject(uploadFile.readText(StandardCharsets.UTF_8))
+            stripWebDavSettings(localJson)
+
+            var uploadJson = when (scope) {
+                BackupScope.ALL -> localJson
+                BackupScope.SETTINGS -> mergeSections(
+                    cloudJson, localJson,
+                    listOf(BackupConst.KEY_SETTINGS, BackupConst.KEY_RULES),
+                )
+                BackupScope.RECORDS -> mergeSections(
+                    cloudJson, localJson,
+                    listOf(BackupConst.KEY_RECORDS),
+                )
+            }
             if (trimEnabled) {
                 val before = uploadJson.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0
                 uploadJson = trimRecords(uploadJson, cutoff)
@@ -87,9 +105,25 @@ object WebDavSync {
     }
 
     /**
-     * 从云端恢复：云端偏好覆盖本机，云端验证码记录合并到本机，不上传。
+     * 用 [source] 里 [keys] 指定的部分覆盖 [base]，其余保持云端原内容。
+     * [base] 为空（云端还没有文件）时以 source 为基础。
      */
-    fun restore(context: Context): RestoreResult {
+    private fun mergeSections(base: JSONObject?, source: JSONObject, keys: List<String>): JSONObject {
+        val out = if (base == null) JSONObject() else JSONObject(base.toString())
+        keys.forEach { key ->
+            val value = source.opt(key)
+            if (value != null) out.put(key, value) else out.remove(key)
+        }
+        // 版本号始终用本机的，避免旧云端文件把它带回去
+        out.put(BackupConst.KEY_VERSION, BackupConst.BACKUP_VERSION)
+        return out
+    }
+
+    /**
+     * 从云端恢复：按 [scope] 只导入对应部分，不上传。
+     * 设置范围是覆盖本机；记录范围是合并，避免覆盖本机已有历史。
+     */
+    fun restore(context: Context, scope: BackupScope = BackupScope.ALL): RestoreResult {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
         require(url.isNotEmpty()) { "WebDAV URL is empty" }
@@ -104,15 +138,21 @@ object WebDavSync {
             val json = JSONObject(String(cloud, StandardCharsets.UTF_8))
             stripWebDavSettings(json)
             cloudFile.writeText(json.toString(), StandardCharsets.UTF_8)
-            // 云端设置直接覆盖本机；记录单独合并，避免覆盖本机已有历史。
-            val settingsCount = SettingsBackup.importSettings(context, Uri.fromFile(cloudFile))
-            check(settingsCount >= 0) { "Failed to import cloud settings" }
-            if (json.has(BackupConst.KEY_RULES)) {
-                RuleImporter(cloudFile).use { it.doImport(context, true) }
+
+            if (scope.includesSettings) {
+                val settingsCount = SettingsBackup.importSettings(context, Uri.fromFile(cloudFile))
+                check(settingsCount >= 0) { "Failed to import cloud settings" }
+                if (json.has(BackupConst.KEY_RULES)) {
+                    RuleImporter(cloudFile).use { it.doImport(context, true) }
+                }
             }
-            val imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
-            check(imported >= 0) { "Failed to merge cloud records" }
-            AppIconRuleStore.applyToRecords(context)
+
+            var imported = 0
+            if (scope.includesRecords) {
+                imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
+                check(imported >= 0) { "Failed to merge cloud records" }
+                AppIconRuleStore.applyToRecords(context)
+            }
             return RestoreResult(true, imported)
         } finally {
             cloudFile.delete()
