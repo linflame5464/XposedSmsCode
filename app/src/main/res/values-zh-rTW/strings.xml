@@ -109,8 +109,10 @@
   <string name="records_enable_summary">在本機保留驗證碼歷史</string>
   <string name="records_history_title">驗證碼歷史</string>
   <string name="records_history_summary">檢視、複製和管理已儲存的記錄</string>
-  <string name="verbose_log_title">輸出詳細記錄</string>
-  <string name="verbose_log_summary">將診斷資訊寫入 Xposed 記錄</string>
+  <string name="log_export_title">匯出記錄檔</string>
+  <string name="log_export_summary">把 hook 執行記錄存到 Download 目錄</string>
+  <string name="log_export_ok">已匯出：%1$s</string>
+  <string name="log_export_empty">目前沒有可匯出的記錄</string>
   <string name="privacy_entry_title">隱私與權限</string>
   <string name="privacy_entry_summary">檢視資料處理、權限用途與資料管理說明</string>
   <string name="operation_success">操作成功</string>

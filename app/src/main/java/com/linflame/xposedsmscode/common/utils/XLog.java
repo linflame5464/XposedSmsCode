@@ -4,45 +4,137 @@ import android.util.Log;
 
 import com.linflame.xposedsmscode.BuildConfig;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 
 public class XLog {
 
     private static final String LOG_TAG = BuildConfig.LOG_TAG;
-    private static int sLogLevel = BuildConfig.LOG_LEVEL;
 
     /**
-     * 是否把日志同时写一份到 LSPosed 的日志面板（tag=LSPosed-Bridge）。
+     * 文件日志目录。
      *
-     * <p>默认关闭：只写一个 tag，避免同一个进程里出现两行重复日志、
-     * 也降低被 ROM 的 logd 节流丢掉的可能。</p>
-     *
-     * <p>由「Verbose logging」开关（PrefConst.KEY_VERBOSE_LOG_MODE）决定，
-     * 开启后恢复双写，方便在 LSPosed 面板里排查。</p>
+     * <p>放在电话进程**自己的数据目录**下：com.android.phone 以 uid radio 运行，
+     * 对自己的 files 目录（radio_data_file）有写权限，SELinux 也允许；
+     * App 读不到（目录 0770 radio + 该 SELinux 类型），所以导出走 `su -c cat`，
+     * 见 {@link LogExporter}。</p>
      */
-    private static volatile boolean sLogToXposed = false;
+    public static final String LOG_DIR_PATH =
+            "/data/user_de/0/com.android.phone/files/xsmscode";
+    public static final String LOG_FILE_NAME = "xsmscode.log";
+    private static final long MAX_FILE_BYTES = 1024 * 1024L; // 1 MB 后轮转一份 .1
+
+    private static final Object FILE_LOCK = new Object();
+    private static final SimpleDateFormat FILE_TIME =
+            new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
+
+    private static volatile int sLogLevel = BuildConfig.LOG_LEVEL;
+    /** 文件日志常开；只有目录不可用时才关闭，避免反复失败刷异常。 */
+    private static volatile boolean sFileLogEnabled = true;
+    private static volatile boolean sFileLogBroken = false;
 
     private XLog() {
     }
 
     private static void log(int priority, String message, Object... args) {
-        if (priority < sLogLevel)
-            return;
-
         message = String.format(message, args);
 
         if (args.length > 0 && args[args.length - 1] instanceof Throwable) {
             Throwable throwable = (Throwable) args[args.length - 1];
-            String stacktraceStr = Log.getStackTraceString(throwable);
-            message += '\n' + stacktraceStr;
+            message += '\n' + Log.getStackTraceString(throwable);
         }
 
-        // 默认只写这一个 tag
-        Log.println(priority, LOG_TAG, message);
-
-        // 开了详细日志模式才同时写到 LSPosed 面板
-        if (sLogToXposed && BuildConfig.LOG_TO_XPOSED) {
-            Log.println(priority, "LSPosed-Bridge", LOG_TAG + ": " + message);
+        // logcat 只写达到当前级别的，避免刷屏
+        if (priority >= sLogLevel) {
+            Log.println(priority, LOG_TAG, message);
         }
+
+        // 文件日志不受级别限制：排查时最需要的就是 DEBUG 细节。
+        // 注意：不再同时写 LSPosed-Bridge，LSPosed 面板只保留 hook 生命周期的必要信息。
+        writeToFile(priority, message);
+    }
+
+    private static void writeToFile(int priority, String message) {
+        if (!sFileLogEnabled || sFileLogBroken) return;
+
+        synchronized (FILE_LOCK) {
+            try {
+                File dir = new File(LOG_DIR_PATH);
+                if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
+                    // 没有 root 创建不出来时就不再尝试
+                    sFileLogBroken = true;
+                    return;
+                }
+
+                File file = new File(dir, LOG_FILE_NAME);
+                if (file.length() > MAX_FILE_BYTES) {
+                    rotate(file);
+                }
+
+                boolean isNew = !file.exists();
+                StringBuilder sb = new StringBuilder(message.length() + 32);
+                sb.append(FILE_TIME.format(new Date()))
+                        .append(' ')
+                        .append(priorityChar(priority))
+                        .append(' ')
+                        .append(message)
+                        .append('\n');
+
+                FileOutputStream fos = new FileOutputStream(file, true);
+                try {
+                    fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                } finally {
+                    fos.close();
+                }
+
+                if (isNew) {
+                    // 电话进程是文件属主，可以改权限；App 需要读得到
+                    //noinspection ResultOfMethodCallIgnored
+                    file.setReadable(true, false);
+                }
+            } catch (Throwable t) {
+                sFileLogBroken = true;
+            }
+        }
+    }
+
+    private static void rotate(File file) {
+        File backup = new File(file.getParentFile(), LOG_FILE_NAME + ".1");
+        //noinspection ResultOfMethodCallIgnored
+        backup.delete();
+        //noinspection ResultOfMethodCallIgnored
+        file.renameTo(backup);
+        //noinspection ResultOfMethodCallIgnored
+        backup.setReadable(true, false);
+    }
+
+    private static char priorityChar(int priority) {
+        switch (priority) {
+            case Log.VERBOSE:
+                return 'V';
+            case Log.DEBUG:
+                return 'D';
+            case Log.INFO:
+                return 'I';
+            case Log.WARN:
+                return 'W';
+            case Log.ERROR:
+                return 'E';
+            default:
+                return '?';
+        }
+    }
+
+    /**
+     * 供 App 导出日志：返回日志文件（可能不存在）。
+     */
+    public static File getLogFile() {
+        return new File(new File(LOG_DIR_PATH), LOG_FILE_NAME);
     }
 
     public static void v(String message, Object... args) {
@@ -67,12 +159,5 @@ public class XLog {
 
     public static void setLogLevel(int logLevel) {
         sLogLevel = logLevel;
-    }
-
-    /**
-     * 是否同时把日志写到 LSPosed 面板。由「Verbose logging」开关控制。
-     */
-    public static void setLogToXposed(boolean enabled) {
-        sLogToXposed = enabled;
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
 import com.linflame.xposedsmscode.common.utils.AppIconRuleStore
+import com.linflame.xposedsmscode.common.utils.LogExporter
 import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
 import com.linflame.xposedsmscode.common.utils.PreferenceRules
 import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
@@ -81,7 +82,6 @@ fun DataScreen(
     var busy by remember { mutableStateOf(false) }
 
     val recordsEnabled = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_CODE_RECORDS, true) }
-    val verboseLog = remember(revision) { prefs.getBoolean(PrefConst.KEY_VERBOSE_LOG_MODE, false) }
 
     fun notify(text: String) {
         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -263,14 +263,27 @@ fun DataScreen(
             ),
             SettingsGroup(
                 entries = listOf(
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.verbose_log_title),
-                        summary = stringResource(R.string.verbose_log_summary),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.log_export_title),
+                        summary = stringResource(R.string.log_export_summary),
                         icon = Icons.Rounded.BugReport,
-                        checked = verboseLog,
-                        onCheckedChange = { value ->
-                            PreferenceRules.setBoolean(prefs, PrefConst.KEY_VERBOSE_LOG_MODE, value)
-                            PrefSyncUtils.broadcastPreferences(context)
+                        onClick = {
+                            if (!busy) {
+                                scope.launch {
+                                    busy = true
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { LogExporter.export(context) }.getOrNull()
+                                    }
+                                    busy = false
+                                    notify(
+                                        if (result != null) {
+                                            context.getString(R.string.log_export_ok, result.fileName)
+                                        } else {
+                                            context.getString(R.string.log_export_empty)
+                                        }
+                                    )
+                                }
+                            }
                         },
                     ),
                     SettingsEntry.Link(

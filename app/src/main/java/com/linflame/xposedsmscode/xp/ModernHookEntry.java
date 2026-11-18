@@ -21,6 +21,7 @@ import com.linflame.xposedsmscode.R;
 import com.linflame.xposedsmscode.common.constant.NotificationConst;
 import com.linflame.xposedsmscode.common.utils.ModuleUtils;
 import com.linflame.xposedsmscode.common.utils.NotificationUtils;
+import com.linflame.xposedsmscode.common.utils.XLog;
 import com.linflame.xposedsmscode.common.utils.XSPUtils;
 import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
@@ -324,33 +325,32 @@ public class ModernHookEntry extends XposedModule {
         if (!"sms".equals(uri.getAuthority())) return false;
 
         SharedPreferences sp = getModulePreferences();
-        final boolean verbose = XSPUtils.isVerboseLogMode(sp);
 
         // content://sms/raw 是框架的未投递表，绝不能拦
         List<String> segments = uri.getPathSegments();
         if (segments != null && !segments.isEmpty() && "raw".equals(segments.get(0))) {
-            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: raw table (" + uri + ")");
+            XLog.d("provider insert skip: raw table (%s)", uri);
             return false;
         }
 
         // 只处理收件箱，避免拦掉已发送/草稿
         Integer type = getIntegerSafe(values, "type");
         if (type != null && type != Telephony.Sms.MESSAGE_TYPE_INBOX) {
-            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: type=" + type + " (not inbox), uri=" + uri);
+            XLog.d("provider insert skip: type=%s (not inbox), uri=%s", type, uri);
             return false;
         }
 
         String address = values.getAsString("address");
         String body = values.getAsString("body");
         if (TextUtils.isEmpty(address) || TextUtils.isEmpty(body)) {
-            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: empty address/body, uri=" + uri);
+            XLog.d("provider insert skip: empty address/body, uri=%s", uri);
             return false;
         }
 
         // 没开拦截就不插手，保持原样
         if (!XSPUtils.blockSmsEnabled(sp)) {
-            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: block disabled, from="
-                    + com.linflame.xposedsmscode.common.utils.StringUtils.escape(address));
+            XLog.d("provider insert skip: block disabled, from=%s",
+                    com.linflame.xposedsmscode.common.utils.StringUtils.escape(address));
             return false;
         }
 
@@ -390,8 +390,8 @@ public class ModernHookEntry extends XposedModule {
             } catch (Throwable ignored) {
             }
             if (slotRaw >= modemCount) {
-                log(Log.INFO, TAG, "provider insert: slot out of range (slot=" + slotRaw
-                        + ", modems=" + modemCount + "), treat as unknown");
+                XLog.i("provider insert: slot out of range (slot=%s, modems=%s), treat as unknown",
+                        slotRaw, modemCount);
                 slotRaw = -1;
                 subIdRaw = -1;
             }
@@ -401,13 +401,10 @@ public class ModernHookEntry extends XposedModule {
         Integer simSlot = slotRaw >= 0 ? slotRaw : null;
         Long date = getLongSafe(values, "date");
 
-        if (verbose) {
-            log(Log.DEBUG, TAG, String.format(Locale.US,
-                    "provider insert: uri=%s type=%s from=%s subId=%s slot=%s date=%s bodyLen=%d keys=%s",
-                    uri, type,
-                    com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
-                    subId, simSlot, date, body.length(), values.keySet()));
-        }
+        XLog.d("provider insert: uri=%s type=%s from=%s date=%s bodyLen=%d keys=%s",
+                uri, type,
+                com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
+                date, body.length(), values.keySet());
 
         Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
         CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, address, body,
@@ -417,28 +414,24 @@ public class ModernHookEntry extends XposedModule {
 
         // 有验证码但认不出卡槽时，把 ContentValues 的字段名打出来，方便定位厂商用了哪个 key
         if (parseResult != null && simSlot == null) {
-            log(Log.INFO, TAG, "provider insert routing unknown: subId=" + subId
-                    + " keys=" + values.keySet());
+            XLog.i("provider insert routing unknown: subId=%s keys=%s", subId, values.keySet());
         }
         // 原始路由字段值：sim_id 的语义在各通道不一致，留作后续校准
         if (parseResult != null) {
-            log(Log.INFO, TAG, "provider insert raw routing: sim_id=" + values.get("sim_id")
-                    + ", sub_id=" + values.get("sub_id")
-                    + ", sim=" + values.get("sim")
-                    + " -> sub=" + subId + " slot=" + simSlot);
+            XLog.i("provider insert raw routing: sim_id=%s sub_id=%s sim=%s -> sub=%s slot=%s",
+                    values.get("sim_id"), values.get("sub_id"), values.get("sim"), subId, simSlot);
         }
 
-        // 一条 INFO 摘要：谁发的、哪张卡、有没有验证码、最终处理方式
-        log(Log.INFO, TAG, String.format(Locale.US,
-                "provider insert result: from=%s sub=%s slot=%s code=%s action=%s",
+        // 一条摘要：谁发的、哪张卡、有没有验证码、最终处理方式
+        XLog.i("provider insert result: from=%s sub=%s slot=%s code=%s action=%s",
                 com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
                 subId, simSlot,
                 parseResult == null ? "none" : "found",
-                parseResult == null ? "pass" : (blocked ? "block" : "pass(block off)")));
+                parseResult == null ? "pass" : (blocked ? "block" : "pass(block off)"));
 
         if (blocked) {
-            log(Log.INFO, TAG, "provider insert blocked #" + mProviderBlockedCount.incrementAndGet()
-                    + " (row not inserted, notification suppressed)");
+            XLog.i("provider insert blocked #%d (row not inserted, notification suppressed)",
+                    mProviderBlockedCount.incrementAndGet());
         }
         return blocked;
     }

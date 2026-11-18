@@ -41,7 +41,6 @@ public class HookEntry implements IXposedHookLoadPackage, IXposedHookZygoteInit 
         try {
             XSharedPreferences xsp = new XSharedPreferences(BuildConfig.APPLICATION_ID, PrefConst.PREF_NAME);
             boolean verboseLog = XSPUtils.isVerboseLogMode(xsp);
-            XLog.setLogToXposed(verboseLog);
             if (verboseLog) {
                 XLog.setLogLevel(Log.VERBOSE);
             } else {

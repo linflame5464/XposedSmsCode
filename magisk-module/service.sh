@@ -3,6 +3,11 @@ MODDIR=${0%/*}
 PKG=com.linflame.xposedsmscode
 APK="$MODDIR/system/app/XposedSmsCode/XposedSmsCode.apk"
 
+# 模块日志写在 /data/misc/radio/xsmscode/（电话进程自己的数据目录，
+# SELinux 与权限都合适），由电话进程在首次写日志时自行创建，这里不用管。
+# 早期版本试过 /data/local，但 radio 域写不了 system_data_file，已弃用。
+rm -rf /data/local/xsmscode 2>/dev/null
+
 SRC=$(pm path "$PKG" 2>/dev/null | sed -n 's/^package://p' | grep '^/data/app/' | head -n 1)
 [ -n "$SRC" ] || SRC=$(pm path "$PKG" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
 

@@ -109,8 +109,10 @@
   <string name="records_enable_summary">在本地保留验证码历史</string>
   <string name="records_history_title">验证码历史</string>
   <string name="records_history_summary">查看已保存的记录</string>
-  <string name="verbose_log_title">输出详细日志</string>
-  <string name="verbose_log_summary">写入诊断日志</string>
+  <string name="log_export_title">导出日志文件</string>
+  <string name="log_export_summary">把 hook 运行日志保存到 Download 目录</string>
+  <string name="log_export_ok">已导出：%1$s</string>
+  <string name="log_export_empty">暂时没有可导出的日志</string>
   <string name="privacy_entry_title">隐私与权限</string>
   <string name="privacy_entry_summary">数据处理与权限说明</string>
   <string name="operation_success">操作成功</string>
