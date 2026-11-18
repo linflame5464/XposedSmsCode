@@ -6,7 +6,7 @@
 
 - SIM settings are stored per phone number, so codes stay attributed correctly after swapping cards or slots
 - Fixed code recognition and interception for Xiaomi cloud SMS (push / secondary-SIM channel)
-- Backup and restore can target a scope, and scheduled sync can pick one too
+- WebDAV cloud: backup and restore can target a scope, and scheduled sync can pick one too
 - Fixed the app list not loading after granting the app-list permission until the app restarts
 - The log can now be exported from settings
 
