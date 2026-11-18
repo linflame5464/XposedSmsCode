@@ -493,14 +493,23 @@ public class ModernHookEntry extends XposedModule {
     }
 
     /**
-     * 读日志用于导出：.1 在前、当前在后，按字符数截断到协议上限。
+     * 读日志用于导出：从最旧的历史文件（.N）到当前文件依次拼接，
+     * 再按字符数截断到协议上限。
      */
     private String readLogForExport() {
         int max = com.linflame.xposedsmscode.common.utils.LogExportProtocol.MAX_EXPORT_CHARS;
-        StringBuilder sb = new StringBuilder();
         java.io.File dir = new java.io.File(XLog.LOG_DIR_PATH);
-        appendFileTail(sb, new java.io.File(dir, XLog.LOG_FILE_NAME + ".1"), max);
-        appendFileTail(sb, new java.io.File(dir, XLog.LOG_FILE_NAME), max);
+
+        java.util.List<java.io.File> files = new java.util.ArrayList<>();
+        for (int i = XLog.MAX_BACKUPS; i >= 1; i--) {
+            files.add(new java.io.File(dir, XLog.LOG_FILE_NAME + "." + i));
+        }
+        files.add(new java.io.File(dir, XLog.LOG_FILE_NAME));
+
+        StringBuilder sb = new StringBuilder();
+        for (java.io.File file : files) {
+            appendFileTail(sb, file, max);
+        }
 
         String text = sb.toString();
         boolean truncated = text.length() > max;

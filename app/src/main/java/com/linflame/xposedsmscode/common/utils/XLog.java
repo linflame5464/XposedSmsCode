@@ -27,7 +27,13 @@ public class XLog {
     public static final String LOG_DIR_PATH =
             "/data/user_de/0/com.android.phone/files/xsmscode";
     public static final String LOG_FILE_NAME = "xsmscode.log";
-    private static final long MAX_FILE_BYTES = 1024 * 1024L; // 1 MB 后轮转一份 .1
+
+    /** 单个文件上限，超过就轮转。 */
+    private static final long MAX_FILE_BYTES = 1024 * 1024L; // 1 MB
+    /** 保留的轮转文件数量（.1 ~ .N），加上当前文件总共 N+1 个。 */
+    public static final int MAX_BACKUPS = 2;
+    /** 轮转文件最长保留天数，超期的顺带删掉。 */
+    private static final long MAX_BACKUP_AGE_MS = 7L * 24 * 3600 * 1000;
 
     private static final Object FILE_LOCK = new Object();
     private static final SimpleDateFormat FILE_TIME =
@@ -112,14 +118,55 @@ public class XLog {
         }
     }
 
+    /**
+     * 轮转并清理旧日志：最多保留 {@link #MAX_BACKUPS} 份历史文件，
+     * 同时把超过 {@link #MAX_BACKUP_AGE_MS} 的旧文件删掉，避免无限增长。
+     */
     private static void rotate(File file) {
-        File backup = new File(file.getParentFile(), LOG_FILE_NAME + ".1");
+        File dir = file.getParentFile();
+
+        // 1. 先删掉最旧的一份，给后移腾位置
         //noinspection ResultOfMethodCallIgnored
-        backup.delete();
+        new File(dir, LOG_FILE_NAME + "." + MAX_BACKUPS).delete();
+
+        // 2. .i -> .(i+1)，从大到小搬，避免覆盖
+        for (int i = MAX_BACKUPS - 1; i >= 1; i--) {
+            File from = new File(dir, LOG_FILE_NAME + "." + i);
+            if (!from.isFile()) continue;
+            File to = new File(dir, LOG_FILE_NAME + "." + (i + 1));
+            //noinspection ResultOfMethodCallIgnored
+            from.renameTo(to);
+            //noinspection ResultOfMethodCallIgnored
+            to.setReadable(true, false);
+        }
+
+        // 3. 当前文件 -> .1
+        File backup = new File(dir, LOG_FILE_NAME + ".1");
         //noinspection ResultOfMethodCallIgnored
         file.renameTo(backup);
         //noinspection ResultOfMethodCallIgnored
         backup.setReadable(true, false);
+
+        // 4. 顺带清理超期的历史文件（日志停了也不会一直留着）
+        pruneOldBackups(dir);
+    }
+
+    /**
+     * 删除超过保留期的轮转文件。
+     */
+    private static void pruneOldBackups(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        long cutoff = System.currentTimeMillis() - MAX_BACKUP_AGE_MS;
+        for (File f : files) {
+            if (f == null || !f.isFile()) continue;
+            String name = f.getName();
+            if (!name.startsWith(LOG_FILE_NAME + ".")) continue;
+            if (f.lastModified() < cutoff) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
+        }
     }
 
     private static char priorityChar(int priority) {
