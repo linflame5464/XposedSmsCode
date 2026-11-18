@@ -398,6 +398,9 @@ public class ModernHookEntry extends XposedModule {
             }
         }
 
+        // 云短信到达时也顺手清一次 raw 残留（此时开机补发早已结束，删除安全）
+        SmsRawTableCleaner.purgeStaleRawRows(mPhoneContext);
+
         Integer subId = subIdRaw >= 0 ? subIdRaw : null;
         Integer simSlot = slotRaw >= 0 ? slotRaw : null;
         Long date = getLongSafe(values, "date");
@@ -818,6 +821,7 @@ public class ModernHookEntry extends XposedModule {
             Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
             SharedPreferences sp = getModulePreferences();
             SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
+            SmsRawTableCleaner.purgeStaleRawRows(mPhoneContext);
             com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
             XLog.i("SMS_DELIVER received, parsing");
             CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, intent, sp);

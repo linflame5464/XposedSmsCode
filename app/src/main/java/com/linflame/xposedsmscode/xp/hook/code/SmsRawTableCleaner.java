@@ -46,9 +46,14 @@ public final class SmsRawTableCleaner {
     private static final String COL_ID = "_id";
     private static final String COL_ADDRESS = "address";
     private static final String COL_BODY = "body";
+    /** HyperOS/MIUI 的 raw 表把正文放在 message_body，没有 body 列。 */
+    private static final String COL_BODY_ALT = "message_body";
     private static final String COL_DATE = "date";
     private static final String COL_READ = "read";
     private static final String COL_DELETED = "deleted";
+
+    /** 按「同号码 + 时间接近」兜底匹配时允许的偏差 */
+    private static final long RAW_TIME_MATCH_WINDOW_MS = 15 * 1000L;
 
     /** 清理收件箱副本时，只匹配最近 2 分钟内收到的短信，避免误删内容相同的旧短信 */
     private static final long INBOX_MATCH_WINDOW_MS = 2 * 60 * 1000L;
@@ -59,8 +64,16 @@ public final class SmsRawTableCleaner {
     /** raw 表只保留最近 3 天，避免长期积累 */
     private static final long RAW_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000;
     private static final long RAW_CLEAN_INTERVAL_MS = 24L * 60 * 60 * 1000;
+
+    /**
+     * 已经派发过的 raw 记录最多留 30 分钟：正常短信几秒内就会派发完，
+     * 超过这个时间还没被系统删掉的，基本是拦截后没能清干净的残留。
+     */
+    private static final long RAW_STALE_AGE_MS = 30L * 60 * 1000L;
+    private static final long RAW_STALE_INTERVAL_MS = 60L * 60 * 1000L;
     private static final Object RAW_CLEAN_LOCK = new Object();
     private static long sLastRawCleanMs = 0L;
+    private static long sLastStaleCleanMs = 0L;
 
     private SmsRawTableCleaner() {
     }
@@ -161,6 +174,60 @@ public final class SmsRawTableCleaner {
         return rows;
     }
 
+    /**
+     * 清理「已经派发过、但没被系统删掉」的 raw 残留（超过 30 分钟）。
+     *
+     * <p>只在确实有新短信到达时调用：此时开机补发早已结束，
+     * 老记录不可能是待派发短信，删掉是安全的。</p>
+     */
+    public static int purgeStaleRawRows(Context context) {
+        if (context == null) return 0;
+        long now = System.currentTimeMillis();
+        synchronized (RAW_CLEAN_LOCK) {
+            if (now - sLastStaleCleanMs < RAW_STALE_INTERVAL_MS) {
+                return 0;
+            }
+            sLastStaleCleanMs = now;
+        }
+
+        int rows = 0;
+        long token = Binder.clearCallingIdentity();
+        try {
+            ContentResolver resolver = context.getContentResolver();
+            List<String> ids = new ArrayList<>();
+            long before = now - RAW_STALE_AGE_MS;
+            Cursor cursor = queryRawRows(resolver, null);
+            if (cursor != null) {
+                try {
+                    int idIndex = cursor.getColumnIndex(COL_ID);
+                    int dateIndex = cursor.getColumnIndex(COL_DATE);
+                    while (cursor.moveToNext()) {
+                        if (dateIndex < 0 || idIndex < 0) continue;
+                        long date = cursor.getLong(dateIndex);
+                        if (date > 0 && date < 100000000000L) date *= 1000L;
+                        if (date <= 0 || date >= before) continue;
+                        String id = cursor.getString(idIndex);
+                        if (!TextUtils.isEmpty(id)) ids.add(id);
+                    }
+                } finally {
+                    cursor.close();
+                }
+            }
+            if (!ids.isEmpty()) {
+                rows = deleteRawRows(resolver, buildIdSelection(ids.size()),
+                        ids.toArray(new String[0]));
+                XLog.i("Raw purge: matched=%d deleted=%d ids=%s", ids.size(), rows, ids);
+            } else {
+                XLog.d("Raw purge: no stale row matched");
+            }
+        } catch (Throwable t) {
+            XLog.w("Purge stale raw SMS rows failed: %s", t.getMessage());
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+        return rows;
+    }
+
     // ---------------------------------------------------------------------
     // 内部实现
     // ---------------------------------------------------------------------
@@ -186,27 +253,48 @@ public final class SmsRawTableCleaner {
         List<String> ids = new ArrayList<>();
         List<String> addresses = new ArrayList<>();
         String fullBody = joinMessageBody(intent, addresses);
-        if (TextUtils.isEmpty(fullBody)) {
-            return ids;
-        }
+        long smsTimestamp = com.linflame.xposedsmscode.common.utils.SmsMessageUtils
+                .getTimestampMillis(intent);
 
-        Cursor cursor = queryRawRows(resolver, new String[]{COL_ID, COL_ADDRESS, COL_BODY});
+        // 不要写死列名：各 ROM 的 raw 表结构不同（HyperOS 用 message_body）。
+        // 直接取全部列再按存在的列名取值。
+        Cursor cursor = queryRawRows(resolver, null);
         if (cursor == null) {
             return ids;
         }
         try {
             int idIndex = cursor.getColumnIndex(COL_ID);
             int addressIndex = cursor.getColumnIndex(COL_ADDRESS);
+            int dateIndex = cursor.getColumnIndex(COL_DATE);
             int bodyIndex = cursor.getColumnIndex(COL_BODY);
+            if (bodyIndex < 0) {
+                bodyIndex = cursor.getColumnIndex(COL_BODY_ALT);
+            }
             while (cursor.moveToNext()) {
                 String body = bodyIndex >= 0 ? cursor.getString(bodyIndex) : null;
-                if (!isSameBody(fullBody, body)) {
-                    continue;
-                }
                 String address = addressIndex >= 0 ? cursor.getString(addressIndex) : null;
-                if (!isSameAddress(address, addresses)) {
+
+                boolean addressMatch = isSameAddress(address, addresses);
+                if (!addressMatch) {
                     continue;
                 }
+
+                boolean matched;
+                if (!TextUtils.isEmpty(fullBody) && !TextUtils.isEmpty(body)) {
+                    matched = isSameBody(fullBody, body);
+                } else {
+                    // 正文列不可用时，退化为「同号码 + 时间接近」
+                    long date = dateIndex >= 0 ? cursor.getLong(dateIndex) : 0L;
+                    if (date > 0 && date < 100000000000L) {
+                        date *= 1000L;
+                    }
+                    matched = smsTimestamp > 0 && date > 0
+                            && Math.abs(date - smsTimestamp) <= RAW_TIME_MATCH_WINDOW_MS;
+                }
+                if (!matched) {
+                    continue;
+                }
+
                 String id = idIndex >= 0 ? cursor.getString(idIndex) : null;
                 if (!TextUtils.isEmpty(id)) {
                     ids.add(id);
