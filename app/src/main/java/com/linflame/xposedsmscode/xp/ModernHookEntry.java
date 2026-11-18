@@ -55,6 +55,12 @@ public class ModernHookEntry extends XposedModule {
     private final java.util.concurrent.atomic.AtomicBoolean mProviderHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.concurrent.atomic.AtomicInteger mProviderBlockedCount = new java.util.concurrent.atomic.AtomicInteger(0);
     private volatile boolean mTrackerDumped = false;
+    /**
+     * processMessagePart 阶段已经执行过动作的短信（key -> 处理时间）。
+     * dispatchIntent 阶段命中后直接丢弃，避免重复执行动作。
+     */
+    private final java.util.Map<String, Long> mEarlyHandled = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long EARLY_KEY_TTL_MS = 60_000L;
     private BroadcastReceiver mLogExportReceiver;
 
     @Override
@@ -192,6 +198,29 @@ public class ModernHookEntry extends XposedModule {
             for (Method method : handlerClass.getDeclaredMethods()) {
                 if (!"processMessagePart".equals(method.getName())) continue;
                 if (method.getParameterTypes().length != 1) continue;
+
+                Class<?> returnType = method.getReturnType();
+                boolean returnsVoid = returnType == void.class;
+                log(Log.INFO, TAG, "processMessagePart signature: returns " + returnType
+                        + (returnsVoid ? " (safe to block)" : " (observe only)"));
+
+                if (!returnsVoid) {
+                    // MIUI 的 Hinten 层会把返回值当 Boolean 拆箱；这里如果返回 null 会 NPE
+                    // 直接让电话进程崩溃（实测 FATAL EXCEPTION）。所以这个重载不丢弃消息，
+                    // 只在这里提前解析并执行动作，真正的拦截留给 dispatchIntent。
+                    hook(method).intercept(chain -> {
+                        try {
+                            Object tracker = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
+                            handleTrackerEarly(tracker);
+                        } catch (Throwable t) {
+                            XLog.e("Error in early processMessagePart hook", t);
+                        }
+                        return chain.proceed();
+                    });
+                    hookedProcessCount++;
+                    continue;
+                }
+
                 hook(method).intercept(chain -> {
                     try {
                         Object tracker = chain.getArgs().isEmpty() ? null : chain.getArgs().get(0);
@@ -627,6 +656,144 @@ public class ModernHookEntry extends XposedModule {
     }
 
     /**
+     * 早期阶段（processMessagePart）只做「解析 + 执行动作」，不丢弃消息。
+     *
+     * <p>因为该重载在这台 ROM 上返回 boolean，MIUI 的 Hinten 层会拆箱，
+     * 返回 null 会让电话进程崩溃。真正的拦截仍在 dispatchIntent 里完成，
+     * 届时按 {@link #mEarlyHandled} 命中直接丢弃，不再重复解析。</p>
+     */
+    private void handleTrackerEarly(Object tracker) {
+        if (tracker == null || mPhoneContext == null) return;
+
+        Object countObj = invokeNoArg(tracker, "getMessageCount");
+        if (!(countObj instanceof Integer)) {
+            countObj = invokeNoArg(tracker, "getCount");
+        }
+        if (!(countObj instanceof Integer) || (Integer) countObj != 1) {
+            describeTracker(tracker);
+            return;
+        }
+
+        Object pduObj = invokeNoArg(tracker, "getPdu");
+        if (!(pduObj instanceof byte[])) return;
+        byte[] pdu = (byte[]) pduObj;
+
+        Object formatObj = invokeNoArg(tracker, "getFormat");
+        String format = formatObj instanceof String ? (String) formatObj : null;
+
+        Object bodyObj = invokeNoArg(tracker, "getMessageBody");
+        String body = bodyObj instanceof String ? (String) bodyObj : null;
+
+        SmsMessage sms = null;
+        try {
+            sms = SmsMessage.createFromPdu(pdu, format);
+        } catch (Throwable ignored) {
+            try {
+                sms = SmsMessage.createFromPdu(pdu);
+            } catch (Throwable ignored2) {
+            }
+        }
+        if (TextUtils.isEmpty(body) && sms != null) {
+            body = sms.getDisplayMessageBody();
+        }
+        String sender = sms != null ? sms.getDisplayOriginatingAddress() : null;
+        if (TextUtils.isEmpty(sender)) {
+            Object addressObj = invokeNoArg(tracker, "getDisplayAddress");
+            if (!(addressObj instanceof String)) {
+                addressObj = invokeNoArg(tracker, "getAddress");
+            }
+            if (addressObj instanceof String) sender = (String) addressObj;
+        }
+        if (TextUtils.isEmpty(body) || TextUtils.isEmpty(sender)) return;
+
+        SharedPreferences sp = getModulePreferences();
+        if (!XSPUtils.blockSmsEnabled(sp)) return;
+
+        long timestamp = sms != null ? sms.getTimestampMillis() : 0L;
+        if (timestamp <= 0) {
+            Object tsObj = invokeNoArg(tracker, "getTimestamp");
+            if (tsObj instanceof Long) {
+                timestamp = (Long) tsObj;
+                if (timestamp > 0 && timestamp < 100000000000L) timestamp *= 1000L;
+            }
+        }
+
+        int subId = -1;
+        Object subIdObj = invokeNoArg(tracker, "getSubId");
+        if (subIdObj instanceof Integer && (Integer) subIdObj >= 0) {
+            subId = (Integer) subIdObj;
+        }
+        Integer simSlot = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
+                .resolveSlot(mPhoneContext, subId, null);
+        Integer subIdValue = subId >= 0 ? subId : null;
+
+        XLog.i("SMS received (early): subId=%s slot=%s lag=%d ms",
+                subIdValue, simSlot, System.currentTimeMillis() - timestamp);
+
+        Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
+        CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, sender, body,
+                timestamp, subIdValue, simSlot, sp);
+        ParseResult parseResult = worker.parse();
+        if (parseResult != null && parseResult.isBlockSms()) {
+            pruneEarlyHandled();
+            mEarlyHandled.put(earlyKey(sender, body, timestamp), System.currentTimeMillis());
+            XLog.i("Early stage handled: code actions done, will block at dispatchIntent");
+        }
+    }
+
+    private static String earlyKey(String sender, String body, long timestamp) {
+        return sender + '|' + timestamp + '|' + (body == null ? 0 : body.length())
+                + '|' + (body == null ? 0 : body.hashCode());
+    }
+
+    private void pruneEarlyHandled() {
+        long now = System.currentTimeMillis();
+        mEarlyHandled.entrySet().removeIf(e -> now - e.getValue() > EARLY_KEY_TTL_MS);
+    }
+
+    /**
+     * 该短信是否已经在 processMessagePart 阶段处理过（动作已执行）。
+     */
+    private boolean isHandledEarly(Intent intent) {
+        try {
+            SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
+            if (parts == null || parts.length == 0) return false;
+            StringBuilder sb = new StringBuilder();
+            String sender = null;
+            for (SmsMessage p : parts) {
+                if (p == null) continue;
+                String b = p.getDisplayMessageBody();
+                if (b != null) sb.append(b);
+                if (sender == null) sender = p.getDisplayOriginatingAddress();
+            }
+            long ts = com.linflame.xposedsmscode.common.utils.SmsMessageUtils
+                    .getTimestampMillis(intent);
+            if (TextUtils.isEmpty(sender)) return false;
+            String key = earlyKey(sender, sb.toString(), ts);
+            Long at = mEarlyHandled.remove(key);
+            return at != null && System.currentTimeMillis() - at <= EARLY_KEY_TTL_MS;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * 只做观察：打印 tracker 的关键字段，不改变任何行为。
+     */
+    private void describeTracker(Object tracker) {
+        if (tracker == null || !mTrackerDumped) return;
+        mTrackerDumped = false;
+        try {
+            Object count = invokeNoArg(tracker, "getMessageCount");
+            Object body = invokeNoArg(tracker, "getMessageBody");
+            XLog.i("early(observe): tracker=%s count=%s bodyLen=%s",
+                    tracker.getClass().getName(), count,
+                    body instanceof String ? ((String) body).length() : -1);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
      * 提前拦截用的判定：{@code InboundSmsHandler#processMessagePart} 的 tracker。
      *
      * <p>只处理单条短信（count == 1）。验证码短信都是短消息，
@@ -984,6 +1151,18 @@ public class ModernHookEntry extends XposedModule {
             SharedPreferences sp = getModulePreferences();
             SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
             SmsRawTableCleaner.purgeStaleRawRows(mPhoneContext);
+
+            // 这条短信在 processMessagePart 阶段已经解析并执行过动作（剪贴板/自动输入/记录），
+            // 这里只负责把它拦下来，避免重复处理。
+            if (isHandledEarly(intent)) {
+                XLog.i("SMS already handled at early stage, blocking now");
+                deleteRawTableAndSendMessage(inboundSmsHandler, smsReceiver, intent);
+                if (mPhoneContext != null) {
+                    sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
+                }
+                return true;
+            }
+
             com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
             XLog.i("SMS_DELIVER received, parsing");
             CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, intent, sp);
