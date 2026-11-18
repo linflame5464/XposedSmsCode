@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ContentCut
@@ -89,6 +90,9 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         prefs.getInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, 24).takeIf { it > 0 } ?: 24
     }
     val trimCloud = remember(revision) { prefs.getBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false) }
+    val scheduleScope = remember(revision) {
+        BackupScope.fromValue(prefs.getString(PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE, null))
+    }
     val lastResult = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_LAST_RESULT, "").orEmpty() }
     val lastSync = remember(revision) { prefs.getLong(PrefConst.KEY_WEBDAV_LAST_SYNC, 0L) }
 
@@ -214,37 +218,71 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                 ),
             ),
             SettingsGroup(
-                entries = listOf(
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.webdav_schedule),
-                        summary = stringResource(R.string.webdav_schedule_summary),
-                        icon = Icons.Rounded.Schedule,
-                        checked = schedule,
-                        onCheckedChange = {
-                            prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, it).apply()
-                            WebDavSyncScheduler.schedule(context, force = true)
-                        },
-                    ),
-                    SettingsEntry.Link(
-                        title = stringResource(R.string.webdav_interval),
-                        icon = Icons.Rounded.Timer,
-                        summary = stringResource(R.string.webdav_interval_summary, interval),
-                        enabled = schedule,
-                        onClick = {
-                            intervalDraft = interval.toString()
-                            intervalDialog = true
-                        },
-                    ),
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.webdav_trim_cloud),
-                        icon = Icons.Rounded.ContentCut,
-                        summary = stringResource(R.string.webdav_trim_cloud_summary),
-                        checked = trimCloud,
-                        onCheckedChange = {
-                            prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, it).apply()
-                        },
-                    ),
-                ),
+                entries = buildList {
+                    add(
+                        SettingsEntry.Switch(
+                            title = stringResource(R.string.webdav_schedule),
+                            summary = stringResource(R.string.webdav_schedule_summary),
+                            icon = Icons.Rounded.Schedule,
+                            checked = schedule,
+                            onCheckedChange = {
+                                prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, it).apply()
+                                WebDavSyncScheduler.schedule(context, force = true)
+                            },
+                        )
+                    )
+                    if (schedule) {
+                        // 定时同步的范围：默认全部数据
+                        add(
+                            SettingsEntry.Dropdown(
+                                title = stringResource(R.string.webdav_schedule_scope),
+                                icon = Icons.Rounded.Storage,
+                                items = listOf(
+                                    stringResource(R.string.backup_scope_settings),
+                                    stringResource(R.string.backup_scope_records),
+                                    stringResource(R.string.backup_scope_all),
+                                ),
+                                selectedIndex = BackupScope.entries
+                                    .indexOf(scheduleScope)
+                                    .coerceAtLeast(0),
+                                onSelected = { index ->
+                                    val picked = BackupScope.entries.getOrNull(index)
+                                        ?: BackupScope.ALL
+                                    prefs.edit()
+                                        .putString(
+                                            PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE,
+                                            picked.value,
+                                        )
+                                        .apply()
+                                    WebDavSyncScheduler.schedule(context, force = true)
+                                },
+                            )
+                        )
+                    }
+                    add(
+                        SettingsEntry.Link(
+                            title = stringResource(R.string.webdav_interval),
+                            icon = Icons.Rounded.Timer,
+                            summary = stringResource(R.string.webdav_interval_summary, interval),
+                            enabled = schedule,
+                            onClick = {
+                                intervalDraft = interval.toString()
+                                intervalDialog = true
+                            },
+                        )
+                    )
+                    add(
+                        SettingsEntry.Switch(
+                            title = stringResource(R.string.webdav_trim_cloud),
+                            icon = Icons.Rounded.ContentCut,
+                            summary = stringResource(R.string.webdav_trim_cloud_summary),
+                            checked = trimCloud,
+                            onCheckedChange = {
+                                prefs.edit().putBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, it).apply()
+                            },
+                        )
+                    )
+                },
             ),
             SettingsGroup(
                 entries = listOf(

@@ -42,6 +42,8 @@ public interface PrefConst {
     String KEY_WEBDAV_PASSWORD = "pref_webdav_password";
     String KEY_WEBDAV_SCHEDULE = "pref_webdav_schedule";
     String KEY_WEBDAV_INTERVAL_HOURS = "pref_webdav_interval_hours";
+    /** 定时同步的备份范围：settings / records / all，缺省 all。 */
+    String KEY_WEBDAV_SCHEDULE_SCOPE = "pref_webdav_schedule_scope";
     String KEY_WEBDAV_TRIM_CLOUD = "pref_webdav_trim_cloud";
     String KEY_APP_ICON_RULES = "pref_app_icon_rules";
     String KEY_WEBDAV_LAST_RESULT = "pref_webdav_last_result";

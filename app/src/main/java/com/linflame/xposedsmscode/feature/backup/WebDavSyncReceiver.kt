@@ -18,14 +18,18 @@ class WebDavSyncReceiver : BroadcastReceiver() {
         executor.execute {
             try {
                 if (WebDavSync.hasConfig(context)) {
-                    val result = WebDavSync.sync(context)
-                    context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
-                        .edit()
+                    val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+                    val scope = BackupScope.fromValue(
+                        prefs.getString(PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE, null)
+                    )
+                    val result = WebDavSync.sync(context, scope)
+                    prefs.edit()
                         .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
                         .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
                         .apply()
                     XLog.i(
-                        "WebDAV scheduled sync completed: imported=%d uploaded=%d",
+                        "WebDAV scheduled sync completed (scope=%s): imported=%d uploaded=%d",
+                        scope.value,
                         result.importedRecords,
                         result.uploadedRecords,
                     )

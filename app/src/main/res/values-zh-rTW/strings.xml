@@ -363,6 +363,7 @@
     <string name="webdav_sync_now_summary">選擇需要備份的資料</string>
   <string name="webdav_schedule">定時同步</string>
     <string name="webdav_schedule_summary">按設定間隔自動備份</string>
+  <string name="webdav_schedule_scope">同步範圍</string>
   <string name="webdav_interval">同步間隔</string>
   <string name="webdav_interval_summary">每 %1$d 小時</string>
   <string name="webdav_interval_hours">間隔小時數</string>
