@@ -358,18 +358,18 @@ public class ModernHookEntry extends XposedModule {
         // 关键是 MIUI/HyperOS 只给 sim_id（0 基卡槽下标），没有 sub_id，
         // 所以先取卡槽，再从卡槽反查 subId；反过来也一样兼容。
         int subIdRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSubId(values);
-        int slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSlot(values);
 
-        // MIUI/HyperOS 云短信只给 sim_id，它是 1 基卡槽序号（1 -> slotIndex 0）。
-        // 例：sms 表里 sim_id=1 的行同时是 sub_id=2，而 subId 2 的 slotIndex 是 0，
-        // 正好等于 1-1，可交叉验证。
-        if (slotRaw < 0) {
+        // MIUI/HyperOS 云短信只给 sim_id，它其实是 **subscriptionId**，不是卡槽下标：
+        //   电信 subId=1 -> slotIndex 1；广电 subId=2 -> slotIndex 0。
+        // 所以拿它当 subId 用，再反查卡槽；当成下标会整个错位。
+        if (subIdRaw < 0) {
             Integer simId = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSimId(values);
-            if (simId != null && simId >= 1) {
-                slotRaw = simId - 1;
+            if (simId != null && simId >= 0) {
+                subIdRaw = simId;
             }
         }
 
+        int slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSlot(values);
         if (slotRaw < 0 && subIdRaw >= 0) {
             slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
                     .resolveSlot(mPhoneContext, subIdRaw, null);
