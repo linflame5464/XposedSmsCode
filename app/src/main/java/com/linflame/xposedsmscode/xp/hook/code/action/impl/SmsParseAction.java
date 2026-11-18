@@ -136,18 +136,26 @@ public class SmsParseAction extends CallableAction {
         boolean duplicated = alreadyProcessed;
         if (alreadyProcessed) {
             XLog.i("Duplicated message skipped by persistent fingerprint");
-        } else if (XSPUtils.deduplicateSms(xsp)) {
+        } else {
             SmsMsg prevSmsMsg = EntityStoreManager.loadEntityFromFile(EntityType.PREV_SMS_MSG, SmsMsg.class);
+            boolean prefDedup = XSPUtils.deduplicateSms(xsp);
             if (prevSmsMsg != null) {
-                if (Math.abs(timestamp - prevSmsMsg.getDate()) <= 15000) {
-                    if ((sender.equals(prevSmsMsg.getSender()) && smsCode.equals(prevSmsMsg.getSmsCode()))
-                            || msgBody.equals(prevSmsMsg.getBody())) {
-                        duplicated = true;
-                        XLog.d("Duplicated message, ignore");
-                    }
+                long delta = Math.abs(timestamp - prevSmsMsg.getDate());
+                boolean sameBody = msgBody.equals(prevSmsMsg.getBody());
+                boolean sameSender = sender.equals(prevSmsMsg.getSender());
+
+                if (prefDedup && delta <= 15000
+                        && ((sameSender && smsCode.equals(prevSmsMsg.getSmsCode())) || sameBody)) {
+                    duplicated = true;
+                    XLog.i("Duplicated message, ignore");
+                } else if (delta <= 10000 && sameBody && !sameSender) {
+                    // 同一条短信被厂商云通道与电话通道各投递一次时，两边给的号码可能不同，
+                    // 持久化指纹（含 sender）对不上，这里按正文相同判重，避免记录/通知两次。
+                    duplicated = true;
+                    XLog.i("Duplicated across channels (same body, different sender), ignore");
                 }
             }
-            // 保存当前验证码记录 Action
+            // 无论是否开启过滤重复，都要记住上一条，跨通道判重才有依据
             EntityStoreManager.storeEntityToFile(EntityType.PREV_SMS_MSG, mSmsMsg);
         }
 

@@ -772,19 +772,20 @@ public class ModernHookEntry extends XposedModule {
             SharedPreferences sp = getModulePreferences();
             SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
             com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
-            log(Log.INFO, TAG, "SMS_DELIVER received, parsing");
+            XLog.i("SMS_DELIVER received, parsing");
             CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, intent, sp);
             ParseResult parseResult = worker.parse();
-            log(Log.INFO, TAG, "CodeWorker result: " + (parseResult == null ? "no code" : "code parsed"));
+            XLog.i("CodeWorker result: " + (parseResult == null ? "no code" : "code parsed"));
             if (mPhoneContext != null) {
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
             }
             if (parseResult != null && parseResult.isBlockSms()) {
                 deleteRawTableAndSendMessage(inboundSmsHandler, smsReceiver, intent);
+                XLog.i("SMS message blocked by XposedSmsCode (dispatchIntent)");
                 return true;
             }
         } catch (Throwable t) {
-            log(Log.ERROR, TAG, "Error in handleSmsDeliver", t);
+            XLog.e("Error in handleSmsDeliver", t);
         }
         return false;
     }
@@ -792,17 +793,17 @@ public class ModernHookEntry extends XposedModule {
     private void deleteRawTableAndSendMessage(Object inboundSmsHandler, Object smsReceiver, Intent intent) {
         try {
             int rows = SmsRawTableCleaner.purgeBlockedSms(mPhoneContext, smsReceiver, intent);
-            log(Log.INFO, TAG, "Blocked code SMS, " + rows + " row(s) purged from SMS database");
+            XLog.i("Blocked code SMS, %d row(s) purged from SMS database", rows);
         } catch (Throwable e) {
-            log(Log.ERROR, TAG, "Error when purging the blocked SMS", e);
+            XLog.e("Error when purging the blocked SMS", e);
         }
 
         try {
             Method sendMessageMethod = inboundSmsHandler.getClass().getMethod("sendMessage", int.class);
             sendMessageMethod.invoke(inboundSmsHandler, EVENT_BROADCAST_COMPLETE);
-            log(Log.INFO, TAG, "Sent EVENT_BROADCAST_COMPLETE");
+            XLog.d("Sent EVENT_BROADCAST_COMPLETE");
         } catch (Throwable t) {
-            log(Log.ERROR, TAG, "Failed to send EVENT_BROADCAST_COMPLETE", t);
+            XLog.e("Failed to send EVENT_BROADCAST_COMPLETE", t);
         }
     }
 
