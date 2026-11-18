@@ -81,6 +81,13 @@ public class SmsParseAction extends CallableAction {
 
         String sender = mSmsMsg.getSender();
         String msgBody = mSmsMsg.getBody();
+
+        // 从"短信自带时间"到"我们拿到它"的间隔：能区分是上游投递慢还是模块处理慢。
+        // 注意运营商给的时间可能有偏差，几百毫秒内属正常。
+        XLog.i("SMS lag: %d ms (from %s, timestamp=%d)",
+                System.currentTimeMillis() - smsTimestamp,
+                mFromParts ? "cloud/provider" : "pdus", smsTimestamp);
+
         if (BuildConfig.DEBUG) {
             XLog.d("Sender: %s", sender);
             XLog.d("Body: %s", msgBody);

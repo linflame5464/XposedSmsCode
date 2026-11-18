@@ -419,8 +419,9 @@ public class ModernHookEntry extends XposedModule {
         }
         // 原始路由字段值：sim_id 的语义在各通道不一致，留作后续校准
         if (parseResult != null) {
-            XLog.i("provider insert raw routing: sim_id=%s sub_id=%s sim=%s -> sub=%s slot=%s",
-                    values.get("sim_id"), values.get("sub_id"), values.get("sim"), subId, simSlot);
+            XLog.i("provider insert raw routing: sim_id=%s sub_id=%s sim=%s b2c=%s -> sub=%s slot=%s",
+                    values.get("sim_id"), values.get("sub_id"), values.get("sim"),
+                    values.get("b2c_numbers"), subId, simSlot);
         }
 
         // 一条摘要：谁发的、哪张卡、有没有验证码、最终处理方式

@@ -100,3 +100,7 @@ app/signature.properties
 # (reference/LuckyTool is no longer needed: upstream dropped Miuix, which was
 #  the only thing it was kept for — it can simply be deleted.)
 /reference/
+
+# 本地临时排查文件
+.tmp-*
+
