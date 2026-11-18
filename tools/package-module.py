@@ -46,9 +46,26 @@ def check_service_sh():
             )
 
 
+def check_line_endings():
+    """模块脚本必须是 LF；CRLF 会让设备上的 sh 直接语法错误。"""
+    for base, _dirs, files in os.walk(MODULE_DIR):
+        for name in files:
+            if not name.endswith((".sh", ".prop")):
+                continue
+            path = os.path.join(base, name)
+            with open(path, "rb") as f:
+                data = f.read()
+            if b"\r\n" in data:
+                raise SystemExit(
+                    "发现 CRLF 行尾，设备上会执行失败：%s\n"
+                    "请改成 LF 后再打包（.gitattributes 已强制 *.sh 为 LF）。" % path
+                )
+
+
 def main():
     if not os.path.isfile(APK_SRC):
         raise SystemExit("先构建 APK：gradlew assembleRelease")
+    check_line_endings()
     check_service_sh()
     os.makedirs(os.path.dirname(APK_DST), exist_ok=True)
     shutil.copyfile(APK_SRC, APK_DST)
