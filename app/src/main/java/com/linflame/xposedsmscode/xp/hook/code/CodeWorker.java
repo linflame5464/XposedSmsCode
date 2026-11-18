@@ -35,6 +35,14 @@ public class CodeWorker {
     private final SharedPreferences xsp;
     private final Intent mSmsIntent;
 
+    // 非 Intent 通道（厂商云短信直接写 Provider）
+    private final boolean mFromParts;
+    private final String mPartsSender;
+    private final String mPartsBody;
+    private final long mPartsTimestamp;
+    private final Integer mPartsSubId;
+    private final Integer mPartsSimSlot;
+
     private final Handler mUIHandler;
 
     private final ScheduledExecutorService mScheduledExecutor;
@@ -48,6 +56,35 @@ public class CodeWorker {
         mPhoneContext = phoneContext;
         xsp = (sp != null) ? sp : com.linflame.xposedsmscode.common.utils.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext);
         mSmsIntent = smsIntent;
+
+        mFromParts = false;
+        mPartsSender = null;
+        mPartsBody = null;
+        mPartsTimestamp = 0L;
+        mPartsSubId = null;
+        mPartsSimSlot = null;
+
+        mUIHandler = new Handler(Looper.getMainLooper());
+
+        mScheduledExecutor = Executors.newSingleThreadScheduledExecutor();
+    }
+
+    /**
+     * 没有 SMS_DELIVER Intent 的通道（部分厂商的副卡云短信由短信 App 直接写 Provider）。
+     */
+    public CodeWorker(Context pluginContext, Context phoneContext, String sender, String body,
+                      long timestampMillis, Integer subId, Integer simSlot, SharedPreferences sp) {
+        mPluginContext = pluginContext;
+        mPhoneContext = phoneContext;
+        xsp = (sp != null) ? sp : com.linflame.xposedsmscode.common.utils.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext);
+        mSmsIntent = null;
+
+        mFromParts = true;
+        mPartsSender = sender;
+        mPartsBody = body;
+        mPartsTimestamp = timestampMillis;
+        mPartsSubId = subId;
+        mPartsSimSlot = simSlot;
 
         mUIHandler = new Handler(Looper.getMainLooper());
 
@@ -68,7 +105,11 @@ public class CodeWorker {
         }
 
         SmsParseAction smsParseAction = new SmsParseAction(mPluginContext, mPhoneContext, null, xsp);
-        smsParseAction.setSmsIntent(mSmsIntent);
+        if (mFromParts) {
+            smsParseAction.setSmsParts(mPartsSender, mPartsBody, mPartsTimestamp, mPartsSubId, mPartsSimSlot);
+        } else {
+            smsParseAction.setSmsIntent(mSmsIntent);
+        }
         ScheduledFuture<Bundle> smsParseFuture = mScheduledExecutor.schedule(smsParseAction, 0, TimeUnit.MILLISECONDS);
 
         final SmsMsg smsMsg;

@@ -31,6 +31,14 @@ public class SmsParseAction extends CallableAction {
 
     private Intent mSmsIntent;
 
+    // 非 Intent 通道（厂商云短信）用这些字段代替 PDU
+    private boolean mFromParts;
+    private String mPartsSender;
+    private String mPartsBody;
+    private long mPartsTimestamp;
+    private Integer mPartsSubId;
+    private Integer mPartsSimSlot;
+
     public SmsParseAction(Context pluginContext, Context phoneContext, SmsMsg smsMsg, SharedPreferences xsp) {
         super(pluginContext, phoneContext, smsMsg, xsp);
     }
@@ -39,19 +47,40 @@ public class SmsParseAction extends CallableAction {
         mSmsIntent = smsIntent;
     }
 
+    /**
+     * 走"没有 PDU"的通道：直接用号码 + 正文解析。
+     */
+    public void setSmsParts(String sender, String body, long timestampMillis, Integer subId, Integer simSlot) {
+        mFromParts = true;
+        mPartsSender = sender;
+        mPartsBody = body;
+        mPartsTimestamp = timestampMillis;
+        mPartsSubId = subId;
+        mPartsSimSlot = simSlot;
+    }
+
     @Override
     public Bundle action() {
         return parseSmsMsg();
     }
 
     private Bundle parseSmsMsg() {
-        mSmsMsg = SmsMsg.fromIntent(mSmsIntent, mPhoneContext);
+        final long smsTimestamp;
+        if (mFromParts) {
+            mSmsMsg = SmsMsg.fromParts(mPartsSender, mPartsBody, mPartsSubId, mPartsSimSlot);
+            smsTimestamp = mPartsTimestamp > 0 ? mPartsTimestamp : System.currentTimeMillis();
+            XLog.i("SMS from non-PDU channel: subId=%s, simSlot=%s, timestamp=%s",
+                    mSmsMsg.getSubId(), mSmsMsg.getSimSlot(), smsTimestamp);
+        } else {
+            mSmsMsg = SmsMsg.fromIntent(mSmsIntent, mPhoneContext);
+            smsTimestamp = SmsMessageUtils.getTimestampMillis(mSmsIntent);
+            XLog.i("SMS routing: subId=%s, simSlot=%s, extras=%s",
+                    mSmsMsg.getSubId(), mSmsMsg.getSimSlot(),
+                    (mSmsIntent != null && mSmsIntent.getExtras() != null) ? mSmsIntent.getExtras().keySet() : "none");
+        }
 
         String sender = mSmsMsg.getSender();
         String msgBody = mSmsMsg.getBody();
-        XLog.i("SMS routing: subId=%s, simSlot=%s, extras=%s",
-                mSmsMsg.getSubId(), mSmsMsg.getSimSlot(),
-                mSmsIntent.getExtras() != null ? mSmsIntent.getExtras().keySet() : "none");
         if (BuildConfig.DEBUG) {
             XLog.d("Sender: %s", sender);
             XLog.d("Body: %s", msgBody);
@@ -84,7 +113,6 @@ public class SmsParseAction extends CallableAction {
         mSmsMsg.setDate(timestamp);
 
         // 原始 PDU 时间在 raw 表重放时保持不变，用它与发送方、正文、验证码组成指纹。
-        long smsTimestamp = SmsMessageUtils.getTimestampMillis(mSmsIntent);
         Integer simSlot = mSmsMsg.getSimSlot();
         if (simSlot != null && simSlot >= 0) {
             String prefixKey = simSlot == 0 ? PrefConst.KEY_SIM_SLOT1_PREFIX : PrefConst.KEY_SIM_SLOT2_PREFIX;

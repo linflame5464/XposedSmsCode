@@ -97,6 +97,23 @@ public class SmsMsg implements Parcelable {
         return message;
     }
 
+    /**
+     * 用短信字段直接构造。
+     *
+     * <p>有些投递通道没有 SMS_DELIVER Intent（例如部分厂商把副卡短信走云推送，
+     * 由短信 App 直接写 TelephonyProvider），拿不到 PDU，只能用号码 + 正文构造。</p>
+     */
+    public static SmsMsg fromParts(String sender, String body, Integer subId, Integer simSlot) {
+        String safeSender = sender == null ? "" : Normalizer.normalize(sender, Normalizer.Form.NFC);
+        String safeBody = body == null ? "" : Normalizer.normalize(body, Normalizer.Form.NFC);
+
+        SmsMsg message = new SmsMsg();
+        message.setSender(safeSender).setBody(safeBody);
+        message.setSubId(subId);
+        message.setSimSlot(simSlot);
+        return message;
+    }
+
     public String getSender() {
         return sender;
     }

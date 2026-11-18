@@ -2,13 +2,16 @@ package com.linflame.xposedsmscode.xp;
 
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
 import android.provider.Telephony;
+import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -47,6 +50,8 @@ public class ModernHookEntry extends XposedModule {
     private Context mPhoneContext;
     private Context mPluginContext;
     private final ThreadLocal<Boolean> mInDispatch = new ThreadLocal<>();
+    private final java.util.concurrent.atomic.AtomicBoolean mProviderHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private final java.util.concurrent.atomic.AtomicInteger mProviderBlockedCount = new java.util.concurrent.atomic.AtomicInteger(0);
 
     @Override
     public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
@@ -217,8 +222,193 @@ public class ModernHookEntry extends XposedModule {
             }
             log(Log.INFO, TAG, "Hooked " + hookedDispatchCount + " InboundSmsHandler#dispatchIntent overloads");
 
+            // 7. 兜底：有些厂商的副卡短信走云推送，由短信 App 直接写 Provider，
+            //    完全不经过 InboundSmsHandler。Provider 写入统一经过
+            //    ContentProvider$Transport，且该框架类一定可加载。
+            hookContentProviderTransport();
+
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "Failed to hook InboundSmsHandler", t);
+        }
+    }
+
+    /**
+     * Hook ContentProvider$Transport#insert。
+     *
+     * <p>部分厂商（如 HyperOS）把副卡短信走云推送，短信 App 直接把内容写进
+     * TelephonyProvider，完全不经过 InboundSmsHandler，模块因此看不到。</p>
+     *
+     * <p>不能直接 hook TelephonyProvider 类：它属于
+     * com.android.providers.telephony 这个独立 APK，虽然跑在 com.android.phone
+     * 进程里，却用自己那个 APK 的 ClassLoader，从本进程拿不到它的 Class。
+     * 而 ContentProvider$Transport 是框架类，是**所有** Provider 写入的统一入口，
+     * 一定可以加载；再用 URI authority 过滤出 content://sms 即可。</p>
+     *
+     * <p>幂等保护：正常通道已处理过的短信会命中 ProcessedSmsStore 指纹，直接放行，
+     * 所以对没有云短信通道的机型（如 ColorOS）行为为零变化。</p>
+     */
+    private void hookContentProviderTransport() {
+        if (!mProviderHooked.compareAndSet(false, true)) return;
+        try {
+            Class<?> transportClass = Class.forName("android.content.ContentProvider$Transport");
+            // Android 14+ 是 insert(AttributionSource, Uri, ContentValues, Bundle)；
+            // 旧版本是 insert(Uri, ContentValues)。两种都兼容。
+            Method insert = findDeclaredMethod(transportClass, "insert",
+                    android.content.AttributionSource.class, Uri.class, ContentValues.class, android.os.Bundle.class);
+            int uriIndex = 1;
+            int valuesIndex = 2;
+            if (insert == null) {
+                insert = findDeclaredMethod(transportClass, "insert", Uri.class, ContentValues.class);
+                uriIndex = 0;
+                valuesIndex = 1;
+            }
+            if (insert == null) {
+                log(Log.WARN, TAG, "ContentProvider$Transport#insert not found");
+                dumpProviderEntryMethods(transportClass);
+                return;
+            }
+            final int finalUriIndex = uriIndex;
+            final int finalValuesIndex = valuesIndex;
+            hook(insert).intercept(chain -> {
+                try {
+                    List<Object> args = chain.getArgs();
+                    Uri uri = (Uri) args.get(finalUriIndex);
+                    ContentValues values = (ContentValues) args.get(finalValuesIndex);
+                    if (shouldBlockProviderInsert(uri, values)) {
+                        // 返回 null（写入失败）：短信 App 拿不到 rowId，就不会落库也不会挂通知。
+                        // 早先返回 id=0 的假 URI 时，库里确实没数据，但 App 仍会弹通知。
+                        return null;
+                    }
+                } catch (Throwable t) {
+                    log(Log.ERROR, TAG, "Error in provider insert hook", t);
+                }
+                return chain.proceed();
+            });
+            log(Log.INFO, TAG, "Hooked ContentProvider$Transport#insert (" + insert + ")");
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "Failed to hook ContentProvider$Transport", t);
+        }
+    }
+
+    private void dumpProviderEntryMethods(Class<?> start) {
+        try {
+            for (Class<?> c = start; c != null && c != Object.class; c = c.getSuperclass()) {
+                log(Log.INFO, TAG, "class " + c.getName() + " methods:");
+                for (Method m : c.getDeclaredMethods()) {
+                    if (!m.getName().contains("insert") && !m.getName().contains("bulk")) continue;
+                    StringBuilder sb = new StringBuilder("  ").append(m.getName()).append('(');
+                    Class<?>[] ps = m.getParameterTypes();
+                    for (int i = 0; i < ps.length; i++) {
+                        if (i > 0) sb.append(", ");
+                        sb.append(ps[i].getName());
+                    }
+                    sb.append(')');
+                    log(Log.INFO, TAG, sb.toString());
+                }
+            }
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "dumpProviderEntryMethods failed", t);
+        }
+    }
+
+    /**
+     * 判断这次 Provider 写入是否该拦。
+     *
+     * <p>日志策略：默认只对"确实可能是短信"的写入打一条 INFO 摘要，
+     * 其余过滤原因只在开启详细日志（verbose）时打在 DEBUG，避免刷屏。</p>
+     */
+    private boolean shouldBlockProviderInsert(Uri uri, ContentValues values) {
+        if (uri == null || values == null || mPhoneContext == null) return false;
+
+        // 只处理 content://sms。其他 authority（APN、联系人等）的写入量很大，静默跳过。
+        if (!"sms".equals(uri.getAuthority())) return false;
+
+        SharedPreferences sp = getModulePreferences();
+        final boolean verbose = XSPUtils.isVerboseLogMode(sp);
+
+        // content://sms/raw 是框架的未投递表，绝不能拦
+        List<String> segments = uri.getPathSegments();
+        if (segments != null && !segments.isEmpty() && "raw".equals(segments.get(0))) {
+            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: raw table (" + uri + ")");
+            return false;
+        }
+
+        // 只处理收件箱，避免拦掉已发送/草稿
+        Integer type = getIntegerSafe(values, "type");
+        if (type != null && type != Telephony.Sms.MESSAGE_TYPE_INBOX) {
+            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: type=" + type + " (not inbox), uri=" + uri);
+            return false;
+        }
+
+        String address = values.getAsString("address");
+        String body = values.getAsString("body");
+        if (TextUtils.isEmpty(address) || TextUtils.isEmpty(body)) {
+            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: empty address/body, uri=" + uri);
+            return false;
+        }
+
+        // 没开拦截就不插手，保持原样
+        if (!XSPUtils.blockSmsEnabled(sp)) {
+            if (verbose) log(Log.DEBUG, TAG, "provider insert skip: block disabled, from="
+                    + com.linflame.xposedsmscode.common.utils.StringUtils.escape(address));
+            return false;
+        }
+
+        Integer subId = getIntegerSafe(values, "sub_id");
+        Long date = getLongSafe(values, "date");
+
+        if (verbose) {
+            log(Log.DEBUG, TAG, String.format(Locale.US,
+                    "provider insert: uri=%s type=%s from=%s subId=%s date=%s bodyLen=%d",
+                    uri, type,
+                    com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
+                    subId, date, body.length()));
+        }
+
+        Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
+        CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, address, body,
+                date != null ? date : 0L, subId, null, sp);
+        ParseResult parseResult = worker.parse();
+        boolean blocked = parseResult != null && parseResult.isBlockSms();
+
+        // 一条 INFO 摘要：谁发的、有没有验证码、最终处理方式
+        log(Log.INFO, TAG, String.format(Locale.US,
+                "provider insert result: from=%s code=%s action=%s",
+                com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
+                parseResult == null ? "none" : "found",
+                parseResult == null ? "pass" : (blocked ? "block" : "pass(block off)")));
+
+        if (blocked) {
+            log(Log.INFO, TAG, "provider insert blocked #" + mProviderBlockedCount.incrementAndGet()
+                    + " (row not inserted, notification suppressed)");
+        }
+        return blocked;
+    }
+
+    private static Method findDeclaredMethod(Class<?> type, String name, Class<?>... parameterTypes) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredMethod(name, parameterTypes);
+            } catch (NoSuchMethodException ignored) {
+                // 继续往父类找
+            }
+        }
+        return null;
+    }
+
+    private static Integer getIntegerSafe(ContentValues values, String key) {
+        try {
+            return values.getAsInteger(key);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Long getLongSafe(ContentValues values, String key) {
+        try {
+            return values.getAsLong(key);
+        } catch (Throwable t) {
+            return null;
         }
     }
 
