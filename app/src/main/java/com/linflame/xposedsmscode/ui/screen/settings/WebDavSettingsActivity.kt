@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.ui.screen.settings
 
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -251,7 +253,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                             Text(
                                 text = stringResource(R.string.webdav_folder_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = styleSecondaryColor(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -265,7 +267,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                                         stringResource(R.string.webdav_last_error, lastResult)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = styleSecondaryColor(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -357,7 +359,8 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
 
     if (backupScopeDialog) {
         WebDavScopeDialog(
-            title = stringResource(R.string.webdav_backup_scope_title),
+            title = stringResource(R.string.webdav_sync_now),
+            description = stringResource(R.string.webdav_sync_now_summary),
             onDismiss = { backupScopeDialog = false },
             onSelected = {
                 backupScopeDialog = false
@@ -368,7 +371,8 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
 
     if (restoreScopeDialog) {
         WebDavScopeDialog(
-            title = stringResource(R.string.webdav_restore_scope_title),
+            title = stringResource(R.string.webdav_restore_now),
+            description = stringResource(R.string.webdav_restore_now_summary),
             onDismiss = { restoreScopeDialog = false },
             onSelected = {
                 restoreScopeDialog = false
@@ -394,6 +398,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun WebDavScopeDialog(
     title: String,
+    description: String,
     onDismiss: () -> Unit,
     onSelected: (BackupScope) -> Unit,
 ) {
@@ -402,6 +407,12 @@ private fun WebDavScopeDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = styleSecondaryColor(),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
                 StyleTextButton(
                     onClick = { onSelected(BackupScope.SETTINGS) },
                     modifier = Modifier.fillMaxWidth(),

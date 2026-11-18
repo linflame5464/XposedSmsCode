@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.ui.rule
 
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -258,7 +260,7 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                                         Text(
                                             stringResource(example.summary),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = styleSecondaryColor(),
                                         )
                                     }
                                     Text(
@@ -362,7 +364,7 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                     Text(
                         stringResource(R.string.no_rules),
                         modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = styleSecondaryColor()
                     )
                 })))
             }
@@ -677,12 +679,12 @@ private fun RuleItem(
             Text(
                 rule.codeKeyword,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = styleSecondaryColor(),
             )
             Text(
                 rule.codeRegex,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = styleSecondaryColor(),
             )
         }
         if (selected) {

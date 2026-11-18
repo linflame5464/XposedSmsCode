@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.ui.block
 
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -450,7 +452,7 @@ private fun AlphabetIndexBar(
                 text = letter.toString(),
                 fontSize = 7.sp,
                 color = if (enabled) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                else styleSecondaryColor().copy(alpha = 0.35f),
                 modifier = Modifier
                     .height(17.dp)
                     .padding(horizontal = 6.dp),

@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.ui.screen.settings
 
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -198,7 +200,7 @@ private fun SponsorRow(
             Text(
                 summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = styleSecondaryColor(),
             )
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)

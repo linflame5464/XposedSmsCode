@@ -361,7 +361,7 @@
   <string name="webdav_server">WebDAV server</string>
   <string name="webdav_not_configured">Not configured</string>
     <string name="webdav_sync_now">Back up to cloud</string>
-    <string name="webdav_sync_now_summary">Back up the selected scope (one cloud file)</string>
+    <string name="webdav_sync_now_summary">Choose what to back up</string>
   <string name="webdav_schedule">Scheduled sync</string>
     <string name="webdav_schedule_summary">Back up automatically at the selected interval</string>
   <string name="webdav_interval">Sync interval</string>
@@ -379,9 +379,7 @@
   <string name="webdav_user">Username</string>
   <string name="webdav_password">Password</string>
   <string name="webdav_restore_now">Restore from cloud</string>
-    <string name="webdav_restore_now_summary">Restore the selected scope from the cloud</string>
-  <string name="webdav_backup_scope_title">Backup scope</string>
-  <string name="webdav_restore_scope_title">Restore scope</string>
+    <string name="webdav_restore_now_summary">Choose what to restore</string>
     <string name="webdav_restore_success">Restore complete: merged %1$d records</string>
   <string name="webdav_restore_empty">No cloud backup found</string>
   <string name="record_action_more">More</string>

@@ -57,6 +57,7 @@ import com.linflame.xposedsmscode.feature.backup.BackupScope
 import com.linflame.xposedsmscode.feature.backup.CodeRecordsBackup
 import com.linflame.xposedsmscode.feature.backup.SettingsBackup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
+import com.linflame.xposedsmscode.ui.component.settings.SettingsActionRow
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeDialog
@@ -307,7 +308,7 @@ fun DataScreen(
             SettingsGroup(
                 entries = listOf(
                     SettingsEntry.Custom {
-                        BackupEntryRow(
+                        SettingsActionRow(
                             icon = Icons.Rounded.Save,
                             title = stringResource(R.string.backup_data_title),
                             summary = stringResource(R.string.backup_data_summary),
@@ -318,7 +319,7 @@ fun DataScreen(
                         )
                     },
                     SettingsEntry.Custom {
-                        BackupEntryRow(
+                        SettingsActionRow(
                             icon = Icons.Rounded.Restore,
                             title = stringResource(R.string.restore_data_title),
                             summary = stringResource(R.string.restore_data_summary),
@@ -339,7 +340,7 @@ fun DataScreen(
             SettingsGroup(
                 entries = listOf(
                     SettingsEntry.Custom {
-                        BackupEntryRow(
+                        SettingsActionRow(
                             icon = Icons.Rounded.BugReport,
                             title = stringResource(R.string.log_title),
                             summary = stringResource(R.string.log_summary),
@@ -410,45 +411,6 @@ private fun ClearLogDialog(
             }
         },
     )
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BackupEntryRow(
-    icon: ImageVector,
-    title: String,
-    summary: String,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick ?: onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable

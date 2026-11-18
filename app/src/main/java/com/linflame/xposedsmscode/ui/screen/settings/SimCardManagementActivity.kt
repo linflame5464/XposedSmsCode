@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.ui.screen.settings
 
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -280,7 +282,7 @@ private fun SimCardRow(
                 Text(
                     text = if (expanded && number.isNotEmpty()) prefix + number else displayNumber,
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = styleSecondaryColor(),
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     modifier = Modifier.clickable(enabled = number.isNotEmpty()) {
@@ -292,7 +294,7 @@ private fun SimCardRow(
                 Text(
                     text = remark,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = styleSecondaryColor(),
                 )
             }
         }

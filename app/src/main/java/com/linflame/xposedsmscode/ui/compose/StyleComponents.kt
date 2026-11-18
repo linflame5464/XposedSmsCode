@@ -230,3 +230,19 @@ fun SelectionRow(label: String, selected: Boolean, tag: String = "", onClick: ()
         if (selected) Text("✓", Modifier.align(Alignment.CenterEnd), color = colors.primary)
     }
 }
+
+
+/**
+ * 次要文字颜色：跟随当前主题。
+ *
+ * Miuix 行用的是 onSurfaceVariantSummary，Material 3 行用的是 onSurfaceVariant；
+ * 自定义/共享界面直接用 MaterialTheme.colorScheme.onSurfaceVariant 在 Miuix 下
+ * 会显得更灰，和标准行不一致，所以统一走这里取色。
+ */
+@Composable
+fun styleSecondaryColor(): Color =
+    if (LocalUiMode.current == UiMode.Miuix) {
+        top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceVariantSummary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }

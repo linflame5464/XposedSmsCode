@@ -360,7 +360,7 @@
   <string name="webdav_server">WebDAV 服务器</string>
   <string name="webdav_not_configured">未配置</string>
     <string name="webdav_sync_now">备份到云端</string>
-    <string name="webdav_sync_now_summary">选择范围备份到云端（云端始终一个文件）</string>
+    <string name="webdav_sync_now_summary">选择需要备份的数据</string>
   <string name="webdav_schedule">定时同步</string>
     <string name="webdav_schedule_summary">按设定间隔自动备份</string>
   <string name="webdav_interval">同步间隔</string>
@@ -378,9 +378,7 @@
   <string name="webdav_user">用户名</string>
   <string name="webdav_password">密码</string>
   <string name="webdav_restore_now">从云端恢复</string>
-    <string name="webdav_restore_now_summary">选择范围从云端恢复</string>
-  <string name="webdav_backup_scope_title">备份范围</string>
-  <string name="webdav_restore_scope_title">恢复范围</string>
+    <string name="webdav_restore_now_summary">选择需要恢复的数据</string>
     <string name="webdav_restore_success">恢复完成：合并 %1$d 条记录</string>
   <string name="webdav_restore_empty">云端暂无备份数据</string>
   <string name="record_action_more">更多</string>

@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.ui.compose
 
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -100,7 +102,7 @@ fun PrivacyNoticeDialog(context: Context, firstUse: Boolean = false, onDismiss: 
                             Text(
                                 context.getString(R.string.privacy_expand_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = styleSecondaryColor(),
                             )
                         }
                     }

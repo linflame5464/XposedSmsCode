@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.ui.screen.common
 
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -210,7 +212,7 @@ fun AppUpdateDialog(context: Context, state: UpdateCheckResult, onDismiss: () ->
                                     state.latestVersion,
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = styleSecondaryColor(),
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
