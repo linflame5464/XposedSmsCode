@@ -72,9 +72,9 @@ object LogExporter {
         }
 
         return try {
-            context.sendBroadcast(
-                Intent(LogExportProtocol.ACTION_REQUEST).setPackage(context.packageName)
-            )
+            // 注意：这里不能 setPackage(自己)，否则只会投递给本 App 自己的 receiver；
+            // 真正处理请求的 receiver 在 com.android.phone 进程里。
+            context.sendBroadcast(Intent(LogExportProtocol.ACTION_REQUEST))
             withTimeoutOrNull(TIMEOUT_MS) { pending.await() }
         } finally {
             runCatching { context.unregisterReceiver(receiver) }

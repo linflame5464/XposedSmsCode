@@ -455,15 +455,17 @@ public class ModernHookEntry extends XposedModule {
                         return;
                     }
                     // 只接受本 App 的请求（API 34+ 能拿到发送方包名）
+                    String sender = null;
                     if (Build.VERSION.SDK_INT >= 34) {
                         try {
-                            String sender = getSentFromPackage();
-                            if (sender != null && !SMSCODE_PACKAGE.equals(sender)) {
-                                log(Log.WARN, TAG, "export log request from " + sender + " ignored");
-                                return;
-                            }
+                            sender = getSentFromPackage();
                         } catch (Throwable ignored) {
                         }
+                    }
+                    XLog.i("export log request from %s", sender == null ? "unknown" : sender);
+                    if (sender != null && !SMSCODE_PACKAGE.equals(sender)) {
+                        XLog.i("export log request ignored (not %s)", SMSCODE_PACKAGE);
+                        return;
                     }
                     try {
                         String text = readLogForExport();
@@ -474,8 +476,7 @@ public class ModernHookEntry extends XposedModule {
                                         com.linflame.xposedsmscode.common.utils.LogExportProtocol.EXTRA_TEXT,
                                         text);
                         context.sendBroadcast(reply);
-                        log(Log.INFO, TAG, "Exported log (" + text.length() + " chars) to "
-                                + SMSCODE_PACKAGE);
+                        XLog.i("Exported log (%d chars) to %s", text.length(), SMSCODE_PACKAGE);
                     } catch (Throwable t) {
                         log(Log.ERROR, TAG, "Failed to export log", t);
                     }
