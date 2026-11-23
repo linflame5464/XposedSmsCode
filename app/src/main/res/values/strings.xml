@@ -31,6 +31,8 @@
   <string name="pref_kill_me_summary">Kill this module app if extract succeed</string>
     <string name="pref_kill_me_disabled_summary">Disabled while notifications are sent by this app</string>
   <string name="app_block_settings">App Block Settings</string>
+  <string name="app_list_permission_title">Allow XposedSmsCode to read the app list</string>
+  <string name="app_list_permission_summary">Some systems never show the permission dialog. Tap to open this app\'s settings and allow app list access.</string>
   <string name="pref_code_rules_title">SMS code match rules</string>
   <string name="revoke">Revoke</string>
   <string name="import_rules">Import Rules</string>

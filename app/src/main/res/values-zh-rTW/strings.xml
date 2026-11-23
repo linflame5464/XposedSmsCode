@@ -30,6 +30,8 @@
   <string name="pref_kill_me_summary">驗證碼擷取成功後結束本應用程式程序</string>
     <string name="pref_kill_me_disabled_summary">已開啟「由本應用程式傳送通知」，結束處理程序不可用</string>
   <string name="app_block_settings">自動輸入封鎖設定</string>
+  <string name="app_list_permission_title">請授予模組讀取應用程式清單權限</string>
+  <string name="app_list_permission_summary">部分系統不會跳出授權視窗。點此開啟應用程式資訊，手動允許「讀取應用程式清單」。</string>
   <string name="pref_code_rules_title">驗證碼規則</string>
   <string name="revoke">復原</string>
   <string name="import_rules">匯入規則</string>

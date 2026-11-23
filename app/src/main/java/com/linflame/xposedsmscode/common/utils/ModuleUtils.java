@@ -7,6 +7,8 @@ import android.content.SharedPreferences;
  * 当前Xposed模块相关工具类
  */
 public class ModuleUtils {
+    // 注意：类名与方法名（getModuleVersion / getApiVersion）会被 ModernHookEntry 反射按名查找，
+    // proguard-rules.pro 里的 -keep 不能删。
 
     private ModuleUtils() {
     }
@@ -77,7 +79,7 @@ public class ModuleUtils {
 
     /**
      * 返回当前运行的 Xposed API 版本
-     * -1: 未激活, 82: 传统 Xposed, 102: 现代 LibXposed API 102
+     * -1: 未激活, 102: 现代 LibXposed API 102（旧版 API 82 入口已移除）
      */
     public static int getApiVersion() {
         return -1;

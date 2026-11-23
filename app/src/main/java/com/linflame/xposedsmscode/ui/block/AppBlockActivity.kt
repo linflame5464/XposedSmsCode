@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -248,8 +249,43 @@ fun AppBlockScreen(onBack: () -> Unit) {
         },
     )
 
-    val groups = remember(pinnedApps, groupedApps, blocked, saving, selectedTitle) {
+    // 「默认视图一条都列不出来」比「apps 为空」更贴近实际故障：
+    // 极少数 ROM 不弹「读取应用列表」授权框，getInstalledApplications 可能只返回系统应用，
+    // 或者 queryIntentActivities 直接为空——此时 apps 非空但全被默认筛选过滤掉，页面同样空白。
+    // 只在没有任何用户筛选时才当作权限问题，避免搜索无结果时误报。
+    val noFilterApplied = search.isBlank() && !onlyBlocked && !showSystemApps && !showXposedModules
+    val defaultViewEmpty = pinnedApps.isEmpty() && groupedApps.isEmpty()
+    val appListMissing = !loading && !listLoading &&
+        (apps.isEmpty() || (noFilterApplied && defaultViewEmpty))
+    // 权限被拒后（尤其「不再询问」）系统不会再弹框，只能让用户去应用信息里手动开启。
+    fun openAppDetails() {
+        val intent = Intent(
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", context.packageName, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+    }
+    val permissionTitle = stringResource(R.string.app_list_permission_title)
+    val permissionSummary = stringResource(R.string.app_list_permission_summary)
+    val groups = remember(
+        pinnedApps, groupedApps, blocked, saving, selectedTitle,
+        appListMissing, permissionTitle, permissionSummary,
+    ) {
         buildList {
+            if (appListMissing) {
+                add(
+                    SettingsGroup(
+                        entries = listOf(
+                            SettingsEntry.Link(
+                                title = permissionTitle,
+                                summary = permissionSummary,
+                                icon = Icons.Rounded.WarningAmber,
+                                onClick = { openAppDetails() },
+                            )
+                        )
+                    )
+                )
+            }
             if (pinnedApps.isNotEmpty()) {
                 add(SettingsGroup(title = selectedTitle, entries = pinnedApps.map { appEntry(it) }))
             }

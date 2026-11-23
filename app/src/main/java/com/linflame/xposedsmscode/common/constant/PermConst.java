@@ -4,7 +4,6 @@ import android.Manifest;
 import android.os.Build;
 
 import com.linflame.xposedsmscode.BuildConfig;
-import com.linflame.xposedsmscode.xp.hook.code.SmsHandlerHook;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,6 +14,9 @@ import java.util.Map;
  * Permission Constants
  */
 public class PermConst {
+
+    /** 短信 Hook 的目标进程；权限授予按包名匹配。 */
+    public static final String ANDROID_PHONE_PACKAGE = "com.android.phone";
 
     public final static Map<String, List<String>> PACKAGE_PERMISSIONS;
 
@@ -51,7 +53,7 @@ public class PermConst {
             phonePermissions.add("android.permission.UPDATE_APP_OPS_STATS");
         }
 
-        PACKAGE_PERMISSIONS.put(SmsHandlerHook.ANDROID_PHONE_PACKAGE, phonePermissions);
+        PACKAGE_PERMISSIONS.put(ANDROID_PHONE_PACKAGE, phonePermissions);
     }
 
 }

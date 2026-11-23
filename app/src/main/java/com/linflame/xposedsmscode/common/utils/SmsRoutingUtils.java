@@ -35,10 +35,19 @@ public final class SmsRoutingUtils {
     }
 
     /**
-     * 读 MIUI/HyperOS 云短信里的 {@code sim_id}。
+     * 读 MIUI/HyperOS 云短信 {@code ContentValues} 里的 {@code sim_id}，原样返回非负值。
      *
-     * <p>它是 **1 基的卡槽序号**（1=slotIndex 0，2=slotIndex 1），不是 0 基下标，
-     * 所以调用方要减 1 再当 slotIndex 用。读不到返回 {@code null}。</p>
+     * <p>⚠️ 这个字段的语义**在各厂商/各通道上并不统一**，不要按名字想当然：</p>
+     * <ul>
+     *     <li>实机校准结果（见 {@code ModernHookEntry#shouldBlockProviderInsert}）更像
+     *     <b>subscriptionId</b>：电信 subId=1 → 卡槽 1，广电 subId=2 → 卡槽 0；</li>
+     *     <li>若当成 0 基卡槽下标用会整体错位，所以调用方必须先按 subId 解释，
+     *     再通过 {@link #resolveSlot} 反查卡槽；</li>
+     *     <li>值可能超出实际卡槽数，调用方需要做范围校验，越界时判为未知。</li>
+     * </ul>
+     *
+     * <p>本次只负责取值与类型兼容（Number / String），不做任何 ±1 换算；
+     * 读不到返回 {@code null}。</p>
      */
     public static Integer readSimId(android.content.ContentValues values) {
         int raw = readIntValue(values, new String[]{"sim_id"}, UNKNOWN_SLOT);

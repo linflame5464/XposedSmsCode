@@ -1,11 +1,4 @@
--keepclasseswithmembers class * implements de.robv.android.xposed.IXposedHookLoadPackage {
-    public void handleLoadPackage(...);
-}
-
--keepclasseswithmembers class * implements de.robv.android.xposed.IXposedHookZygoteInit {
-    public void initZygote(...);
-}
-
+# ModernHookEntry 按名字反射查找这两个方法，混淆后 Hook 就失效
 -keep class com.linflame.xposedsmscode.common.utils.ModuleUtils { *; }
 
 # ==========================
@@ -40,7 +33,6 @@
 -adaptresourcefilecontents META-INF/xposed/java_init.list
 -keep,allowoptimization,allowobfuscation public class * extends io.github.libxposed.api.XposedModule { public <init>(); }
 -keep class com.linflame.xposedsmscode.xp.ModernHookEntry { *; }
--keep class com.linflame.xposedsmscode.xp.HookEntry { *; }
 
 
 # ==========================
