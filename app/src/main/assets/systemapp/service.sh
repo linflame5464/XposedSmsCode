@@ -13,6 +13,14 @@ rm -rf /data/local/xsmscode 2>/dev/null
 SRC=$(pm path "$PKG" 2>/dev/null | sed -n 's/^package://p' | grep '^/data/app/' | head -n 1)
 [ -n "$SRC" ] || SRC=$(pm path "$PKG" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
 
+# 应用版本低于模块时不覆盖模块资源：刚刷入更高版本、应用还没更新时，
+# 用旧 APK 覆盖会把模块降级，等应用更新后再同步。
+MOD_CODE=$(sed -n 's/^versionCode=//p' "$MODDIR/module.prop" 2>/dev/null | head -n 1)
+APP_CODE=$(dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -n 1)
+if [ -n "$MOD_CODE" ] && [ -n "$APP_CODE" ] && [ "$APP_CODE" -lt "$MOD_CODE" ]; then
+  SRC=""
+fi
+
 if [ -n "$SRC" ] && [ -f "$SRC" ] && [ "$SRC" != "$APK" ]; then
   if [ ! -f "$APK" ] || ! cmp -s "$SRC" "$APK"; then
     TMP="$APK.new"
