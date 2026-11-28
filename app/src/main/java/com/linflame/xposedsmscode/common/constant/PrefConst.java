@@ -56,7 +56,6 @@ public interface PrefConst {
     String SMSCODE_KEYWORDS_DEFAULT = SmsCodeConst.VERIFICATION_KEYWORDS_REGEX;
 
     // Experimental
-    String KEY_MARK_AS_READ = "pref_mark_as_read";
     String KEY_DELETE_SMS = "pref_delete_sms";
     String KEY_KILL_ME = "pref_kill_me";
 

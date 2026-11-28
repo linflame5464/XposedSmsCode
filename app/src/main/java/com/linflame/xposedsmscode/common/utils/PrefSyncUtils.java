@@ -58,7 +58,6 @@ public class PrefSyncUtils {
             }
         }
         if (bundle.getBoolean(PrefConst.KEY_BLOCK_SMS, false)) {
-            bundle.putBoolean(PrefConst.KEY_MARK_AS_READ, false);
             bundle.putBoolean(PrefConst.KEY_DELETE_SMS, false);
         }
         return bundle;

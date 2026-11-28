@@ -21,8 +21,6 @@
   <string name="record_empty_title">還沒有驗證碼記錄</string>
   <string name="record_empty_summary">收到的驗證碼會保存在這裡</string>
   <string name="current_sms_code">目前驗證碼：%s</string>
-  <string name="pref_mark_as_read_title">標記為已讀</string>
-  <string name="pref_mark_as_read_summary">驗證碼擷取成功後將簡訊標記為已讀</string>
   <string name="pref_delete_sms_title">刪除簡訊</string>
   <string name="pref_delete_sms_summary">警告：擷取成功後驗證碼簡訊將被刪除</string>
   <string name="pref_sms_operate_blocked_summary">已開啟攔截：簡訊不會進入簡訊 App，此開關不起作用</string>

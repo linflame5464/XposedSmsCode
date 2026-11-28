@@ -42,7 +42,6 @@ fun AutomationScreen(
     val autoInput = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_AUTO_INPUT_CODE, true) }
     val clipboard = remember(revision) { prefs.getBoolean(PrefConst.KEY_COPY_TO_CLIPBOARD, false) }
     val blockSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false) }
-    val markAsRead = remember(revision) { prefs.getBoolean(PrefConst.KEY_MARK_AS_READ, false) }
     val deleteSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_DELETE_SMS, false) }
     val killMe = remember(revision) { prefs.getBoolean(PrefConst.KEY_KILL_ME, false) }
     val notifyFromApp = remember(revision) {
@@ -106,15 +105,6 @@ fun AutomationScreen(
             ),
             SettingsGroup(
                 entries = listOf(
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.pref_mark_as_read_title),
-                        summary = if (blockSms) stringResource(R.string.pref_sms_operate_blocked_summary)
-                        else stringResource(R.string.pref_mark_as_read_summary),
-                        icon = Icons.Rounded.DoneAll,
-                        checked = markAsRead,
-                        enabled = !blockSms,
-                        onCheckedChange = { setBoolean(PrefConst.KEY_MARK_AS_READ, it) },
-                    ),
                     SettingsEntry.Switch(
                         title = stringResource(R.string.pref_delete_sms_title),
                         summary = if (blockSms) stringResource(R.string.pref_sms_operate_blocked_summary)

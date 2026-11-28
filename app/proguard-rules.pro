@@ -34,78 +34,20 @@
 -keep,allowoptimization,allowobfuscation public class * extends io.github.libxposed.api.XposedModule { public <init>(); }
 -keep class com.linflame.xposedsmscode.xp.ModernHookEntry { *; }
 
-
 # ==========================
-# Umeng analyze proguard start
-
-#-keepclassmembers class * {
-#   public <init> (org.json.JSONObject);
-#}
-#
-#-keep public class com.linflame.xposedsmscode.R$*{
-#public static final int *;
-#}
-#
-#-keepclassmembers enum * {
-#    public static **[] values();
-#    public static ** valueOf(java.lang.String);
-#}
-#
-#-keep class com.umeng.** {*;}
-
-# Umeng analyze proguard end
-# ==========================
-
-
-# ==========================
-
-# ==========================
-
-
-# ==========================
-# greenDAO 3 proguard start
-### greenDAO 3
-### GreenDaoUpgradeHelper
+# greenDAO 3
 -keepclassmembers class * extends org.greenrobot.greendao.AbstractDao {
     public static java.lang.String TABLENAME;
     public static void dropTable(org.greenrobot.greendao.database.Database, boolean);
     public static void createTable(org.greenrobot.greendao.database.Database, boolean);
 }
 -keep class **$Properties {*;}
-
-# If you do not use SQLCipher:
 -dontwarn org.greenrobot.greendao.database.**
-# If you do not use RxJava:
 -dontwarn rx.**
 
-# greenDAO 3 proguard end
 # ==========================
-
-
-# ==========================
-# bugly proguard start
-
-#-dontwarn com.tencent.bugly.**
-#-keep public class com.tencent.bugly.** {
-#    *;
-#}
-
-# bugly proguard end
-# ==========================
-
-
-# ==========================
-# okhttp3 start
 # okhttp3 会按需探测下面这些可选的 TLS 实现，运行库并不打包它们，
 # 新版 R8 默认把“缺失的类”当作错误，因此这里显式忽略。
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
-# okhttp3 end
-# ==========================
-
-
-# ==========================
-# okio start
-# okio end
-# ==========================

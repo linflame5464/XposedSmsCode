@@ -67,7 +67,6 @@ public final class PrefDefaults {
         bundle.putString(PrefConst.KEY_APP_ICON_RULES, "");
         bundle.putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "");
         bundle.putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, 0L);
-        bundle.putBoolean(PrefConst.KEY_MARK_AS_READ, false);
         bundle.putBoolean(PrefConst.KEY_DELETE_SMS, false);
         bundle.putBoolean(PrefConst.KEY_KILL_ME, false);
     }

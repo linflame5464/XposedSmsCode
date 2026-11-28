@@ -21,8 +21,6 @@
   <string name="record_empty_title">还没有验证码记录</string>
   <string name="record_empty_summary">收到的验证码会保存在这里</string>
   <string name="current_sms_code">当前验证码：%s</string>
-  <string name="pref_mark_as_read_title">标记已读</string>
-  <string name="pref_mark_as_read_summary">验证码提取成功后标记短信为已读</string>
   <string name="pref_delete_sms_title">删除短信</string>
   <string name="pref_delete_sms_summary">警告：提取成功后验证码短信将被删除</string>
   <string name="pref_sms_operate_blocked_summary">已开启拦截：短信不会进入短信 App，此开关不起作用</string>

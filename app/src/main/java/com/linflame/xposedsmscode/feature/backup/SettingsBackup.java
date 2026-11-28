@@ -130,7 +130,6 @@ public final class SettingsBackup {
                     ? importedBooleans.get(PrefConst.KEY_BLOCK_SMS)
                     : prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false);
             if (blockSms) {
-                editor.putBoolean(PrefConst.KEY_MARK_AS_READ, false);
                 editor.putBoolean(PrefConst.KEY_DELETE_SMS, false);
             }
             editor.apply();

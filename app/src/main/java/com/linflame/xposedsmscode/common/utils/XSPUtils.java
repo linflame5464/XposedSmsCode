@@ -69,13 +69,6 @@ public class XSPUtils {
     }
 
     /**
-     * 标记为已读是否打开
-     */
-    public static boolean markAsReadEnabled(SharedPreferences preferences) {
-        return preferences != null && !blockSmsEnabled(preferences) && preferences.getBoolean(PrefConst.KEY_MARK_AS_READ, false);
-    }
-
-    /**
      * 是否删除验证码短信
      */
     public static boolean deleteSmsEnabled(SharedPreferences preferences) {
