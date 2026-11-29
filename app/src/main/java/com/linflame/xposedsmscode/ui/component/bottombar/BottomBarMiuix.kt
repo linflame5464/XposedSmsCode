@@ -1,5 +1,4 @@
 package com.linflame.xposedsmscode.ui.component.bottombar
-
 import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,12 +11,11 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
-import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -212,7 +210,7 @@ enum class BottomBarDestination(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
 ) {
-    Recognition(R.string.tab_recognition, Icons.Filled.Sms, Icons.Outlined.Sms),
+    Recognition(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
     Automation(R.string.tab_automation, Icons.Filled.SmartToy, Icons.Outlined.SmartToy),
     Notification(
         R.string.tab_notifications,

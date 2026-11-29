@@ -1,5 +1,4 @@
 package com.linflame.xposedsmscode.ui.component.bottombar
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,13 +14,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
-import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +46,7 @@ fun BottomBarMaterial() {
     val mainPagerState = LocalMainPagerState.current
 
     val items = listOf(
-        Triple(R.string.tab_recognition, Icons.Filled.Sms, Icons.Outlined.Sms),
+        Triple(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
         Triple(R.string.tab_automation, Icons.Filled.SmartToy, Icons.Outlined.SmartToy),
         Triple(R.string.tab_notifications, Icons.Filled.Notifications, Icons.Outlined.Notifications),
         Triple(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
