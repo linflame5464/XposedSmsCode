@@ -17,4 +17,7 @@ public interface MmsAppAdapter {
 
     /** 标记已读；返回 true 表示这条通知应当被压掉 */
     boolean markRead(Context context, Notification notification, String tag);
+
+    /** 删除这条服务号消息（普通短信不经过这里）；返回 true 表示已删除 */
+    boolean deleteMessage(Context context, Notification notification, String tag);
 }

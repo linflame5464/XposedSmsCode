@@ -100,20 +100,38 @@ public final class MmsNotificationHandler {
         }
 
         SharedPreferences sp = MmsPrefs.load(context, log);
+        if (sp == null || adapter == null) {
+            return false;
+        }
         boolean looksLikeCode = MmsUtils.looksLikeCodeMessage(effectiveMessageText);
+        if (!looksLikeCode) {
+            return false;
+        }
 
-        if (sp != null && XSPUtils.markAsReadEnabled(sp) && looksLikeCode && adapter != null) {
-            if (adapter.markRead(context, notification, tag)) {
-                return true;
+        boolean markRead = XSPUtils.markAsReadEnabled(sp);
+        boolean delete = XSPUtils.deleteSmsEnabled(sp);
+        boolean block = XSPUtils.blockSmsEnabled(sp);
+        boolean suppressed = false;
+
+        if (markRead && adapter.markRead(context, notification, tag)) {
+            suppressed = true;
+        }
+
+        // 服务号消息不在系统短信库里，由适配器从对方 App 的库中删除；
+        // 普通短信的删除交给电话进程的 OperateSmsAction（先已读、后删除）
+        if ((delete || block) && !knownSms) {
+            if (adapter.deleteMessage(context, notification, tag)) {
+                log.log(Log.INFO, "Deleted mms service message, notification suppressed");
+                suppressed = true;
             }
         }
 
-        // 「拦截短信」开启时顺带把这条服务号消息的通知也压掉；消息本身仍留在对方 App 里
-        if (adapter != null && sp != null && XSPUtils.blockSmsEnabled(sp) && looksLikeCode) {
+        if (block) {
+            // 拦截开启：普通短信根本到不了短信 App；服务号消息已尽量删除，通知一律压掉
             log.log(Log.INFO, "Suppressed mms code notification (SMS blocking enabled)");
-            return true;
+            suppressed = true;
         }
-        return false;
+        return suppressed;
     }
 
     private void forwardToPhone(Context context, String title, String conversationTitle,

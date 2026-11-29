@@ -154,6 +154,11 @@ public final class MiuiMmsAdapter implements MmsAppAdapter {
         }
     }
 
+    @Override
+    public boolean deleteMessage(Context context, Notification notification, String tag) {
+        // 小米没有服务号通道，普通短信的删除由电话进程的 OperateSmsAction 负责
+        return false;
+    }
     private long parseSmsId(Notification notification) {
         if (notification == null || notification.extras == null) {
             return -1L;
