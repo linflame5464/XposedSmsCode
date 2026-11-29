@@ -119,6 +119,41 @@ public final class MmsUtils {
         }
     }
 
+    /** subId 及其来源，便于确认是通知里带的还是兜底默认卡 */
+    public static final class SubInfo {
+        public final int subId;
+        public final String source;
+
+        SubInfo(int subId, String source) {
+            this.subId = subId;
+            this.source = source;
+        }
+    }
+
+    public static SubInfo resolveSubInfo(android.os.Bundle extras) {
+        if (extras != null) {
+            String[] keys = {"sub_id", "subscription", "android.subId", "subId",
+                    "subscription_id", "android.telephony.extra.SUBSCRIPTION_INDEX"};
+            for (String key : keys) {
+                if (extras.containsKey(key)) {
+                    try {
+                        int value = extras.getInt(key, -1);
+                        if (value >= 0) {
+                            return new SubInfo(value, "extras:" + key);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }
+        try {
+            int value = android.telephony.SubscriptionManager.getDefaultSmsSubscriptionId();
+            return new SubInfo(value, "default-sms");
+        } catch (Throwable ignored) {
+            return new SubInfo(-1, "none");
+        }
+    }
+
     /** 从通知 extras 或默认短信订阅推断 subId；失败返回 -1 */
     public static int resolveSubId(android.os.Bundle extras) {
         if (extras != null) {

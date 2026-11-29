@@ -146,8 +146,11 @@ public final class MmsNotificationHandler {
             Intent intent = new Intent(MmsConst.ACTION_CODE).setPackage(MmsConst.PHONE_PACKAGE);
             intent.putExtra("sender", sender);
             intent.putExtra("body", body);
-            int subId = MmsUtils.resolveSubId(extras);
+            MmsUtils.SubInfo subInfo = MmsUtils.resolveSubInfo(extras);
+            int subId = subInfo.subId;
             int simSlot = MmsUtils.slotOf(subId);
+            log.log(Log.INFO, "mms subId=" + subId + " slot=" + simSlot
+                    + " source=" + subInfo.source);
             if (subId >= 0) {
                 intent.putExtra("subId", subId);
             }
