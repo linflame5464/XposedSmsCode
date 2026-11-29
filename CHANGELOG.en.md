@@ -2,11 +2,23 @@
 
 [中文](CHANGELOG.md)
 
+## 4.2
+
+- Fixed: deleting verification-code messages in ColorOS
+- Fixed: log output scope and completeness
+- UI changes
+
+## 4.1
+
+- Support for service/RCS verification codes in ColorOS / HyperOS
+- Added "mark as read"; blocking, reading and deleting are independent
+- Cross-channel deduplication and automatic scope requests on startup
+
 ## 4.0
 
 - SIM settings are stored per phone number, so codes stay attributed correctly after swapping cards or slots
-- Fixed code recognition and interception for Xiaomi cloud SMS (push / secondary-SIM channel)
-- WebDAV cloud: backup and restore can target a scope, and scheduled sync can pick one too
+- Fixed code recognition and interception for HyperOS cloud SMS (push / secondary-SIM channel)
+- WebDAV: backup, restore and scheduled sync can each target a scope
 - Fixed the app list not loading after granting the app-list permission until the app restarts
 - The log can now be exported from settings
 
@@ -20,6 +32,7 @@
 - Refined system-app wording and added background keep-alive settings
 - Added battery-optimization exemption and system-app reminders for app-sent notifications
 - Disabled "kill app process" while app-sent notifications are enabled
+- Added KernelSU meta-module support: mounting is required and a reminder is shown on install
 
 ## 3.7
 
@@ -33,15 +46,13 @@
 ## 3.5
 
 - Code history now filters by app and SIM card, with favorites, search and batch management
-- Record details open from a three-dot action in a dialog with app name, time and SIM info centered, the code highlighted and the raw SMS left-aligned
+- Record details open from a three-dot action in a dialog, with app name, time and SIM info centered, the code highlighted and the raw SMS left-aligned
 - Custom app icons can be assigned per record and applied automatically by the app name found in SMS
 - SIM management reads and labels phone numbers; records are attributed to the matching slot
 - Added automatic and manual cleanup for code history
 - Added full data backup and restore
-- Added WebDAV sync with manual and scheduled runs, merge deduplication and record trimming
-- Pulling from the cloud now merges code history without replacing local settings
+- Added WebDAV sync with manual and scheduled runs, merge deduplication, record trimming, and record-only merging without overwriting local settings
 - The system-app module now refreshes to the current version after app updates
-- Removed unused code, resources and redundant files
 
 ## 3.3
 
@@ -56,41 +67,36 @@
 
 ## 2.6
 
-- Update dialog now offers three choices: don't remind, update now, or open in browser
-- Update now downloads the APK to the system Download folder and opens the installer when complete
+- Update dialog now offers three choices: don't remind, update now, or open in browser; update now downloads the APK to Download and opens the installer
 - Silent startup update checks skip versions marked as "don't remind"
 
 ## 2.5
 
 - Unified the home module status card with normal settings rows in layout, height and icon size
-- Material 3 module status now uses the standard segmented list item with vector CheckCircle / Cancel
-- Matched the MIUIX module status title weight to normal settings rows
+- Module status now uses the standard segmented list item with vector CheckCircle / Cancel, and the Miuix title weight matches settings rows
 
 ## 2.4
 
-- Fixed MIUIX input dialogs (keywords, parser test, etc.) being pushed under the status bar by the keyboard
-- Unified bottom-bar icons at 24dp; all labels now share the smallest font size that fits, with centered icon/label alignment
+- Fixed Miuix input dialogs (keywords, parser test, etc.) being pushed under the status bar by the keyboard
+- Unified bottom-bar icons at 24dp; labels use the smallest font size that fits and are centered
 - Material 3 bottom bar keeps a full-width background while edge labels avoid the screen corner radius
-- Automation now uses the SmartToy icon; removed legacy three-mode bottom-bar preferences and redundant code
+- Automation now uses the SmartToy icon; removed legacy three-mode bottom-bar preferences
 
 ## 2.3
 
-- Rewrote the UI after KernelSU's Compose implementation: Material 3 / MIUIX modes, floating liquid-glass bottom bar, collapsing large app bars and segmented settings lists
+- Rewrote the UI after KernelSU's Compose implementation: Material 3 / Miuix modes, floating liquid-glass bottom bar, collapsing large app bars and segmented settings lists
 - Added KernelSU-style theme settings: color mode, Monet, accent color, color style/spec, AMOLED, blur, floating bottom bar and interface scale
-- Unified secondary screens (records, rules, app block); Material lists now use LazyColumn
-- Restored pull-to-refresh on secondary screens and added haptic feedback on both styles
+- Unified secondary screens (records, rules, app block); Material lists now use LazyColumn, with pull-to-refresh and haptic feedback restored
 - Added a changelog section to update prompts and update-check dialogs
-- Removed redundant code, empty directories and unused resources
 
 ## 2.2
 
 - First stable release built on Jetpack Compose, with five tabs: Recognition / Automation / Notifications / Data / Settings
-- Material 3 and MIUIX styles, with Material 3 as the default on first install
+- Material 3 and Miuix styles, with Material 3 as the default on first install
 - Bottom bar supports icons only, icons with labels, and long-press to expand labels
 - Floating liquid-glass bottom bar with press/slide animation and icon tinting
-- Code history rewritten in Compose with search, multi-select, deletion, import and export
+- Code history rewritten in Compose, with search, multi-select, delete and import/export
 - Auto-input delay supports fractional seconds
 - Moved to GitLab; update checks now read GitLab Releases
-- Simplified Chinese, English and Traditional Chinese support
-- Settings and record backup/restore, privacy notice and module connection status
-
+- Simplified Chinese / English / Traditional Chinese
+- Settings and code-history backup/restore, privacy notice and module connection status

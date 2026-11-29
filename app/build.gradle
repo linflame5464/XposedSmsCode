@@ -12,8 +12,8 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "4.1"
-def VERSION_CODE = 41
+def VERSION_NAME = "4.2"
+def VERSION_CODE = 42
 
 // Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
 def hookSignature = {
