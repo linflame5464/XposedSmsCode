@@ -52,7 +52,9 @@ public final class MmsCodeBridge {
                     if (TextUtils.isEmpty(body)) {
                         return;
                     }
-                    runWorker(phoneContext, pluginContext, sender, body, time, log);
+                    int subId = intent.getIntExtra("subId", -1);
+                    int simSlot = intent.getIntExtra("simSlot", -1);
+                    runWorker(phoneContext, pluginContext, sender, body, time, subId, simSlot, log);
                 }
             };
             IntentFilter filter = new IntentFilter(MmsConst.ACTION_CODE);
@@ -69,13 +71,24 @@ public final class MmsCodeBridge {
     }
 
     private static void runWorker(Context phoneContext, Context pluginContext, String sender,
-                                  String body, long time, LogSink log) {
+                                  String body, long time, int subId, int simSlot, LogSink log) {
+        int effectiveSubId = subId;
+        int effectiveSlot = simSlot;
+        if (effectiveSubId < 0) {
+            try {
+                effectiveSubId = android.telephony.SubscriptionManager.getDefaultSmsSubscriptionId();
+                effectiveSlot = android.telephony.SubscriptionManager.getSlotIndex(effectiveSubId);
+            } catch (Throwable ignored) {
+            }
+        }
+        final Integer workerSubId = effectiveSubId >= 0 ? effectiveSubId : null;
+        final Integer workerSlot = effectiveSlot >= 0 ? effectiveSlot : null;
         final String safeSender = TextUtils.isEmpty(sender) ? MmsConst.PACKAGE : sender;
         new Thread(() -> {
             try {
                 SharedPreferences sp = PrefBridge.loadPreferences(phoneContext);
                 CodeWorker worker = new CodeWorker(pluginContext, phoneContext, safeSender, body,
-                        time > 0 ? time : System.currentTimeMillis(), null, null, sp);
+                        time > 0 ? time : System.currentTimeMillis(), workerSubId, workerSlot, sp);
                 worker.parse();
             } catch (Throwable t) {
                 log.log(Log.ERROR, "mms code worker failed: " + t);

@@ -101,7 +101,8 @@ public final class MmsNotificationHandler {
         // 但「标记已读」仍要处理——短信通知是短信 App 自己发的
         boolean knownSms = MmsUtils.isKnownSmsBody(context, effectiveMessageText);
         if (!knownSms) {
-            forwardToPhone(context, title, conversationTitle, effectiveBody, notification.when);
+            forwardToPhone(context, title, conversationTitle, effectiveBody, notification.when,
+                    notification.extras);
         }
 
         SharedPreferences sp = MmsPrefs.load(context, log);
@@ -136,7 +137,7 @@ public final class MmsNotificationHandler {
     }
 
     private void forwardToPhone(Context context, String title, String conversationTitle,
-                                String body, long when) {
+                                String body, long when, Bundle extras) {
         String sender = !TextUtils.isEmpty(title) ? title : conversationTitle;
         if (TextUtils.isEmpty(sender)) {
             sender = MmsConst.PACKAGE;
@@ -145,6 +146,14 @@ public final class MmsNotificationHandler {
             Intent intent = new Intent(MmsConst.ACTION_CODE).setPackage(MmsConst.PHONE_PACKAGE);
             intent.putExtra("sender", sender);
             intent.putExtra("body", body);
+            int subId = MmsUtils.resolveSubId(extras);
+            int simSlot = MmsUtils.slotOf(subId);
+            if (subId >= 0) {
+                intent.putExtra("subId", subId);
+            }
+            if (simSlot >= 0) {
+                intent.putExtra("simSlot", simSlot);
+            }
             intent.putExtra("time", when > 0 ? when : System.currentTimeMillis());
             context.sendBroadcast(intent);
             log.log(Log.INFO, "Forwarded mms notification code candidate: sender=" + sender);
