@@ -48,7 +48,6 @@ public class PermissionManagerServiceHook extends BaseSubHook {
     }
 
     private void hookGrantPermissions() {
-        XLog.d("Hooking grantPermissions() for Android 28+");
         Method method = findTargetMethod();
         XposedBridge.hookMethod(method, new MethodHookWrapper() {
             @Override
@@ -104,7 +103,6 @@ public class PermissionManagerServiceHook extends BaseSubHook {
         Set<String> packageSet = PACKAGE_PERMISSIONS.keySet();
         for (String packageName : packageSet) {
             if (packageName.equals(_packageName)) {
-                XLog.d("PackageName: %s", packageName);
                 // PackageParser$Package.mExtras 实际上是 com.android.server.pm.PackageSetting mExtras 对象
                 final Object extras = XposedHelpers.getObjectField(pkg, "mExtras");
                 // com.android.server.pm.permission.PermissionsState 对象
@@ -129,9 +127,7 @@ public class PermissionManagerServiceHook extends BaseSubHook {
                             // com.android.server.pm.permission.BasePermission bpToGrant
                             final Object bpToGrant = XposedHelpers.callMethod(permissions, "get", permissionToGrant);
                             int result = (int) XposedHelpers.callMethod(permissionsState, "grantInstallPermission", bpToGrant);
-                            XLog.d("Add " + bpToGrant + "; result = " + result);
                         } else {
-                            XLog.d("Already have " + permissionToGrant + " permission");
                         }
                         // revoke permissions
                         // if (!granted) {

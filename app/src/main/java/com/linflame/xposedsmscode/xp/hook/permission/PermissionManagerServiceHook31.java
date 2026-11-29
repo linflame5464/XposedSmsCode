@@ -47,7 +47,6 @@ public class PermissionManagerServiceHook31 extends BaseSubHook {
     }
 
     private void hookGrantPermissions() {
-        XLog.d("Hooking grantPermissions() for Android 31+");
         Method method = findTargetMethod();
         if (method == null) {
             XLog.e("Cannot find the method to grant relevant permission");
@@ -98,7 +97,6 @@ public class PermissionManagerServiceHook31 extends BaseSubHook {
         Set<String> packageSet = PACKAGE_PERMISSIONS.keySet();
         for (String packageName : packageSet) {
             if (packageName.equals(_packageName)) {
-                XLog.d("PackageName: %s", packageName);
 
                 // PermissionManagerService 对象
                 Object permissionManagerService = param.thisObject;
@@ -144,10 +142,8 @@ public class PermissionManagerServiceHook31 extends BaseSubHook {
                                     // permission not grant before
                                     final Object bpToGrant = XposedHelpers.callMethod(mRegistry, "getPermission", permissionToGrant);
                                     boolean result = (boolean) XposedHelpers.callMethod(uidState, "grantPermission", bpToGrant);
-                                    XLog.d("Add " + permissionToGrant + "; result = " + result);
                                 } else {
                                     // permission has been granted already
-                                    XLog.d("Already have " + permissionToGrant + " permission");
                                 }
                             }
                         }

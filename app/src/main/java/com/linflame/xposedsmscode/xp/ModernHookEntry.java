@@ -293,6 +293,35 @@ public class ModernHookEntry extends XposedModule {
         }
     }
 
+    /** system_server 启动早期 AM 未就绪，延迟重试注册 ping 接收器 */
+    private void schedulePingRegistration(Context sysCtx, BroadcastReceiver rx, IntentFilter filter) {
+        Thread thread = new Thread(() -> {
+            for (int attempt = 1; attempt <= 20; attempt++) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        sysCtx.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
+                    } else {
+                        sysCtx.registerReceiver(rx, filter);
+                    }
+                    log(Log.INFO, TAG, "Registered ACTION_PING_ACTIVATION receiver in system_server (attempt "
+                            + attempt + ")");
+                    return;
+                } catch (Throwable t) {
+                    if (attempt == 20) {
+                        log(Log.WARN, TAG, "Failed to register ping receiver after retries: " + t.getMessage());
+                        return;
+                    }
+                    try {
+                        Thread.sleep(2000L);
+                    } catch (InterruptedException interrupted) {
+                        return;
+                    }
+                }
+            }
+        }, "XSmsCodePingRegister");
+        thread.setDaemon(true);
+        thread.start();
+    }
     private void mmsLog(int priority, String message) {
         log(priority, TAG, message);
         // 短信 App 进程写不了电话进程的日志目录，转发给电话进程落盘，导出日志才能看到
@@ -1173,12 +1202,8 @@ public class ModernHookEntry extends XposedModule {
             };
             IntentFilter f = new IntentFilter("com.linflame.xposedsmscode.ACTION_PING_ACTIVATION");
             f.addAction(Intent.ACTION_USER_UNLOCKED);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                sysCtx.registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
-            } else {
-                sysCtx.registerReceiver(rx, f);
-            }
-            log(Log.INFO, TAG, "Registered ACTION_PING_ACTIVATION receiver in system_server");
+            // 开机早期 ActivityManager 还没就绪，直接注册会 NPE；放到后台线程重试
+            schedulePingRegistration(sysCtx, rx, f);
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register ping receiver in system_server: " + t.getMessage());
         }
