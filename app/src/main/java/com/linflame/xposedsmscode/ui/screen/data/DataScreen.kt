@@ -52,6 +52,7 @@ import com.linflame.xposedsmscode.ui.record.compose.ComposeCodeRecordActivity
 import com.linflame.xposedsmscode.ui.screen.notification.hasNotificationPermission
 import com.linflame.xposedsmscode.ui.screen.settings.SimCardManagementActivity
 import com.linflame.xposedsmscode.ui.screen.settings.WebDavSettingsActivity
+import com.linflame.xposedsmscode.ui.util.applyLauncherIconVisibility
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -314,16 +315,3 @@ private fun BackupScopeDialog(
     )
 }
 
-private fun applyLauncherIconVisibility(context: Context) {
-    runCatching {
-        val visible = !context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
-            .getBoolean(PrefConst.KEY_HIDE_LAUNCHER_ICON, false)
-        val alias = android.content.ComponentName(context.packageName, context.packageName + ".HomeActivityAlias")
-        context.packageManager.setComponentEnabledSetting(
-            alias,
-            if (visible) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            android.content.pm.PackageManager.DONT_KILL_APP
-        )
-    }
-}

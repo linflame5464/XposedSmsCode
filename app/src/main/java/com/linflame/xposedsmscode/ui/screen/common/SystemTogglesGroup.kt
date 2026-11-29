@@ -25,6 +25,7 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
+import com.linflame.xposedsmscode.ui.util.setLauncherIconVisible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -201,17 +202,3 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
     )
 }
 
-private fun setLauncherIconVisible(context: Context, visible: Boolean) {
-    try {
-        val alias = android.content.ComponentName(
-            context.packageName, context.packageName + ".HomeActivityAlias"
-        )
-        context.packageManager.setComponentEnabledSetting(
-            alias,
-            if (visible) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            android.content.pm.PackageManager.DONT_KILL_APP
-        )
-    } catch (_: Throwable) {
-    }
-}

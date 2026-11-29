@@ -92,6 +92,11 @@ public final class MmsNotificationHandler {
             return false;
         }
 
+        // 先判断是否真的是验证码消息，非验证码不转发、也不读偏好，省一次 DB 查询
+        if (!MmsUtils.looksLikeCodeMessage(effectiveMessageText)) {
+            return false;
+        }
+
         // 普通短信由电话进程的 SMS 通道处理，这里不再转发（避免重复处理）；
         // 但「标记已读」仍要处理——短信通知是短信 App 自己发的
         boolean knownSms = MmsUtils.isKnownSmsBody(context, effectiveMessageText);
@@ -101,10 +106,6 @@ public final class MmsNotificationHandler {
 
         SharedPreferences sp = MmsPrefs.load(context, log);
         if (sp == null || adapter == null) {
-            return false;
-        }
-        boolean looksLikeCode = MmsUtils.looksLikeCodeMessage(effectiveMessageText);
-        if (!looksLikeCode) {
             return false;
         }
 
