@@ -13,13 +13,13 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Cottage
-import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.rounded.PrecisionManufacturing
 
 
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SmartToy
+
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -47,10 +47,10 @@ fun BottomBarMaterial() {
 
     val items = listOf(
         Triple(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
-        Triple(R.string.tab_automation, Icons.Filled.SmartToy, Icons.Outlined.SmartToy),
+        Triple(R.string.tab_automation, Icons.Rounded.PrecisionManufacturing, Icons.Rounded.PrecisionManufacturing),
         Triple(R.string.tab_notifications, Icons.Rounded.NotificationsActive, Icons.Rounded.NotificationsActive),
         Triple(R.string.tab_data, Icons.Rounded.Storage, Icons.Rounded.Storage),
-        Triple(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
+        Triple(R.string.tab_settings, Icons.Rounded.Settings, Icons.Rounded.Settings)
     )
     val labels = items.map { stringResource(it.first) }
     val labelStyle = MaterialTheme.typography.labelMedium.copy(textAlign = TextAlign.Center)
