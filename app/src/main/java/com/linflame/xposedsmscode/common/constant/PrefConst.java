@@ -57,6 +57,8 @@ public interface PrefConst {
 
     // Experimental
     String KEY_DELETE_SMS = "pref_delete_sms";
+    /** 验证码提取成功后，把 OPPO/一加信息里的这条消息标记为已读并清掉它的通知 */
+    String KEY_MARK_AS_READ = "pref_mark_as_read";
     String KEY_KILL_ME = "pref_kill_me";
 
     // Others

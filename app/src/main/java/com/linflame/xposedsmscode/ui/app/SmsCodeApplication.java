@@ -26,6 +26,9 @@ public class SmsCodeApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // 向框架申请缺失的作用域（system / com.android.phone / com.android.mms）
+        com.linflame.xposedsmscode.feature.scope.ScopeRequester.register(this);
+
         SharedPreferences prefs = getSharedPreferences(PrefConst.PREF_NAME, MODE_PRIVATE);
         BackGestureSettings.INSTANCE.setPredictiveBack(getApplicationInfo(),
                 prefs.getBoolean(PrefConst.KEY_ENABLE_PREDICTIVE_BACK, false));
@@ -60,7 +63,6 @@ public class SmsCodeApplication extends Application {
             else if (value instanceof Float) defaults.putFloat(key, (Float) value);
         }
         defaults.apply();
-        PreferenceRules.normalize(prefs);
 
         // Framework-provided fallback for hooked processes without provider access.
         try {

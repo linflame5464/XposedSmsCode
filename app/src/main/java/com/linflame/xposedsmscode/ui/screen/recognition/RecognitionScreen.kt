@@ -22,11 +22,10 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.rule.CodeRulesActivity
 import com.linflame.xposedsmscode.ui.screen.common.AppParserTestDialog
+import com.linflame.xposedsmscode.ui.screen.common.rememberSystemToggleEntries
 import com.linflame.xposedsmscode.ui.screen.common.AppTextInputDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.FilterAlt
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Rule
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Sms
@@ -46,12 +45,12 @@ fun RecognitionScreen(
     val status = remember(statusRevision) { ModuleActivation.status(context) }
 
     val enabled = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE, true) }
-    val dedup = remember(revision) { prefs.getBoolean(PrefConst.KEY_DEDUPLICATE_SMS, false) }
-    val toast = remember(revision) { prefs.getBoolean(PrefConst.KEY_SHOW_TOAST, true) }
     val keywords = remember(revision) {
         prefs.getString(PrefConst.KEY_SMSCODE_KEYWORDS, PrefConst.SMSCODE_KEYWORDS_DEFAULT)
             ?: PrefConst.SMSCODE_KEYWORDS_DEFAULT
     }
+
+    val systemToggleEntries = rememberSystemToggleEntries(context, prefs)
 
     SettingsScaffold(
         title = stringResource(R.string.tab_recognition),
@@ -77,27 +76,7 @@ fun RecognitionScreen(
                             PrefSyncUtils.broadcastPreferences(context)
                         },
                     ),
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.pref_dedup_title),
-                        summary = stringResource(R.string.pref_dedup_summary),
-                        icon = Icons.Rounded.FilterAlt,
-                        checked = dedup,
-                        onCheckedChange = { value ->
-                            PreferenceRules.setBoolean(prefs, PrefConst.KEY_DEDUPLICATE_SMS, value)
-                            PrefSyncUtils.broadcastPreferences(context)
-                        },
-                    ),
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.pref_toast_title),
-                        summary = stringResource(R.string.pref_toast_summary),
-                        icon = Icons.Rounded.NotificationsActive,
-                        checked = toast,
-                        onCheckedChange = { value ->
-                            PreferenceRules.setBoolean(prefs, PrefConst.KEY_SHOW_TOAST, value)
-                            PrefSyncUtils.broadcastPreferences(context)
-                        },
-                    ),
-                )
+                ) + systemToggleEntries
             ),
             SettingsGroup(
                 entries = listOf(
@@ -140,3 +119,4 @@ fun RecognitionScreen(
         AppParserTestDialog(context) { showParser = false }
     }
 }
+

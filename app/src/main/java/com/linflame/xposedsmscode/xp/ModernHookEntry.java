@@ -1,5 +1,6 @@
 package com.linflame.xposedsmscode.xp;
 
+import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.ContentValues;
@@ -54,6 +55,8 @@ public class ModernHookEntry extends XposedModule {
     private final java.util.concurrent.atomic.AtomicBoolean mProviderHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.concurrent.atomic.AtomicInteger mProviderBlockedCount = new java.util.concurrent.atomic.AtomicInteger(0);
     private BroadcastReceiver mLogExportReceiver;
+    private final com.linflame.xposedsmscode.xp.hook.mms.MmsNotificationHandler mMmsNotificationHandler =
+            new com.linflame.xposedsmscode.xp.hook.mms.MmsNotificationHandler(this::mmsLog);
 
     @Override
     public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
@@ -72,6 +75,8 @@ public class ModernHookEntry extends XposedModule {
         } else if (ANDROID_PHONE_PACKAGE.equals(packageName)
                 || (packageName != null && packageName.startsWith(ANDROID_PHONE_PACKAGE + ":"))) {
             hookSmsHandler(classLoader);
+        } else if (com.linflame.xposedsmscode.xp.hook.mms.MmsConst.PACKAGE.equals(packageName)) {
+            hookMmsApp(classLoader);
         } else if (SYSTEM_SERVER_PACKAGE.equals(packageName) || "system".equals(packageName)) {
             hookSystemServer(classLoader);
         }
@@ -235,6 +240,61 @@ public class ModernHookEntry extends XposedModule {
         }
     }
 
+    /** 短信 App 的专门 hook：通知读取 + 厂商适配（见 xp/hook/mms） */
+    private void hookMmsApp(ClassLoader classLoader) {
+        if (!mMmsNotificationHandler.isSupported()) {
+            log(Log.INFO, TAG, "com.android.mms is not an adapted vendor app, keep generic rules");
+            return;
+        }
+        try {
+            Class<?> nmClass = Class.forName("android.app.NotificationManager", true, classLoader);
+            int hooked = 0;
+            for (Method m : nmClass.getDeclaredMethods()) {
+                if (!"notify".equals(m.getName())) {
+                    continue;
+                }
+                Class<?>[] p = m.getParameterTypes();
+                boolean twoArg = p.length == 2 && p[0] == int.class && p[1] == Notification.class;
+                boolean threeArg = p.length == 3 && p[0] == String.class && p[1] == int.class
+                        && p[2] == Notification.class;
+                if (!twoArg && !threeArg) {
+                    continue;
+                }
+                final int notificationIndex = p.length - 1;
+                final boolean hasTag = threeArg;
+                hook(m).intercept(chain -> {
+                    boolean suppress = false;
+                    try {
+                        List<Object> args = chain.getArgs();
+                        String tag = null;
+                        if (hasTag && !args.isEmpty() && args.get(0) instanceof String) {
+                            tag = (String) args.get(0);
+                        }
+                        if (notificationIndex < args.size()
+                                && args.get(notificationIndex) instanceof Notification) {
+                            suppress = mMmsNotificationHandler.handle(
+                                    (Notification) args.get(notificationIndex), tag);
+                        }
+                    } catch (Throwable t) {
+                        log(Log.WARN, TAG, "Failed to inspect mms notification: " + t.getMessage());
+                    }
+                    if (suppress) {
+                        // 标记已读 / 拦截短信 都会把这条通知压掉
+                        return null;
+                    }
+                    return chain.proceed();
+                });
+                hooked++;
+            }
+            log(Log.INFO, TAG, "Hooked " + hooked + " NotificationManager#notify in com.android.mms");
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "Failed to hook com.android.mms", t);
+        }
+    }
+
+    private void mmsLog(int priority, String message) {
+        log(priority, TAG, message);
+    }
     /**
      * Hook ContentProvider$Transport#insert。
      *
@@ -641,6 +701,8 @@ public class ModernHookEntry extends XposedModule {
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
                 registerActivationReceivers(mPhoneContext);
                 registerLogExportReceiver(mPhoneContext);
+                com.linflame.xposedsmscode.xp.hook.mms.MmsCodeBridge.register(
+                        mPhoneContext, mPluginContext, this::mmsLog);
                 requestPrefSync(mPhoneContext);
                 SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
                 log(Log.INFO, TAG, "Phone context initialized successfully");

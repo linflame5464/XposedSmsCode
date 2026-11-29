@@ -72,7 +72,16 @@ public class XSPUtils {
      * 是否删除验证码短信
      */
     public static boolean deleteSmsEnabled(SharedPreferences preferences) {
-        return preferences != null && !blockSmsEnabled(preferences) && preferences.getBoolean(PrefConst.KEY_DELETE_SMS, false);
+        return preferences != null && preferences.getBoolean(PrefConst.KEY_DELETE_SMS, false);
+    }
+
+    /**
+     * 标记已读：仅对 OPPO/一加信息（com.android.mms）生效——直接改它的 bugle_db
+     * 并清掉对应会话的通知。删除开启时没有意义（消息本来就会删掉）。
+     * 拦截开启时普通短信进不来，但服务号消息仍会落在对方 App 里，所以依然可用。
+     */
+    public static boolean markAsReadEnabled(SharedPreferences preferences) {
+        return preferences != null && preferences.getBoolean(PrefConst.KEY_MARK_AS_READ, false);
     }
 
     /**

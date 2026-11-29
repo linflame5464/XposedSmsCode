@@ -21,6 +21,8 @@ import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
 
 import android.content.SharedPreferences;
 
+import java.io.File;
+
 /**
  * 解析短信中的验证码
  */
@@ -159,7 +161,8 @@ public class SmsParseAction extends CallableAction {
         if (alreadyProcessed) {
             XLog.i("Duplicated message skipped by persistent fingerprint");
         } else {
-            SmsMsg prevSmsMsg = EntityStoreManager.loadEntityFromFile(EntityType.PREV_SMS_MSG, SmsMsg.class);
+            SmsMsg prevSmsMsg = EntityStoreManager.loadEntityFromFile(
+                    phoneStoreDir(mPhoneContext), EntityType.PREV_SMS_MSG, SmsMsg.class);
             boolean prefDedup = XSPUtils.deduplicateSms(xsp);
             if (prevSmsMsg != null) {
                 long delta = Math.abs(timestamp - prevSmsMsg.getDate());
@@ -175,14 +178,35 @@ public class SmsParseAction extends CallableAction {
                     // 持久化指纹（含 sender）对不上，这里按正文相同判重，避免记录/通知两次。
                     duplicated = true;
                     XLog.i("Duplicated across channels (same body, different sender), ignore");
+                } else if (delta <= 15000 && !TextUtils.isEmpty(smsCode)
+                        && smsCode.equals(prevSmsMsg.getSmsCode())) {
+                    // 同一个验证码同时走了短信通道和 OPPO 服务号通道：服务号那边是系统提取后的
+                    // 文本（"验证码：3089，请勿泄露，点击查看详情…"），正文对不上，只能按
+                    // 验证码 + 时间窗判重，避免记录/自动输入两次。
+                    duplicated = true;
+                    XLog.i("Duplicated across channels (same code), ignore");
                 }
             }
             // 无论是否开启过滤重复，都要记住上一条，跨通道判重才有依据
-            EntityStoreManager.storeEntityToFile(EntityType.PREV_SMS_MSG, mSmsMsg);
+            EntityStoreManager.storeEntityToFile(phoneStoreDir(mPhoneContext), EntityType.PREV_SMS_MSG, mSmsMsg);
         }
 
         bundle.putBoolean(SMS_DUPLICATED, duplicated);
         return bundle;
+    }
+
+    /**
+     * 电话进程自己可写的目录。模块 App 的外部目录（/sdcard/Android/data/...）
+     * 对 uid 1001 不可写，旧实现每次都会抛 ENOENT，导致"上一条短信"记不下来、
+     * 跨通道判重失效。
+     */
+    private static File phoneStoreDir(Context phoneContext) {
+        File dir = new File(phoneContext.getFilesDir(), "xsmscode");
+        if (!dir.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+        }
+        return dir;
     }
 
 

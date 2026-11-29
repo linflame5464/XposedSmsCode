@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CancelScheduleSend
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Security
@@ -72,6 +73,8 @@ fun NotificationScreen(
     }
 
     val showNotification = remember(revision) { prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) }
+    // Toast 也是一种“识别后的提示”，统一放在通知页
+    val showToast = remember(revision) { prefs.getBoolean(PrefConst.KEY_SHOW_TOAST, true) }
     val notifyFromApp = remember(revision) { prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) }
     val autoCancel = remember(revision) { prefs.getBoolean(PrefConst.KEY_AUTO_CANCEL_CODE_NOTIFICATION, false) }
     val retention = remember(revision) {
@@ -92,6 +95,15 @@ fun NotificationScreen(
                 icon = Icons.Rounded.Notifications,
                 checked = showNotification,
                 onCheckedChange = { setBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, it) },
+            )
+        )
+        add(
+            SettingsEntry.Switch(
+                title = stringResource(R.string.pref_toast_title),
+                summary = stringResource(R.string.pref_toast_summary),
+                icon = Icons.Rounded.Campaign,
+                checked = showToast,
+                onCheckedChange = { setBoolean(PrefConst.KEY_SHOW_TOAST, it) },
             )
         )
         add(

@@ -27,31 +27,37 @@ public class EntityStoreManager {
     private EntityStoreManager() {
     }
 
-    private static File getStoreFile(EntityType entityType) {
-        String filename;
+    private static String fileNameOf(EntityType entityType) {
         switch (entityType) {
             case BLOCKED_APP:
-                filename = BLOCKED_APPS_FILE_NAME;
-                break;
+                return BLOCKED_APPS_FILE_NAME;
             case CODE_RULES:
-                filename = CODE_RULES_FILE_NAME;
-                break;
+                return CODE_RULES_FILE_NAME;
             case CODE_RULE_TEMPLATE:
-                filename = CODE_RULE_TEMPLATE_FILE_NAME;
-                break;
+                return CODE_RULE_TEMPLATE_FILE_NAME;
             case PREV_SMS_MSG:
-                filename = PREV_CODE_RECORD;
-                break;
+                return PREV_CODE_RECORD;
             default:
                 throw new IllegalArgumentException("Unknown EntityType:" + entityType.toString());
         }
-        return new File(StorageUtils.getFilesDir(), filename);
+    }
+
+    private static File getStoreFile(File dir, EntityType entityType) {
+        return new File(dir, fileNameOf(entityType));
     }
 
     public static <T> boolean storeEntitiesToFile(EntityType entityType, List<T> entities) {
+        return storeEntitiesToFile(StorageUtils.getFilesDir(), entityType, entities);
+    }
+
+    /**
+     * 电话进程（uid 1001）写不了模块 App 的外部目录，需要按进程自己的目录读写。
+     * 见 {@code SmsParseAction} 里 PREV_SMS_MSG 的用法。
+     */
+    public static <T> boolean storeEntitiesToFile(File dir, EntityType entityType, List<T> entities) {
         OutputStreamWriter osw = null;
         try {
-            File storeFile = getStoreFile(entityType);
+            File storeFile = getStoreFile(dir, entityType);
             osw = new OutputStreamWriter(new FileOutputStream(storeFile), StandardCharsets.UTF_8);
 
             JsonUtils.toJson(entities, osw, true);
@@ -79,8 +85,18 @@ public class EntityStoreManager {
         return storeEntitiesToFile(entityType, entities);
     }
 
+    public static <T> boolean storeEntityToFile(File dir, EntityType entityType, T entity) {
+        List<T> entities = new ArrayList<>();
+        entities.add(entity);
+        return storeEntitiesToFile(dir, entityType, entities);
+    }
+
     public static <T> List<T> loadEntitiesFromFile(EntityType entityType, Class<T> entityClass) {
-        File storeFile = getStoreFile(entityType);
+        return loadEntitiesFromFile(StorageUtils.getFilesDir(), entityType, entityClass);
+    }
+
+    public static <T> List<T> loadEntitiesFromFile(File dir, EntityType entityType, Class<T> entityClass) {
+        File storeFile = getStoreFile(dir, entityType);
         if (!storeFile.exists()) {
             return new ArrayList<>();
         }
@@ -105,7 +121,11 @@ public class EntityStoreManager {
     }
 
     public static <T> T loadEntityFromFile(EntityType entityType, Class<T> entityClass) {
-        List<T> entities = loadEntitiesFromFile(entityType, entityClass);
+        return loadEntityFromFile(StorageUtils.getFilesDir(), entityType, entityClass);
+    }
+
+    public static <T> T loadEntityFromFile(File dir, EntityType entityType, Class<T> entityClass) {
+        List<T> entities = loadEntitiesFromFile(dir, entityType, entityClass);
         if (entities != null && !entities.isEmpty()) {
             return entities.get(0);
         }

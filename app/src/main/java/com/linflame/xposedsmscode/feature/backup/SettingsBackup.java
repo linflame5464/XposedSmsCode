@@ -126,12 +126,6 @@ public final class SettingsBackup {
             reader.endObject();
             applySimCards(context, editor, simCards);
             applyBlockedApps(context, blockedApps);
-            boolean blockSms = importedBooleans.containsKey(PrefConst.KEY_BLOCK_SMS)
-                    ? importedBooleans.get(PrefConst.KEY_BLOCK_SMS)
-                    : prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false);
-            if (blockSms) {
-                editor.putBoolean(PrefConst.KEY_DELETE_SMS, false);
-            }
             editor.apply();
             if (blockedApps != null) {
                 PrefSyncUtils.broadcastPreferences(context);

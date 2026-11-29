@@ -1,6 +1,18 @@
 package com.linflame.xposedsmscode.ui.screen.settings
 
 import android.content.Context
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.PrivacyTip
+import com.linflame.xposedsmscode.common.utils.LogExporter
+import com.linflame.xposedsmscode.ui.component.settings.SettingsActionRow
+import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeDialog
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
@@ -12,11 +24,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,13 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.core.os.LocaleListCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
-import com.linflame.xposedsmscode.common.utils.PreferenceRules
-import com.linflame.xposedsmscode.common.utils.SystemAppModule
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion
 import com.linflame.xposedsmscode.data.http.ApiConst
 import com.linflame.xposedsmscode.data.repository.DataRepository
@@ -70,67 +74,84 @@ fun SettingsScreen(
     var updateState by remember { mutableStateOf<UpdateCheckResult?>(null) }
     val scope = rememberCoroutineScope()
 
-    val uiMode = remember(revision) { ThemePreferences.uiMode(prefs) }
-    val hideIcon = remember(revision) { prefs.getBoolean(PrefConst.KEY_HIDE_LAUNCHER_ICON, false) }
-    val hideRecents = remember(revision) { prefs.getBoolean(PrefConst.KEY_HIDE_FROM_RECENTS, false) }
-    val currentLanguage = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+    // ---- 模块日志：点击导出（自选路径，默认 Download）、长按清空（二次确认） ----
+    var logBusy by remember { mutableStateOf(false) }
+    var pendingLogText by remember { mutableStateOf<String?>(null) }
+    var confirmClearLog by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
 
-    var systemStatus by remember { mutableStateOf<SystemAppModule.Status?>(null) }
-    var systemBusy by remember { mutableStateOf(false) }
-    var systemError by remember { mutableStateOf<String?>(null) }
-    var systemRebootPrompt by remember { mutableStateOf<Boolean?>(null) }
-    var systemNeedMeta by remember { mutableStateOf(false) }
-
-    suspend fun refreshSystemStatus() {
-        systemStatus = withContext(Dispatchers.IO) { SystemAppModule.queryStatus(context) }
+    fun notify(text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     }
 
-    LaunchedEffect(Unit) { refreshSystemStatus() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        scope.launch { refreshSystemStatus() }
-    }
-
-    val systemInstalled = systemStatus?.installed == true
-    val systemRootAvailable = systemStatus?.rootAvailable == true
-    val systemSummary = when {
-        systemBusy -> stringResource(
-            if (systemInstalled) R.string.system_app_removing else R.string.system_app_installing
-        )
-        systemStatus == null -> stringResource(R.string.system_app_checking)
-        !systemRootAvailable -> stringResource(R.string.system_app_summary)
-        systemInstalled && systemStatus?.metaModuleAvailable == false ->
-            stringResource(R.string.system_app_meta_missing)
-        systemInstalled -> stringResource(
-            if (systemStatus?.active == true) R.string.system_app_active
-            else R.string.system_app_installed
-        )
-        else -> stringResource(R.string.system_app_summary)
-    }
-
-    fun changeSystemModule(enable: Boolean) {
-        if (systemBusy) return
-        systemBusy = true
+    val logSaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val text = pendingLogText
+        pendingLogText = null
+        if (result.resultCode != Activity.RESULT_OK || text == null) {
+            return@rememberLauncherForActivityResult
+        }
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                if (enable) SystemAppModule.install(context)
-                else SystemAppModule.uninstall()
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { LogExporter.writeTo(context, uri, text) }.getOrDefault(false)
             }
-            systemBusy = false
-            result.fold(
-                onSuccess = {
-                    refreshSystemStatus()
-                    systemRebootPrompt = enable
-                },
-                onFailure = { throwable ->
-                    systemError = context.getString(
-                        if (enable) R.string.system_app_install_failed
-                        else R.string.system_app_remove_failed,
-                        throwable.localizedMessage ?: "unknown",
-                    )
-                },
+            notify(
+                if (saved) context.getString(R.string.operation_success)
+                else context.getString(R.string.operation_failed)
             )
         }
     }
+
+    fun pickLogSaveTarget(text: String) {
+        pendingLogText = text
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, "XposedSmsCode-log-$stamp.txt")
+            putExtra(
+                android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                LogExporter.defaultDownloadUri()
+            )
+        }
+        runCatching { logSaveLauncher.launch(intent) }
+            .onFailure { notify(context.getString(R.string.operation_failed)) }
+    }
+
+    fun exportLog() {
+        if (logBusy) return
+        scope.launch {
+            logBusy = true
+            val text = withContext(Dispatchers.IO) {
+                runCatching { LogExporter.fetchText(context) }.getOrNull()
+            }
+            logBusy = false
+            if (text.isNullOrBlank()) {
+                notify(context.getString(R.string.log_empty))
+            } else {
+                pickLogSaveTarget(text)
+            }
+        }
+    }
+
+    fun clearLog() {
+        if (logBusy) return
+        scope.launch {
+            logBusy = true
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { LogExporter.clear(context) }.getOrDefault(false)
+            }
+            logBusy = false
+            notify(
+                context.getString(if (ok) R.string.log_clear_done else R.string.operation_failed)
+            )
+        }
+    }
+
+    val uiMode = remember(revision) { ThemePreferences.uiMode(prefs) }
+    val currentLanguage = AppCompatDelegate.getApplicationLocales().toLanguageTags()
 
     fun setUiMode(mode: UiMode) {
         prefs.edit().putString(PrefConst.KEY_UI_STYLE, mode.value).apply()
@@ -168,45 +189,6 @@ fun SettingsScreen(
             ),
             SettingsGroup(
                 entries = listOf(
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.hide_icon_title),
-                        summary = stringResource(R.string.hide_icon_summary),
-                        icon = if (hideIcon) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        checked = hideIcon,
-                        onCheckedChange = { value ->
-                            PreferenceRules.setBoolean(prefs, PrefConst.KEY_HIDE_LAUNCHER_ICON, value)
-                            setLauncherIconVisible(context, !value)
-                        },
-                    ),
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.hide_recents_title),
-                        summary = stringResource(R.string.hide_recents_summary),
-                        icon = Icons.Rounded.VisibilityOff,
-                        checked = hideRecents,
-                        onCheckedChange = { value ->
-                            PreferenceRules.setBoolean(prefs, PrefConst.KEY_HIDE_FROM_RECENTS, value)
-                            (context as? com.linflame.xposedsmscode.ui.compose.StyledActivity)
-                                ?.setTaskExcludedFromRecents(value)
-                        },
-                    ),
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.system_app_title),
-                        summary = systemSummary,
-                        icon = Icons.Rounded.Tune,
-                        checked = systemInstalled,
-                        enabled = systemStatus != null && systemRootAvailable && !systemBusy,
-                        onCheckedChange = { enable ->
-                            if (enable && systemStatus?.metaModuleAvailable == false) {
-                                systemNeedMeta = true
-                            } else {
-                                changeSystemModule(enable)
-                            }
-                        },
-                    ),
-                )
-            ),
-            SettingsGroup(
-                entries = listOf(
                     SettingsEntry.Link(
                         title = stringResource(R.string.update_title),
                         summary = stringResource(R.string.update_summary, BuildConfig.VERSION_NAME),
@@ -238,6 +220,21 @@ fun SettingsScreen(
                                 )
                             }
                         },
+                    ),
+                    SettingsEntry.Custom {
+                        SettingsActionRow(
+                            icon = Icons.Rounded.BugReport,
+                            title = stringResource(R.string.log_title),
+                            summary = stringResource(R.string.log_summary),
+                            onClick = { exportLog() },
+                            onLongClick = { confirmClearLog = true },
+                        )
+                    },
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.privacy_entry_title),
+                        summary = stringResource(R.string.privacy_entry_summary),
+                        icon = Icons.Rounded.PrivacyTip,
+                        onClick = { showPrivacy = true },
                     ),
                     SettingsEntry.Link(
                         title = stringResource(R.string.source_title),
@@ -300,66 +297,16 @@ fun SettingsScreen(
         )
     }
 
-    systemError?.let { message ->
-        StyleDialog(
-            onDismissRequest = { systemError = null },
-            title = { Text(stringResource(R.string.notice)) },
-            text = { Text(message) },
-            confirmButton = {
-                StyleTextButton(onClick = { systemError = null }) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
-        )
+    if (showPrivacy) {
+        PrivacyNoticeDialog(context) { showPrivacy = false }
     }
 
-    if (systemNeedMeta) {
-        StyleDialog(
-            onDismissRequest = { systemNeedMeta = false },
-            title = { Text(stringResource(R.string.system_app_meta_title)) },
-            text = { Text(stringResource(R.string.system_app_meta_summary)) },
-            confirmButton = {
-                StyleTextButton(onClick = {
-                    systemNeedMeta = false
-                    changeSystemModule(true)
-                }) {
-                    Text(stringResource(R.string.system_app_meta_continue))
-                }
-            },
-            dismissButton = {
-                StyleTextButton(onClick = { systemNeedMeta = false }) {
-                    Text(stringResource(R.string.system_app_meta_cancel))
-                }
-            },
-        )
-    }
-
-    systemRebootPrompt?.let { enabled ->
-        StyleDialog(
-            onDismissRequest = { systemRebootPrompt = null },
-            title = { Text(stringResource(R.string.system_app_reboot_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (enabled) R.string.system_app_reboot_install
-                        else R.string.system_app_reboot_remove
-                    )
-                )
-            },
-            confirmButton = {
-                StyleTextButton(
-                    onClick = {
-                        systemRebootPrompt = null
-                        scope.launch(Dispatchers.IO) { SystemAppModule.reboot() }
-                    }
-                ) {
-                    Text(stringResource(R.string.system_app_reboot_now))
-                }
-            },
-            dismissButton = {
-                StyleTextButton(onClick = { systemRebootPrompt = null }) {
-                    Text(stringResource(R.string.system_app_later))
-                }
+    if (confirmClearLog) {
+        ClearLogDialog(
+            onDismiss = { confirmClearLog = false },
+            onConfirm = {
+                confirmClearLog = false
+                clearLog()
             },
         )
     }
@@ -380,17 +327,26 @@ private fun languageLabel(tag: String): String = when {
 /**
  * 通过启用/禁用启动器别名来隐藏或显示桌面图标。
  */
-private fun setLauncherIconVisible(context: Context, visible: Boolean) {
-    try {
-        val alias = android.content.ComponentName(
-            context.packageName, context.packageName + ".HomeActivityAlias"
-        )
-        context.packageManager.setComponentEnabledSetting(
-            alias,
-            if (visible) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            android.content.pm.PackageManager.DONT_KILL_APP
-        )
-    } catch (_: Throwable) {
-    }
+
+@Composable
+private fun ClearLogDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    StyleDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.log_clear_title)) },
+        text = { Text(stringResource(R.string.log_clear_message)) },
+        confirmButton = {
+            StyleTextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.clear))
+            }
+        },
+        dismissButton = {
+            StyleTextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
+

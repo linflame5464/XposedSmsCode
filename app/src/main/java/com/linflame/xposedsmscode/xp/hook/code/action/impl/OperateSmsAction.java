@@ -2,6 +2,7 @@ package com.linflame.xposedsmscode.xp.hook.code.action.impl;
 
 import android.Manifest;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -18,11 +19,11 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 
 /**
- * 删除验证码短信。
+ * 处理已经进入收件箱的验证码短信：先标记已读，最后再删除。
  *
- * <p>注意：开启“拦截验证码短信”后，短信根本不会写入短信收件箱，
- * 此时的清理工作由 {@code SmsRawTableCleaner} 在派发阶段直接完成；
- * 本 Action 只负责“短信已经进入收件箱”的普通场景。</p>
+ * <p>标记已读和删除是两个独立开关，可以同时开启；顺序固定为「先已读、后删除」。
+ * 拦截开启时短信根本不会写入收件箱，这里的查找会落空，清理由
+ * {@code SmsRawTableCleaner} 在派发阶段完成。</p>
  */
 public class OperateSmsAction extends CallableAction {
 
@@ -43,7 +44,9 @@ public class OperateSmsAction extends CallableAction {
         if (mSmsMsg == null) {
             return null;
         }
-        if (!XSPUtils.deleteSmsEnabled(xsp)) {
+        final boolean markRead = XSPUtils.markAsReadEnabled(xsp);
+        final boolean delete = XSPUtils.deleteSmsEnabled(xsp);
+        if (!markRead && !delete) {
             return null;
         }
 
@@ -52,7 +55,7 @@ public class OperateSmsAction extends CallableAction {
         // 拦截模式下短信不会写入收件箱，没有必要反复重试
         final int maxRetry = XSPUtils.blockSmsEnabled(xsp) ? 0 : MAX_RETRY_TIMES;
 
-        int rows = 0;
+        boolean handled = false;
         for (int attempt = 0; attempt <= maxRetry; attempt++) {
             if (attempt > 0) {
                 try {
@@ -62,35 +65,48 @@ public class OperateSmsAction extends CallableAction {
                     break;
                 }
             }
-            rows = deleteSms(sender, body);
-            if (rows > 0) {
-                break;
+            String smsId = findSmsId(sender, body);
+            if (smsId == null) {
+                continue;
             }
+            // 顺序：先已读，再删除
+            if (markRead) {
+                markAsRead(smsId);
+                XLog.i("Mark SMS as read succeed");
+            }
+            if (delete) {
+                handled = deleteSms(smsId) > 0;
+                if (handled) {
+                    XLog.i("Delete SMS succeed");
+                }
+            } else {
+                handled = true;
+            }
+            break;
         }
 
-        if (rows > 0) {
-            XLog.i("Delete SMS succeed, %d row(s) affected", rows);
-        } else if (XSPUtils.blockSmsEnabled(xsp)) {
-            // 拦截模式下短信不会进入收件箱, 由 SmsRawTableCleaner 负责清理 raw 表
-            XLog.d("Code SMS was blocked, nothing to delete in the inbox");
-        } else {
-            XLog.i("Delete SMS failed, message not found");
+        if (!handled) {
+            if (XSPUtils.blockSmsEnabled(xsp)) {
+                XLog.d("Code SMS was blocked, nothing to do in the inbox");
+            } else {
+                XLog.i("Code SMS not found in inbox (read=%s, delete=%s)", markRead, delete);
+            }
         }
         return null;
     }
 
     /**
-     * 在短信收件箱中找到刚收到的这条验证码短信并删除。
+     * 在最近收到的短信里找到这条验证码短信。
      *
-     * @return 受影响的行数，找不到返回 0
+     * @return 短信的 _id，找不到返回 null
      */
-    private int deleteSms(String sender, String body) {
+    private String findSmsId(String sender, String body) {
         Cursor cursor = null;
         try {
             Context context = resolveContext();
             if (context == null) {
                 XLog.e("Don't have permission to read/write sms");
-                return 0;
+                return null;
             }
             ContentResolver resolver = context.getContentResolver();
             String[] projection = new String[]{
@@ -104,7 +120,7 @@ public class OperateSmsAction extends CallableAction {
             cursor = resolver.query(Telephony.Sms.CONTENT_URI, projection, null, null, sortOrder);
             if (cursor == null) {
                 XLog.d("Cursor is null");
-                return 0;
+                return null;
             }
             while (cursor.moveToNext()) {
                 String curAddress = cursor.getString(cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS));
@@ -115,19 +131,52 @@ public class OperateSmsAction extends CallableAction {
                 if (!isSameBody(curBody, body)) {
                     continue;
                 }
-                String smsMessageId = cursor.getString(cursor.getColumnIndexOrThrow(Telephony.Sms._ID));
-                String where = Telephony.Sms._ID + " = ?";
-                String[] selectionArgs = new String[]{smsMessageId};
-                return resolver.delete(Telephony.Sms.CONTENT_URI, where, selectionArgs);
+                return cursor.getString(cursor.getColumnIndexOrThrow(Telephony.Sms._ID));
             }
         } catch (Throwable e) {
-            XLog.e("Delete SMS failed: ", e);
+            XLog.e("Find SMS failed: ", e);
         } finally {
             if (cursor != null) {
                 cursor.close();
             }
         }
-        return 0;
+        return null;
+    }
+
+    private void markAsRead(String smsId) {
+        try {
+            Context context = resolveContext();
+            if (context == null) {
+                return;
+            }
+            ContentValues values = new ContentValues();
+            values.put(Telephony.Sms.READ, 1);
+            values.put(Telephony.Sms.SEEN, 1);
+            context.getContentResolver().update(
+                    Telephony.Sms.CONTENT_URI,
+                    values,
+                    Telephony.Sms._ID + " = ?",
+                    new String[]{smsId});
+        } catch (Throwable e) {
+            XLog.e("Mark SMS as read failed: ", e);
+        }
+    }
+
+    private int deleteSms(String smsId) {
+        try {
+            Context context = resolveContext();
+            if (context == null) {
+                XLog.e("Don't have permission to read/write sms");
+                return 0;
+            }
+            return context.getContentResolver().delete(
+                    Telephony.Sms.CONTENT_URI,
+                    Telephony.Sms._ID + " = ?",
+                    new String[]{smsId});
+        } catch (Throwable e) {
+            XLog.e("Delete SMS failed: ", e);
+            return 0;
+        }
     }
 
     /**

@@ -6,7 +6,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Timer
@@ -41,8 +43,10 @@ fun AutomationScreen(
 
     val autoInput = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_AUTO_INPUT_CODE, true) }
     val clipboard = remember(revision) { prefs.getBoolean(PrefConst.KEY_COPY_TO_CLIPBOARD, false) }
+    val dedup = remember(revision) { prefs.getBoolean(PrefConst.KEY_DEDUPLICATE_SMS, false) }
     val blockSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false) }
     val deleteSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_DELETE_SMS, false) }
+    val markAsRead = remember(revision) { prefs.getBoolean(PrefConst.KEY_MARK_AS_READ, false) }
     val killMe = remember(revision) { prefs.getBoolean(PrefConst.KEY_KILL_ME, false) }
     val notifyFromApp = remember(revision) {
         prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false)
@@ -63,6 +67,13 @@ fun AutomationScreen(
         groups = listOf(
             SettingsGroup(
                 entries = listOf(
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.pref_dedup_title),
+                        summary = stringResource(R.string.pref_dedup_summary),
+                        icon = Icons.Rounded.FilterAlt,
+                        checked = dedup,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_DEDUPLICATE_SMS, it) },
+                    ),
                     SettingsEntry.Switch(
                         title = stringResource(R.string.auto_input_title),
                         summary = stringResource(R.string.auto_input_summary),
@@ -101,17 +112,18 @@ fun AutomationScreen(
                         checked = blockSms,
                         onCheckedChange = { setBoolean(PrefConst.KEY_BLOCK_SMS, it) },
                     ),
-                )
-            ),
-            SettingsGroup(
-                entries = listOf(
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.pref_mark_as_read_title),
+                        summary = stringResource(R.string.pref_mark_as_read_summary),
+                        icon = Icons.Rounded.Done,
+                        checked = markAsRead,
+                        onCheckedChange = { setBoolean(PrefConst.KEY_MARK_AS_READ, it) },
+                    ),
                     SettingsEntry.Switch(
                         title = stringResource(R.string.pref_delete_sms_title),
-                        summary = if (blockSms) stringResource(R.string.pref_sms_operate_blocked_summary)
-                        else stringResource(R.string.pref_delete_sms_summary),
+                        summary = stringResource(R.string.pref_delete_sms_summary),
                         icon = Icons.Rounded.DeleteSweep,
                         checked = deleteSms,
-                        enabled = !blockSms,
                         onCheckedChange = { setBoolean(PrefConst.KEY_DELETE_SMS, it) },
                     ),
                     SettingsEntry.Switch(

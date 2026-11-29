@@ -12,8 +12,8 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "4.0"
-def VERSION_CODE = 40
+def VERSION_NAME = "4.1"
+def VERSION_CODE = 41
 
 // Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
 def hookSignature = {
@@ -182,6 +182,7 @@ dependencies {
 
     // Xposed
     compileOnly 'io.github.libxposed:api:102.0.0'
+    implementation 'io.github.libxposed:service:102.0.0'
     // 旧版 API 82 入口已删除（2026-11-19），但 system_server 里的权限授予
     // （PermissionManagerServiceHook*）与 XSharedPreferences 兜底仍调用 de.robv 的
     // XposedBridge/XposedHelpers（LSPosed 兼容层），所以这份依赖不能去掉。

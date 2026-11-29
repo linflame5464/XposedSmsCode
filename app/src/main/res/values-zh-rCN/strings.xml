@@ -21,9 +21,10 @@
   <string name="record_empty_title">还没有验证码记录</string>
   <string name="record_empty_summary">收到的验证码会保存在这里</string>
   <string name="current_sms_code">当前验证码：%s</string>
+  <string name="pref_mark_as_read_title">标记已读</string>
+  <string name="pref_mark_as_read_summary">识别成功后把短信里的这条消息标记为已读，并清掉它的通知。因设备有限，仅适配部分设备</string>
   <string name="pref_delete_sms_title">删除短信</string>
   <string name="pref_delete_sms_summary">警告：提取成功后验证码短信将被删除</string>
-  <string name="pref_sms_operate_blocked_summary">已开启拦截：短信不会进入短信 App，此开关不起作用</string>
   <string name="pref_kill_me_title">结束进程</string>
   <string name="pref_kill_me_summary">验证码提取成功后结束本应用进程</string>
     <string name="pref_kill_me_disabled_summary">已开启「由本应用发送通知」，结束进程不可用</string>
@@ -36,8 +37,8 @@
   <string name="channel_name_smscode_notification">验证码通知</string>
   <string name="code_notification_content">验证码：%s</string>
 
-  <string name="tab_recognition">识别</string>
-  <string name="tab_automation">自动化</string>
+  <string name="tab_recognition">主页</string>
+  <string name="tab_automation">处理</string>
   <string name="tab_notifications">通知</string>
   <string name="tab_data">数据</string>
   <string name="tab_settings">设置</string>
@@ -79,7 +80,7 @@
   <string name="blocklist_title">屏蔽输入列表</string>
   <string name="blocklist_summary">选择不自动输入验证码的应用</string>
     <string name="intercept_title">拦截短信</string>
-    <string name="intercept_summary">拦截后验证码不进入短信App</string>
+    <string name="intercept_summary">拦截成功后验证码不进入短信App</string>
 
   <string name="notification_show_title">显示通知</string>
   <string name="notification_show_summary">识别验证码后显示通知</string>

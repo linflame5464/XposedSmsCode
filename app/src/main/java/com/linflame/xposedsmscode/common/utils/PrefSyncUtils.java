@@ -57,9 +57,6 @@ public class PrefSyncUtils {
                 else if (v instanceof Float) bundle.putFloat(k, (Float) v);
             }
         }
-        if (bundle.getBoolean(PrefConst.KEY_BLOCK_SMS, false)) {
-            bundle.putBoolean(PrefConst.KEY_DELETE_SMS, false);
-        }
         return bundle;
     }
 }
