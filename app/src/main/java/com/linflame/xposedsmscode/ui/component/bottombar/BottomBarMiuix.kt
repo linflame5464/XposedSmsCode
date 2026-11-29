@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.rounded.Cottage
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Notifications
+
+
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.runtime.Composable
@@ -214,10 +214,10 @@ enum class BottomBarDestination(
     Automation(R.string.tab_automation, Icons.Filled.SmartToy, Icons.Outlined.SmartToy),
     Notification(
         R.string.tab_notifications,
-        Icons.Filled.Notifications,
-        Icons.Outlined.Notifications,
+        Icons.Rounded.NotificationsActive,
+        Icons.Rounded.NotificationsActive,
     ),
-    Data(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
+    Data(R.string.tab_data, Icons.Rounded.Storage, Icons.Rounded.Storage),
     Setting(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 

@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Notifications
+
+
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.Icon
@@ -48,8 +48,8 @@ fun BottomBarMaterial() {
     val items = listOf(
         Triple(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
         Triple(R.string.tab_automation, Icons.Filled.SmartToy, Icons.Outlined.SmartToy),
-        Triple(R.string.tab_notifications, Icons.Filled.Notifications, Icons.Outlined.Notifications),
-        Triple(R.string.tab_data, Icons.Filled.Folder, Icons.Outlined.Folder),
+        Triple(R.string.tab_notifications, Icons.Rounded.NotificationsActive, Icons.Rounded.NotificationsActive),
+        Triple(R.string.tab_data, Icons.Rounded.Storage, Icons.Rounded.Storage),
         Triple(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
     )
     val labels = items.map { stringResource(it.first) }
