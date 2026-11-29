@@ -44,6 +44,7 @@ public class ModernHookEntry extends XposedModule {
 
     private static final String TAG = "XSmsCode-API102";
     private static final String ANDROID_PHONE_PACKAGE = "com.android.phone";
+    private static final String MMS_LOG_ACTION = "com.linflame.xposedsmscode.ACTION_MMS_LOG";
     private static final String SYSTEM_SERVER_PACKAGE = "android";
     private static final String SMSCODE_PACKAGE = BuildConfig.APPLICATION_ID;
     private static final String SMS_HANDLER_CLASS = "com.android.internal.telephony.InboundSmsHandler";
@@ -294,6 +295,44 @@ public class ModernHookEntry extends XposedModule {
 
     private void mmsLog(int priority, String message) {
         log(priority, TAG, message);
+        // 短信 App 进程写不了电话进程的日志目录，转发给电话进程落盘，导出日志才能看到
+        try {
+            Context ctx = com.linflame.xposedsmscode.xp.hook.mms.MmsUtils.currentApplicationContext();
+            if (ctx != null) {
+                Intent intent = new Intent(MMS_LOG_ACTION)
+                        .setPackage(ANDROID_PHONE_PACKAGE)
+                        .putExtra("priority", priority)
+                        .putExtra("message", message);
+                ctx.sendBroadcast(intent);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void registerMmsLogReceiver(Context context) {
+        try {
+            BroadcastReceiver rx = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (intent == null) {
+                        return;
+                    }
+                    String message = intent.getStringExtra("message");
+                    if (!TextUtils.isEmpty(message)) {
+                        XLog.i("[mms] %s", message);
+                    }
+                }
+            };
+            IntentFilter filter = new IntentFilter(MMS_LOG_ACTION);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                context.registerReceiver(rx, filter);
+            }
+            log(Log.INFO, TAG, "Registered mms log receiver in phone process");
+        } catch (Throwable t) {
+            log(Log.WARN, TAG, "Failed to register mms log receiver: " + t.getMessage());
+        }
     }
     /**
      * Hook ContentProvider$Transport#insert。
@@ -701,6 +740,7 @@ public class ModernHookEntry extends XposedModule {
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
                 registerActivationReceivers(mPhoneContext);
                 registerLogExportReceiver(mPhoneContext);
+                registerMmsLogReceiver(mPhoneContext);
                 com.linflame.xposedsmscode.xp.hook.mms.MmsCodeBridge.register(
                         mPhoneContext, mPluginContext, this::mmsLog);
                 requestPrefSync(mPhoneContext);
