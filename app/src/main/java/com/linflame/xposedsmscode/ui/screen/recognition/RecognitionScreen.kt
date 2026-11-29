@@ -28,7 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Rule
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.ToggleOn
 
 @Composable
 fun RecognitionScreen(
@@ -69,7 +69,7 @@ fun RecognitionScreen(
                     SettingsEntry.Switch(
                         title = stringResource(R.string.pref_enable_title),
                         summary = stringResource(R.string.pref_enable_summary),
-                        icon = Icons.Rounded.Sms,
+                        icon = Icons.Rounded.ToggleOn,
                         checked = enabled,
                         onCheckedChange = { value ->
                             PreferenceRules.setBoolean(prefs, PrefConst.KEY_ENABLE, value)

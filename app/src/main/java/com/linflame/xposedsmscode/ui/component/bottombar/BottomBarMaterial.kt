@@ -15,7 +15,7 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Cottage
-import androidx.compose.material.icons.rounded.ViewModule
+import androidx.compose.material.icons.rounded.Sms
 
 
 
@@ -47,7 +47,7 @@ fun BottomBarMaterial() {
 
     val items = listOf(
         Triple(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
-        Triple(R.string.tab_automation, Icons.Rounded.ViewModule, Icons.Rounded.ViewModule),
+        Triple(R.string.tab_automation, Icons.Rounded.Sms, Icons.Rounded.Sms),
         Triple(R.string.tab_notifications, Icons.Rounded.NotificationsActive, Icons.Rounded.NotificationsActive),
         Triple(R.string.tab_data, Icons.Rounded.Storage, Icons.Rounded.Storage),
         Triple(R.string.tab_settings, Icons.Rounded.Settings, Icons.Rounded.Settings)

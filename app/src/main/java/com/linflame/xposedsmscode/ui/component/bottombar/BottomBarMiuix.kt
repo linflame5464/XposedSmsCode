@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.ViewModule
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Cottage
 
 
@@ -211,7 +211,7 @@ enum class BottomBarDestination(
     val unselectedIcon: ImageVector,
 ) {
     Recognition(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
-    Automation(R.string.tab_automation, Icons.Rounded.ViewModule, Icons.Rounded.ViewModule),
+    Automation(R.string.tab_automation, Icons.Rounded.Sms, Icons.Rounded.Sms),
     Notification(
         R.string.tab_notifications,
         Icons.Rounded.NotificationsActive,
