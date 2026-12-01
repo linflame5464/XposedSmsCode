@@ -152,6 +152,7 @@ object SystemAppModule {
         val stagedApk = File(cacheDir, "xposedsmscode-system.apk")
         val propFile = File(cacheDir, "xposedsmscode-module.prop")
         val serviceFile = File(cacheDir, "xposedsmscode-service.sh")
+        val iconFile = File(cacheDir, "xposedsmscode-icon.png")
         val scriptFile = File(cacheDir, "xposedsmscode-install-module.sh")
         return try {
             // 先复制到缓存，避免模块已挂载时 rm -rf 后 sourceDir 失效。
@@ -159,6 +160,9 @@ object SystemAppModule {
             propFile.writeText(moduleProp())
             appContext.assets.open("systemapp/service.sh").use { input ->
                 serviceFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            appContext.assets.open("systemapp/icon.png").use { input ->
+                iconFile.outputStream().use { output -> input.copyTo(output) }
             }
 
             val script = """
@@ -172,9 +176,10 @@ object SystemAppModule {
                 cp ${shellQuote(stagedApk.absolutePath)} "${'$'}MODDIR/$APK_RELATIVE_PATH"
                 cp ${shellQuote(propFile.absolutePath)} "${'$'}MODDIR/module.prop"
                 cp ${shellQuote(serviceFile.absolutePath)} "${'$'}MODDIR/service.sh"
+                cp ${shellQuote(iconFile.absolutePath)} "${'$'}MODDIR/icon.png"
                 chown -R 0:0 "${'$'}MODDIR" 2>/dev/null || true
                 chmod -R 0755 "${'$'}MODDIR"
-                chmod 0644 "${'$'}MODDIR/module.prop" "${'$'}MODDIR/$APK_RELATIVE_PATH"
+                chmod 0644 "${'$'}MODDIR/module.prop" "${'$'}MODDIR/$APK_RELATIVE_PATH" "${'$'}MODDIR/icon.png"
                 chmod 0755 "${'$'}MODDIR/service.sh"
                 chcon -R u:object_r:system_file:s0 "${'$'}MODDIR/system" 2>/dev/null || true
                 echo INSTALL_OK
@@ -187,6 +192,7 @@ object SystemAppModule {
             stagedApk.delete()
             propFile.delete()
             serviceFile.delete()
+            iconFile.delete()
             scriptFile.delete()
         }
     }
@@ -220,6 +226,7 @@ object SystemAppModule {
         appendLine("versionCode=${BuildConfig.VERSION_CODE}")
         appendLine("author=linflame")
         appendLine("description=将 XposedSmsCode 固化为系统应用，解除部分后台限制。")
+        appendLine("webuiIcon=icon.png")
     }
 
     private fun ShellResult?.toResult(successMarker: String): Result<Unit> {

@@ -46,6 +46,20 @@ def check_service_sh():
             )
 
 
+def check_icon():
+    """模块图标与 APK 内置的那份必须一致（应用内固化会用到后者）。"""
+    a = os.path.join(MODULE_DIR, "icon.png")
+    b = os.path.join(ROOT, "app", "src", "main", "assets", "systemapp", "icon.png")
+    if not os.path.isfile(a) or not os.path.isfile(b):
+        return
+    with open(a, "rb") as f1, open(b, "rb") as f2:
+        if f1.read() != f2.read():
+            raise SystemExit(
+                "icon.png 两份不一致:\n  %s\n  %s\n请先把其中一份同步过去再打包。"
+                % (a, b)
+            )
+
+
 def check_line_endings():
     """模块脚本必须是 LF；CRLF 会让设备上的 sh 直接语法错误。"""
     for base, _dirs, files in os.walk(MODULE_DIR):
@@ -67,6 +81,7 @@ def main():
         raise SystemExit("先构建 APK：gradlew assembleRelease")
     check_line_endings()
     check_service_sh()
+    check_icon()
     os.makedirs(os.path.dirname(APK_DST), exist_ok=True)
     shutil.copyfile(APK_SRC, APK_DST)
 
