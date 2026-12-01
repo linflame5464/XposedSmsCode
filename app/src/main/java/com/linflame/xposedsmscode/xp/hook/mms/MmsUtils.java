@@ -154,29 +154,6 @@ public final class MmsUtils {
         }
     }
 
-    /** 从通知 extras 或默认短信订阅推断 subId；失败返回 -1 */
-    public static int resolveSubId(android.os.Bundle extras) {
-        if (extras != null) {
-            String[] keys = {"sub_id", "subscription", "android.subId", "subId",
-                    "subscription_id", "android.telephony.extra.SUBSCRIPTION_INDEX"};
-            for (String key : keys) {
-                if (extras.containsKey(key)) {
-                    try {
-                        int value = extras.getInt(key, -1);
-                        if (value >= 0) {
-                            return value;
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                }
-            }
-        }
-        try {
-            return android.telephony.SubscriptionManager.getDefaultSmsSubscriptionId();
-        } catch (Throwable ignored) {
-            return -1;
-        }
-    }
 
     /** subId -> 卡槽序号（0 开始）；失败返回 -1 */
     public static int slotOf(int subId) {
