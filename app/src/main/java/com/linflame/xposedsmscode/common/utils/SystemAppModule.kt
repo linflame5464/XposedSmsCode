@@ -188,6 +188,8 @@ object SystemAppModule {
 
             val result = runRoot("sh ${shellQuote(scriptFile.absolutePath)}")
             result.toResult("INSTALL_OK")
+        } catch (t: Throwable) {
+            Result.failure(t)
         } finally {
             stagedApk.delete()
             propFile.delete()
