@@ -138,7 +138,7 @@ fun NotificationScreen(
                     title = stringResource(R.string.notification_system_app_title),
                     summary = stringResource(R.string.notification_system_app_summary),
                     icon = Icons.Rounded.Security,
-                    onClick = { mainPagerState.animateToPage(4) },
+                    onClick = { mainPagerState.animateToPage(0) },
                 )
             )
         }
