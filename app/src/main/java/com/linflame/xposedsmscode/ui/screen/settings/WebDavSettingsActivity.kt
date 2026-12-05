@@ -9,15 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
+import com.linflame.xposedsmscode.ui.compose.StyleIconButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
@@ -182,6 +184,19 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         title = stringResource(R.string.webdav_title),
         onBack = onBack,
         bottomInnerPadding = 32.dp,
+        actions = {
+            StyleIconButton(onClick = {
+                urlDraft = url
+                userDraft = user
+                passwordDraft = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty()
+                serverDialog = true
+            }) {
+                Icon(
+                    Icons.Rounded.Public,
+                    contentDescription = stringResource(R.string.webdav_server),
+                )
+            }
+        },
         header = if (busy) {
             {
                 LinearProgressIndicator(
@@ -195,20 +210,9 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             SettingsGroup(
                 entries = listOf(
                     SettingsEntry.Link(
-                        title = stringResource(R.string.webdav_server),
-                        summary = url.ifBlank { stringResource(R.string.webdav_not_configured) },
-                        icon = Icons.Rounded.Cloud,
-                        onClick = {
-                            urlDraft = url
-                            userDraft = user
-                            passwordDraft = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty()
-                            serverDialog = true
-                        },
-                    ),
-                    SettingsEntry.Link(
                         title = stringResource(R.string.webdav_sync_now),
                         summary = stringResource(R.string.webdav_sync_now_summary),
-                        icon = Icons.Rounded.Sync,
+                        icon = Icons.Rounded.CloudUpload,
                         enabled = !busy,
                         onClick = { backupScopeDialog = true },
                     ),
@@ -219,14 +223,18 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                         enabled = !busy,
                         onClick = { restoreScopeDialog = true },
                     ),
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.webdav_overwrite_cloud),
-                        summary = stringResource(R.string.webdav_overwrite_cloud_summary),
-                        icon = Icons.Rounded.CloudUpload,
-                        checked = overwriteCloud,
-                        onCheckedChange = {
+                    SettingsEntry.Dropdown(
+                        title = stringResource(R.string.webdav_backup_mode),
+                        summary = stringResource(R.string.webdav_backup_mode_summary),
+                        icon = Icons.Rounded.SwapVert,
+                        items = listOf(
+                            stringResource(R.string.webdav_backup_mode_merge),
+                            stringResource(R.string.webdav_backup_mode_overwrite),
+                        ),
+                        selectedIndex = if (overwriteCloud) 1 else 0,
+                        onSelected = { index ->
                             prefs.edit()
-                                .putBoolean(PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD, it)
+                                .putBoolean(PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD, index == 1)
                                 .apply()
                         },
                     ),

@@ -22,7 +22,7 @@ class WebDavSyncReceiver : BroadcastReceiver() {
                     val scope = BackupScope.fromValue(
                         prefs.getString(PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE, null)
                     )
-                    val result = WebDavSync.sync(context, scope)
+                    val result = WebDavSync.sync(context, scope, forceMerge = true)
                     prefs.edit()
                         .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
                         .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")

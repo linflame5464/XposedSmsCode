@@ -361,7 +361,6 @@
     <string name="webdav_title">WebDAV</string>
     <string name="webdav_summary">備份到雲端或從雲端還原</string>
   <string name="webdav_server">WebDAV 伺服器</string>
-  <string name="webdav_not_configured">未設定</string>
     <string name="webdav_sync_now">備份到雲端</string>
     <string name="webdav_sync_now_summary">選擇需要備份的資料</string>
   <string name="webdav_schedule">定時同步</string>
@@ -372,8 +371,10 @@
   <string name="webdav_interval_hours">間隔小時數</string>
   <string name="webdav_trim_cloud">裁剪雲端記錄</string>
     <string name="webdav_trim_cloud_summary">備份時按本機歷史保留天數裁剪雲端驗證碼</string>
-    <string name="webdav_overwrite_cloud">覆蓋雲端記錄</string>
-    <string name="webdav_overwrite_cloud_summary">上傳時直接取代雲端記錄，不再先拉取合併</string>
+    <string name="webdav_backup_mode">驗證碼備份方式</string>
+    <string name="webdav_backup_mode_summary">合併：保留雲端記錄；覆蓋：上傳時取代雲端記錄。定時同步始終合併</string>
+    <string name="webdav_backup_mode_merge">合併</string>
+    <string name="webdav_backup_mode_overwrite">覆蓋</string>
   <string name="webdav_folder_hint">雲端目錄：XposedSmsCode</string>
   <string name="webdav_last_sync">上次同步：%1$s</string>
   <string name="webdav_last_error">上次失敗：%1$s</string>

@@ -31,7 +31,11 @@ object WebDavSync {
      * 2. 用本机当前数据生成完整备份；
      * 3. 按范围把对应部分写回云端文件后整体上传。
      */
-    fun sync(context: Context, scope: BackupScope = BackupScope.ALL): Result {
+    fun sync(
+        context: Context,
+        scope: BackupScope = BackupScope.ALL,
+        forceMerge: Boolean = false,
+    ): Result {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
         require(url.isNotEmpty()) { "WebDAV URL is empty" }
@@ -41,7 +45,9 @@ object WebDavSync {
             password = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty(),
         )
         val trimEnabled = prefs.getBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false)
-        val overwriteCloud = prefs.getBoolean(PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD, false)
+        // 定时同步固定合并，避免多设备共用一个账户时互相覆盖记录
+        val overwriteCloud = !forceMerge
+            && prefs.getBoolean(PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD, false)
         val retentionDays = prefs.getInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, 30)
             .takeIf { it > 0 } ?: 30
         val cutoff = System.currentTimeMillis() - retentionDays * DAY_MILLIS
