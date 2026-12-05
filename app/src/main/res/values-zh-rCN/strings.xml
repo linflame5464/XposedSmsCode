@@ -372,7 +372,7 @@
   <string name="webdav_trim_cloud">裁剪云端记录</string>
     <string name="webdav_trim_cloud_summary">备份时按本机历史保持天数裁剪云端验证码</string>
     <string name="webdav_backup_mode">验证码备份方式</string>
-    <string name="webdav_backup_mode_summary">合并：保留云端记录；覆盖：上传时替换云端记录。定时同步始终合并</string>
+    <string name="webdav_backup_mode_summary">合并：保留云端记录\n覆盖：上传时替换云端记录\n定时同步始终合并</string>
     <string name="webdav_backup_mode_merge">合并</string>
     <string name="webdav_backup_mode_overwrite">覆盖</string>
   <string name="webdav_folder_hint">云端目录：XposedSmsCode</string>

@@ -373,7 +373,7 @@
   <string name="webdav_trim_cloud">Trim cloud records</string>
     <string name="webdav_trim_cloud_summary">Trim the cloud copy by the local retention days when backing up</string>
     <string name="webdav_backup_mode">Verification-code backup mode</string>
-    <string name="webdav_backup_mode_summary">Merge keeps cloud records; Overwrite replaces cloud records on upload. Scheduled sync always merges</string>
+    <string name="webdav_backup_mode_summary">Merge: keep cloud records\nOverwrite: replace cloud records on upload\nScheduled sync always merges</string>
     <string name="webdav_backup_mode_merge">Merge</string>
     <string name="webdav_backup_mode_overwrite">Overwrite</string>
   <string name="webdav_folder_hint">Cloud folder: XposedSmsCode</string>
