@@ -47,6 +47,25 @@ class WebDavClient(
         }
     }
 
+    /** 轻量连通性检查：PROPFIND 失败时退回 HEAD。 */
+    fun checkConnection(): Boolean {
+        fun request(method: String): Boolean {
+            return try {
+                val builder = baseRequest("$base/")
+                if (method == "PROPFIND") builder.header("Depth", "0")
+                val request = builder
+                    .method(method, if (method == "PROPFIND") ByteArray(0).toRequestBody(null) else null)
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    response.code in 200..399
+                }
+            } catch (t: Throwable) {
+                false
+            }
+        }
+        return request("PROPFIND") || request("HEAD")
+    }
+
     fun upload(content: ByteArray) {
         val fileUrl = if (ensureFolder()) folderFileUrl else rootFileUrl
         val body = content.toRequestBody(JSON)

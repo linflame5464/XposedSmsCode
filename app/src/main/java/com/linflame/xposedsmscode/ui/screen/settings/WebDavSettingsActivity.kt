@@ -102,6 +102,13 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     val lastResult = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_LAST_RESULT, "").orEmpty() }
     val lastSync = remember(revision) { prefs.getLong(PrefConst.KEY_WEBDAV_LAST_SYNC, 0L) }
 
+    fun openServerDialog() {
+        urlDraft = url
+        userDraft = user
+        passwordDraft = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty()
+        serverDialog = true
+    }
+
     fun saveServer() {
         prefs.edit()
             .putString(PrefConst.KEY_WEBDAV_URL, urlDraft.trim())
@@ -115,11 +122,21 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     fun runSync(backupScope: BackupScope) {
         if (url.isBlank()) {
             message = context.getString(R.string.webdav_invalid_url)
+            openServerDialog()
             return
         }
         if (busy) return
         scope.launch {
             busy = true
+            val reachable = withContext(Dispatchers.IO) {
+                runCatching { WebDavSync.checkConnection(context) }.getOrDefault(false)
+            }
+            if (!reachable) {
+                busy = false
+                message = context.getString(R.string.webdav_unreachable)
+                openServerDialog()
+                return@launch
+            }
             val result = withContext(Dispatchers.IO) {
                 runCatching { WebDavSync.sync(context, backupScope) }
             }
@@ -148,11 +165,21 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     fun runRestore(backupScope: BackupScope) {
         if (url.isBlank()) {
             message = context.getString(R.string.webdav_invalid_url)
+            openServerDialog()
             return
         }
         if (busy) return
         scope.launch {
             busy = true
+            val reachable = withContext(Dispatchers.IO) {
+                runCatching { WebDavSync.checkConnection(context) }.getOrDefault(false)
+            }
+            if (!reachable) {
+                busy = false
+                message = context.getString(R.string.webdav_unreachable)
+                openServerDialog()
+                return@launch
+            }
             val result = withContext(Dispatchers.IO) {
                 runCatching { WebDavSync.restore(context, backupScope) }
             }
@@ -185,12 +212,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         onBack = onBack,
         bottomInnerPadding = 32.dp,
         actions = {
-            StyleIconButton(onClick = {
-                urlDraft = url
-                userDraft = user
-                passwordDraft = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty()
-                serverDialog = true
-            }) {
+            StyleIconButton(onClick = { openServerDialog() }) {
                 Icon(
                     Icons.Rounded.Public,
                     contentDescription = stringResource(R.string.webdav_server),
@@ -259,6 +281,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                         add(
                             SettingsEntry.Dropdown(
                                 title = stringResource(R.string.webdav_schedule_scope),
+                                summary = stringResource(R.string.webdav_schedule_scope_summary),
                                 icon = Icons.Rounded.Storage,
                                 items = listOf(
                                     stringResource(R.string.backup_scope_settings),
