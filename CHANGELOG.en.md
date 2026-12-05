@@ -2,6 +2,11 @@
 
 [中文](CHANGELOG.md)
 
+## 4.3
+
+- Fixed restored settings overwriting the device's own SIM settings
+- Improved cloud sync: scheduled sync always merges records, backup mode can be merge or overwrite, and the server is checked before backing up
+
 ## 4.2
 
 - Fixed: deleting verification-code messages in ColorOS
