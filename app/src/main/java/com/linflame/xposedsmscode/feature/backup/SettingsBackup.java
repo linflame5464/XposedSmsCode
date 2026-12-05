@@ -56,6 +56,21 @@ public final class SettingsBackup {
                 String prefix = getString(sp, prefixKey(slot));
                 String number = getString(sp, numberKey(slot));
                 String remark = getString(sp, remarkKey(slot));
+                if (number.isEmpty()) {
+                    // 号码可能只存在「按卡（ICCID）」配置里，导出时补上，避免云端丢号码
+                    com.linflame.xposedsmscode.common.utils.SimCardConfigStore.Config cfg =
+                            com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                                    .configForIccId(sp,
+                                            com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                                                    .iccIdForSlot(context, slot));
+                    if (cfg != null && cfg.hasNumber()) {
+                        prefix = cfg.prefix;
+                        number = cfg.number;
+                        if (remark.isEmpty()) {
+                            remark = cfg.remark;
+                        }
+                    }
+                }
                 String full = prefix + number;
                 if (full.isEmpty() && remark.isEmpty()) continue;
                 writer.beginObject();
@@ -331,6 +346,29 @@ public final class SettingsBackup {
             String remark = getString(prefs, remarkKey(slot));
             String prefix = getString(prefs, prefixKey(slot));
             String number = getString(prefs, numberKey(slot));
+            if (number.isEmpty()) {
+                // 本机号码可能只存在「按卡（ICCID）」配置里：视为本机已有号码，
+                // 并把号码写回卡槽配置，避免被云端备份覆盖。
+                com.linflame.xposedsmscode.common.utils.SimCardConfigStore.Config cfg =
+                        com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                                .configForIccId(prefs,
+                                        com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                                                .iccIdForSlot(context, slot));
+                if (cfg != null && cfg.hasNumber()) {
+                    number = cfg.number;
+                    if (prefix.isEmpty()) {
+                        prefix = cfg.prefix;
+                    }
+                    if (remark.isEmpty()) {
+                        remark = cfg.remark;
+                    }
+                    editor.putString(prefixKey(slot), prefix);
+                    editor.putString(numberKey(slot), number);
+                    if (!remark.isEmpty()) {
+                        editor.putString(remarkKey(slot), remark);
+                    }
+                }
+            }
             if (!remark.isEmpty()) localRemarks.put(slot, remark);
             if (!prefix.isEmpty()) localPrefixes.put(slot, prefix);
             if (!number.isEmpty()) localNumbers.put(slot, number);
