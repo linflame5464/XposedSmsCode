@@ -380,6 +380,7 @@
   <string name="webdav_folder_hint">云端目录：XposedSmsCode</string>
   <string name="webdav_last_sync">上次同步：%1$s</string>
   <string name="webdav_last_error">上次失败：%1$s</string>
+    <string name="webdav_last_fail">上次失败：%1$s · %2$s</string>
     <string name="webdav_sync_success">备份完成：合并 %1$d，上传 %2$d，裁剪 %3$d</string>
   <string name="webdav_sync_failed">同步失败：%1$s</string>
   <string name="webdav_invalid_url">请先配置 WebDAV 服务器地址</string>

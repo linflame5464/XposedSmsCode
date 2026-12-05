@@ -26,6 +26,7 @@ class WebDavSyncReceiver : BroadcastReceiver() {
                     prefs.edit()
                         .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
                         .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
+                        .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, 0L)
                         .apply()
                     XLog.i(
                         "WebDAV scheduled sync completed (scope=%s): imported=%d uploaded=%d",
@@ -38,7 +39,11 @@ class WebDavSyncReceiver : BroadcastReceiver() {
                 XLog.e("WebDAV scheduled sync failed", t)
                 context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
                     .edit()
-                    .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, t.message.orEmpty())
+                    .putString(
+                        PrefConst.KEY_WEBDAV_LAST_RESULT,
+                        t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName,
+                    )
+                    .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, System.currentTimeMillis())
                     .apply()
             } finally {
                 WebDavSyncScheduler.schedule(context, force = true)

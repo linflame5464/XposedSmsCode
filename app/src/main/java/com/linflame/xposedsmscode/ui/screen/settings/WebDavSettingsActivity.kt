@@ -101,6 +101,17 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     }
     val lastResult = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_LAST_RESULT, "").orEmpty() }
     val lastSync = remember(revision) { prefs.getLong(PrefConst.KEY_WEBDAV_LAST_SYNC, 0L) }
+    val lastFailTime = remember(revision) {
+        prefs.getLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, 0L)
+    }
+
+    fun recordFailure(reason: String?) {
+        val text = reason?.takeIf { it.isNotBlank() } ?: "unknown error"
+        prefs.edit()
+            .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, text)
+            .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, System.currentTimeMillis())
+            .apply()
+    }
 
     fun openServerDialog() {
         urlDraft = url
@@ -122,6 +133,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     fun runSync(backupScope: BackupScope) {
         if (url.isBlank()) {
             message = context.getString(R.string.webdav_invalid_url)
+            recordFailure(context.getString(R.string.webdav_invalid_url))
             openServerDialog()
             return
         }
@@ -134,6 +146,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             if (!reachable) {
                 busy = false
                 message = context.getString(R.string.webdav_unreachable)
+                recordFailure(context.getString(R.string.webdav_unreachable))
                 openServerDialog()
                 return@launch
             }
@@ -145,6 +158,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                 prefs.edit()
                     .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
                     .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
+                    .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, 0L)
                     .apply()
                 message = context.getString(
                     R.string.webdav_sync_success,
@@ -154,9 +168,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                 )
             }.onFailure {
                 val detail = it.message.orEmpty()
-                prefs.edit()
-                    .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, detail)
-                    .apply()
+                recordFailure(detail)
                 message = context.getString(R.string.webdav_sync_failed, detail)
             }
         }
@@ -165,6 +177,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     fun runRestore(backupScope: BackupScope) {
         if (url.isBlank()) {
             message = context.getString(R.string.webdav_invalid_url)
+            recordFailure(context.getString(R.string.webdav_invalid_url))
             openServerDialog()
             return
         }
@@ -177,6 +190,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             if (!reachable) {
                 busy = false
                 message = context.getString(R.string.webdav_unreachable)
+                recordFailure(context.getString(R.string.webdav_unreachable))
                 openServerDialog()
                 return@launch
             }
@@ -188,6 +202,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                 prefs.edit()
                     .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
                     .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
+                    .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, 0L)
                     .apply()
                 message = if (it.cloudFound) {
                     context.getString(
@@ -199,9 +214,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                 }
             }.onFailure {
                 val detail = it.message.orEmpty()
-                prefs.edit()
-                    .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, detail)
-                    .apply()
+                recordFailure(detail)
                 message = context.getString(R.string.webdav_sync_failed, detail)
             }
         }
@@ -344,10 +357,25 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                                 textAlign = TextAlign.Center,
                             )
-                            if (lastSync > 0 || lastResult.isNotEmpty()) {
+                            if (lastSync > 0) {
                                 Text(
-                                    text = if (lastResult.isEmpty()) {
-                                        stringResource(R.string.webdav_last_sync, formatTime(lastSync))
+                                    text = stringResource(R.string.webdav_last_sync, formatTime(lastSync)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = styleSecondaryColor(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                            if (lastFailTime > 0 || lastResult.isNotEmpty()) {
+                                Text(
+                                    text = if (lastFailTime > 0) {
+                                        stringResource(
+                                            R.string.webdav_last_fail,
+                                            formatTime(lastFailTime),
+                                            lastResult,
+                                        )
                                     } else {
                                         stringResource(R.string.webdav_last_error, lastResult)
                                     },

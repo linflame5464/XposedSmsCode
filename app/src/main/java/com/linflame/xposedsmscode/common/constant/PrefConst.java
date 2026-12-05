@@ -52,6 +52,8 @@ public interface PrefConst {
     String KEY_APP_ICON_RULES = "pref_app_icon_rules";
     String KEY_WEBDAV_LAST_RESULT = "pref_webdav_last_result";
     String KEY_WEBDAV_LAST_SYNC = "pref_webdav_last_sync";
+    /** 最近一次同步失败的时间 */
+    String KEY_WEBDAV_LAST_FAIL_TIME = "pref_webdav_last_fail_time";
 
     // Code Rules
     String KEY_SMSCODE_KEYWORDS = "pref_smscode_keywords";

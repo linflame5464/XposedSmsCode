@@ -47,23 +47,29 @@ class WebDavClient(
         }
     }
 
-    /** 轻量连通性检查：PROPFIND 失败时退回 HEAD。 */
+    /**
+     * 轻量连通性检查：优先 PROPFIND；只有服务器不支持（405/501）时才退回 HEAD，
+     * 避免网络不可达时连续等两次超时。
+     */
     fun checkConnection(): Boolean {
-        fun request(method: String): Boolean {
+        fun exec(method: String, withBody: Boolean): Int? {
             return try {
                 val builder = baseRequest("$base/")
                 if (method == "PROPFIND") builder.header("Depth", "0")
-                val request = builder
-                    .method(method, if (method == "PROPFIND") ByteArray(0).toRequestBody(null) else null)
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    response.code in 200..399
-                }
+                val body = if (withBody) ByteArray(0).toRequestBody(null) else null
+                client.newCall(builder.method(method, body).build()).execute().use { it.code }
             } catch (t: Throwable) {
-                false
+                null
             }
         }
-        return request("PROPFIND") || request("HEAD")
+
+        val propfind = exec("PROPFIND", true) ?: return false
+        if (propfind in 200..399) return true
+        if (propfind == 405 || propfind == 501) {
+            val head = exec("HEAD", false) ?: return false
+            return head in 200..399
+        }
+        return false
     }
 
     fun upload(content: ByteArray) {

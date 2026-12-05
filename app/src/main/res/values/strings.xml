@@ -381,6 +381,7 @@
   <string name="webdav_folder_hint">Cloud folder: XposedSmsCode</string>
   <string name="webdav_last_sync">Last sync: %1$s</string>
   <string name="webdav_last_error">Last error: %1$s</string>
+    <string name="webdav_last_fail">Last failure: %1$s · %2$s</string>
     <string name="webdav_sync_success">Backup complete: merged %1$d, uploaded %2$d, trimmed %3$d</string>
   <string name="webdav_sync_failed">Sync failed: %1$s</string>
   <string name="webdav_invalid_url">Configure the WebDAV server first</string>
