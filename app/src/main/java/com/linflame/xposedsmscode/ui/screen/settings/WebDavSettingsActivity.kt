@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
@@ -90,6 +91,9 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         prefs.getInt(PrefConst.KEY_WEBDAV_INTERVAL_HOURS, 24).takeIf { it > 0 } ?: 24
     }
     val trimCloud = remember(revision) { prefs.getBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false) }
+    val overwriteCloud = remember(revision) {
+        prefs.getBoolean(PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD, false)
+    }
     val scheduleScope = remember(revision) {
         BackupScope.fromValue(prefs.getString(PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE, null))
     }
@@ -214,6 +218,17 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                         icon = Icons.Rounded.CloudDownload,
                         enabled = !busy,
                         onClick = { restoreScopeDialog = true },
+                    ),
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.webdav_overwrite_cloud),
+                        summary = stringResource(R.string.webdav_overwrite_cloud_summary),
+                        icon = Icons.Rounded.CloudUpload,
+                        checked = overwriteCloud,
+                        onCheckedChange = {
+                            prefs.edit()
+                                .putBoolean(PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD, it)
+                                .apply()
+                        },
                     ),
                 ),
             ),

@@ -373,6 +373,8 @@
   <string name="webdav_interval_hours">Interval in hours</string>
   <string name="webdav_trim_cloud">Trim cloud records</string>
     <string name="webdav_trim_cloud_summary">Trim the cloud copy by the local retention days when backing up</string>
+    <string name="webdav_overwrite_cloud">Overwrite cloud records</string>
+    <string name="webdav_overwrite_cloud_summary">Replace cloud records on upload instead of pulling and merging first</string>
   <string name="webdav_folder_hint">Cloud folder: XposedSmsCode</string>
   <string name="webdav_last_sync">Last sync: %1$s</string>
   <string name="webdav_last_error">Last error: %1$s</string>

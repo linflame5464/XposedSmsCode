@@ -47,6 +47,8 @@ public interface PrefConst {
     /** 定时同步范围缺省值，与 BackupScope.ALL 一致。 */
     String WEBDAV_SCHEDULE_SCOPE_DEFAULT = "all";
     String KEY_WEBDAV_TRIM_CLOUD = "pref_webdav_trim_cloud";
+    /** 上传时直接覆盖云端记录，不先拉取合并 */
+    String KEY_WEBDAV_OVERWRITE_CLOUD = "pref_webdav_overwrite_cloud";
     String KEY_APP_ICON_RULES = "pref_app_icon_rules";
     String KEY_WEBDAV_LAST_RESULT = "pref_webdav_last_result";
     String KEY_WEBDAV_LAST_SYNC = "pref_webdav_last_sync";

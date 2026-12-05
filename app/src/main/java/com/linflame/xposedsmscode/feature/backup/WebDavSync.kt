@@ -41,6 +41,7 @@ object WebDavSync {
             password = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty(),
         )
         val trimEnabled = prefs.getBoolean(PrefConst.KEY_WEBDAV_TRIM_CLOUD, false)
+        val overwriteCloud = prefs.getBoolean(PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD, false)
         val retentionDays = prefs.getInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, 30)
             .takeIf { it > 0 } ?: 30
         val cutoff = System.currentTimeMillis() - retentionDays * DAY_MILLIS
@@ -50,13 +51,15 @@ object WebDavSync {
         var imported = 0
         var trimmed = 0
         try {
-            val cloud = client.download()
+            // 覆盖模式且范围是全部数据时不需要云端内容，直接上传本机数据
+            val needsCloud = !overwriteCloud || scope != BackupScope.ALL
+            val cloud = if (needsCloud) client.download() else null
             var cloudJson: JSONObject? = null
             if (cloud != null) {
                 cloudFile.writeBytes(cloud)
                 cloudJson = JSONObject(String(cloud, StandardCharsets.UTF_8))
                 stripWebDavSettings(cloudJson)
-                if (scope.includesRecords) {
+                if (scope.includesRecords && !overwriteCloud) {
                     // 先合并云端记录到本机数据库，再上传，保证旧记录不会在合并前被丢弃。
                     if (cloudJson.has(BackupConst.KEY_RULES)) {
                         RuleImporter(cloudFile).use { it.doImport(context, true) }

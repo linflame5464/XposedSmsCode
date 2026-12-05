@@ -372,6 +372,8 @@
   <string name="webdav_interval_hours">間隔小時數</string>
   <string name="webdav_trim_cloud">裁剪雲端記錄</string>
     <string name="webdav_trim_cloud_summary">備份時按本機歷史保留天數裁剪雲端驗證碼</string>
+    <string name="webdav_overwrite_cloud">覆蓋雲端記錄</string>
+    <string name="webdav_overwrite_cloud_summary">上傳時直接取代雲端記錄，不再先拉取合併</string>
   <string name="webdav_folder_hint">雲端目錄：XposedSmsCode</string>
   <string name="webdav_last_sync">上次同步：%1$s</string>
   <string name="webdav_last_error">上次失敗：%1$s</string>
