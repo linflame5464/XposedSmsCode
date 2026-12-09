@@ -265,6 +265,8 @@
     <string name="system_app_meta_cancel">取消</string>
   <string name="system_app_installed">重新啟動後生效</string>
   <string name="system_app_active">已生效</string>
+    <string name="system_app_third_party">已透過第三方模組固化</string>
+    <string name="system_app_third_party_notice">目前已由第三方模組掛載為系統應用程式，無法在應用程式內關閉；如需取消，請在 KernelSU / Magisk 中停用對應模組。</string>
   <string name="system_app_checking">正在檢查 root 和模組狀態…</string>
   <string name="system_app_installing">正在安裝系統應用模組…</string>
   <string name="system_app_removing">正在卸載系統應用模組…</string>

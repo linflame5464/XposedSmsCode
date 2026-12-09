@@ -91,7 +91,7 @@ object SystemAppModule {
         )
     }
 
-    private fun isSystemApp(context: Context): Boolean {
+    fun isSystemApp(context: Context): Boolean {
         val flags = context.applicationInfo.flags
         val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
         return flags and systemFlags != 0

@@ -266,6 +266,8 @@
     <string name="system_app_meta_cancel">Cancel</string>
   <string name="system_app_installed">Takes effect after reboot</string>
   <string name="system_app_active">Active</string>
+    <string name="system_app_third_party">Persisted via a third-party module</string>
+    <string name="system_app_third_party_notice">The app is already mounted as a system app by a third-party module and cannot be disabled here. Disable that module in KernelSU / Magisk instead.</string>
   <string name="system_app_checking">Checking root and module status…</string>
   <string name="system_app_installing">Installing system app module…</string>
   <string name="system_app_removing">Removing system app module…</string>

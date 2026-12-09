@@ -47,6 +47,7 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
     var systemError by remember { mutableStateOf<String?>(null) }
     var systemRebootPrompt by remember { mutableStateOf<Boolean?>(null) }
     var systemNeedMeta by remember { mutableStateOf(false) }
+    var systemThirdPartyNotice by remember { mutableStateOf(false) }
 
     suspend fun refreshSystemStatus() {
         systemStatus = withContext(Dispatchers.IO) { SystemAppModule.queryStatus(context) }
@@ -58,12 +59,16 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
     }
 
     val systemInstalled = systemStatus?.installed == true
+    // 应用本身已被其它模块挂载为系统应用（不是本模块安装的）
+    val systemThirdParty =
+        systemStatus != null && !systemInstalled && SystemAppModule.isSystemApp(context)
     val systemRootAvailable = systemStatus?.rootAvailable == true
     val systemSummary = when {
         systemBusy -> stringResource(
             if (systemInstalled) R.string.system_app_removing else R.string.system_app_installing
         )
         systemStatus == null -> stringResource(R.string.system_app_checking)
+        systemThirdParty -> stringResource(R.string.system_app_third_party)
         !systemRootAvailable -> stringResource(R.string.system_app_summary)
         systemInstalled && systemStatus?.metaModuleAvailable == false ->
             stringResource(R.string.system_app_meta_missing)
@@ -97,6 +102,19 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
                 },
             )
         }
+    }
+
+    if (systemThirdPartyNotice) {
+        StyleDialog(
+            onDismissRequest = { systemThirdPartyNotice = false },
+            title = { Text(stringResource(R.string.system_app_title)) },
+            text = { Text(stringResource(R.string.system_app_third_party_notice)) },
+            confirmButton = {
+                StyleTextButton(onClick = { systemThirdPartyNotice = false }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+        )
     }
 
     systemError?.let { message ->
@@ -168,10 +186,13 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
             title = stringResource(R.string.system_app_title),
             summary = systemSummary,
             icon = Icons.Rounded.Tune,
-            checked = systemInstalled,
-            enabled = systemStatus != null && systemRootAvailable && !systemBusy,
+            checked = systemInstalled || systemThirdParty,
+            enabled = systemThirdParty ||
+                (systemStatus != null && systemRootAvailable && !systemBusy),
             onCheckedChange = { enable ->
-                if (enable && systemStatus?.metaModuleAvailable == false) {
+                if (systemThirdParty) {
+                    systemThirdPartyNotice = true
+                } else if (enable && systemStatus?.metaModuleAvailable == false) {
                     systemNeedMeta = true
                 } else {
                     changeSystemModule(enable)
