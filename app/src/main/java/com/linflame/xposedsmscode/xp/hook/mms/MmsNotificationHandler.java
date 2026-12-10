@@ -8,7 +8,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
 
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 
 /**
  * 短信 App 通知的统一处理入口：

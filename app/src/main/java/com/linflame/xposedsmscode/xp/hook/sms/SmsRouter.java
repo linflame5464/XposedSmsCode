@@ -2,7 +2,7 @@ package com.linflame.xposedsmscode.xp.hook.sms;
 
 import android.content.SharedPreferences;
 
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 
 /**
  * 只做“要不要进入处理链”的快速判断，不碰数据库、不做解析。

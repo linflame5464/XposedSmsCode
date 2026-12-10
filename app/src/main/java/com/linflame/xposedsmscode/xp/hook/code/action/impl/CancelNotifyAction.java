@@ -4,7 +4,7 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.os.Bundle;
 
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
 

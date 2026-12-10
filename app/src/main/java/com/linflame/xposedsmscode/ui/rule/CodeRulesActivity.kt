@@ -45,7 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRule
 import com.linflame.xposedsmscode.feature.backup.RuleExporter

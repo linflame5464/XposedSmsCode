@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
-import com.linflame.xposedsmscode.common.utils.AppCatalog
+import com.linflame.xposedsmscode.core.util.AppCatalog
 import java.util.Locale
 
 /**

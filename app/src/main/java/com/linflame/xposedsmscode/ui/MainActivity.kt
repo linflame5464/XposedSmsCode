@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.linflame.xposedsmscode.common.utils.AppCatalog
+import com.linflame.xposedsmscode.core.util.AppCatalog
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion
 import com.linflame.xposedsmscode.data.repository.DataRepository
 import com.linflame.xposedsmscode.ui.component.bottombar.BottomBar

@@ -7,12 +7,12 @@ import android.text.TextUtils;
 
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.common.constant.PrefConst;
-import com.linflame.xposedsmscode.common.utils.AppIconRuleStore;
-import com.linflame.xposedsmscode.common.utils.SmsCodeUtils;
-import com.linflame.xposedsmscode.common.utils.SmsMessageUtils;
-import com.linflame.xposedsmscode.common.utils.StringUtils;
-import com.linflame.xposedsmscode.common.utils.XLog;
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
+import com.linflame.xposedsmscode.core.util.AppIconRuleStore;
+import com.linflame.xposedsmscode.core.sms.SmsCodeUtils;
+import com.linflame.xposedsmscode.core.sms.SmsMessageUtils;
+import com.linflame.xposedsmscode.core.util.StringUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
 import com.linflame.xposedsmscode.feature.store.EntityType;
@@ -126,14 +126,14 @@ public class SmsParseAction extends CallableAction {
         // 换槽/换卡后号码跟着卡走，历史记录也不会被重新归类。
         Integer simSlot = mSmsMsg.getSimSlot();
         int subIdForSim = mSmsMsg.getSubId() != null ? mSmsMsg.getSubId() : -1;
-        String iccId = com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+        String iccId = com.linflame.xposedsmscode.core.sim.SimCardConfigStore
                 .iccIdForSubId(mPhoneContext, subIdForSim);
         if (TextUtils.isEmpty(iccId) && simSlot != null && simSlot >= 0) {
-            iccId = com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+            iccId = com.linflame.xposedsmscode.core.sim.SimCardConfigStore
                     .iccIdForSlot(mPhoneContext, simSlot);
         }
-        com.linflame.xposedsmscode.common.utils.SimCardConfigStore.Config simConfig =
-                com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+        com.linflame.xposedsmscode.core.sim.SimCardConfigStore.Config simConfig =
+                com.linflame.xposedsmscode.core.sim.SimCardConfigStore
                         .configForIccId(xsp, iccId);
         if (simConfig != null && simConfig.hasNumber()) {
             mSmsMsg.setSimNumber(simConfig.fullNumber());

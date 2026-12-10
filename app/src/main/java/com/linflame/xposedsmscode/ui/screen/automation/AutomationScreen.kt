@@ -22,8 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
-import com.linflame.xposedsmscode.common.utils.PreferenceRules
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
+import com.linflame.xposedsmscode.core.prefs.PreferenceRules
 import com.linflame.xposedsmscode.ui.block.AppBlockActivity
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup

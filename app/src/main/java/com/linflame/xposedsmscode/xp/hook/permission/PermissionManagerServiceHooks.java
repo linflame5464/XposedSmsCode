@@ -5,7 +5,7 @@ import android.os.UserHandle;
 
 import androidx.annotation.RequiresApi;
 
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.log.XLog;
 
 import java.lang.reflect.Method;
 import java.util.List;

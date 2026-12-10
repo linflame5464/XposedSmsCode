@@ -58,14 +58,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.utils.AppCatalog
-import com.linflame.xposedsmscode.common.utils.AppIconRuleStore
-import com.linflame.xposedsmscode.common.utils.ClipboardUtils
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
-import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
-import com.linflame.xposedsmscode.common.utils.SimSlotUtils
-import com.linflame.xposedsmscode.common.utils.SmsCodeUtils
-import com.linflame.xposedsmscode.common.utils.XLog
+import com.linflame.xposedsmscode.core.util.AppCatalog
+import com.linflame.xposedsmscode.core.util.AppIconRuleStore
+import com.linflame.xposedsmscode.core.util.ClipboardUtils
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
+import com.linflame.xposedsmscode.core.sim.SimCardDataBinder
+import com.linflame.xposedsmscode.core.sim.SimSlotUtils
+import com.linflame.xposedsmscode.core.sms.SmsCodeUtils
+import com.linflame.xposedsmscode.core.log.XLog
 import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 import com.linflame.xposedsmscode.ui.LocalUiMode
@@ -171,12 +171,12 @@ fun CodeRecordScreen(
 
     // 判断「非本机SIM卡」需要读当前卡槽号码，所以进页面时主动申请电话权限。
     var simPermissionGranted by remember {
-        mutableStateOf(com.linflame.xposedsmscode.common.utils.SimCardReader.hasPermission(context))
+        mutableStateOf(com.linflame.xposedsmscode.core.sim.SimCardReader.hasPermission(context))
     }
     val simPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        simPermissionGranted = com.linflame.xposedsmscode.common.utils.SimCardReader.hasPermission(context)
+        simPermissionGranted = com.linflame.xposedsmscode.core.sim.SimCardReader.hasPermission(context)
     }
     LaunchedEffect(Unit) {
         if (!simPermissionGranted) {

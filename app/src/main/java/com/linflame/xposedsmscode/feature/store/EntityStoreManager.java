@@ -1,8 +1,8 @@
 package com.linflame.xposedsmscode.feature.store;
 
-import com.linflame.xposedsmscode.common.utils.JsonUtils;
-import com.linflame.xposedsmscode.common.utils.StorageUtils;
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.util.JsonUtils;
+import com.linflame.xposedsmscode.core.util.StorageUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
 
 import java.io.File;
 import java.io.FileInputStream;

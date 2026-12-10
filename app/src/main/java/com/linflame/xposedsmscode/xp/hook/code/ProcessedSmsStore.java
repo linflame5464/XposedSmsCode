@@ -3,7 +3,7 @@ package com.linflame.xposedsmscode.xp.hook.code;
 import android.content.Context;
 import android.text.TextUtils;
 
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.log.XLog;
 
 import java.io.BufferedReader;
 import java.io.File;

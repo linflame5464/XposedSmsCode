@@ -15,8 +15,8 @@ import androidx.core.content.ContextCompat;
 
 import com.linflame.xposedsmscode.R;
 import com.linflame.xposedsmscode.common.constant.NotificationConst;
-import com.linflame.xposedsmscode.common.utils.XLog;
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
@@ -101,7 +101,7 @@ public class NotifyAction extends CallableAction {
         String smsCode = smsMsg.getSmsCode();
         // 同一验证码短时间内只发一次：小米运动靠通知监听镜像到手表，
         // 多一次 notify 就可能多一条手表推送。
-        if (!com.linflame.xposedsmscode.common.utils.NotificationUtils.shouldPostCode(smsCode)) {
+        if (!com.linflame.xposedsmscode.core.util.NotificationUtils.shouldPostCode(smsCode)) {
             return null;
         }
         String title = buildTitle(smsMsg);
@@ -136,7 +136,7 @@ public class NotifyAction extends CallableAction {
             if (mPluginContext != null) {
                 try {
                     builder.setSmallIcon(R.drawable.ic_notification_small)
-                            .setLargeIcon(com.linflame.xposedsmscode.common.utils.NotificationUtils.createLargeIcon(mPluginContext))
+                            .setLargeIcon(com.linflame.xposedsmscode.core.util.NotificationUtils.createLargeIcon(mPluginContext))
                             .setColor(ContextCompat.getColor(mPluginContext, R.color.brand_accent));
                 } catch (Throwable ignored) {}
             } else {

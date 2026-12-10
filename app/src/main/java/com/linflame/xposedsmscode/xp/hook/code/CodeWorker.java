@@ -8,8 +8,8 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.linflame.xposedsmscode.BuildConfig;
-import com.linflame.xposedsmscode.common.utils.XLog;
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.AutoInputAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.CancelNotifyAction;
@@ -53,13 +53,13 @@ public class CodeWorker {
     private final ScheduledExecutorService mScheduledExecutor;
 
     public CodeWorker(Context pluginContext, Context phoneContext, Intent smsIntent) {
-        this(pluginContext, phoneContext, smsIntent, com.linflame.xposedsmscode.common.utils.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext));
+        this(pluginContext, phoneContext, smsIntent, com.linflame.xposedsmscode.core.prefs.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext));
     }
 
     public CodeWorker(Context pluginContext, Context phoneContext, Intent smsIntent, SharedPreferences sp) {
         mPluginContext = pluginContext;
         mPhoneContext = phoneContext;
-        xsp = (sp != null) ? sp : com.linflame.xposedsmscode.common.utils.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext);
+        xsp = (sp != null) ? sp : com.linflame.xposedsmscode.core.prefs.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext);
         mSmsIntent = smsIntent;
 
         mFromParts = false;
@@ -81,7 +81,7 @@ public class CodeWorker {
                       long timestampMillis, Integer subId, Integer simSlot, SharedPreferences sp) {
         mPluginContext = pluginContext;
         mPhoneContext = phoneContext;
-        xsp = (sp != null) ? sp : com.linflame.xposedsmscode.common.utils.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext);
+        xsp = (sp != null) ? sp : com.linflame.xposedsmscode.core.prefs.PrefBridge.loadPreferences(phoneContext != null ? phoneContext : pluginContext);
         mSmsIntent = null;
 
         mFromParts = true;

@@ -9,7 +9,7 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.util.Log;
 
-import com.linflame.xposedsmscode.common.utils.PrefBridge;
+import com.linflame.xposedsmscode.core.prefs.PrefBridge;
 import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
 
 /**

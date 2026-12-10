@@ -4,8 +4,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 
-import com.linflame.xposedsmscode.common.utils.SmsRoutingUtils;
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.sms.SmsRoutingUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
 import com.linflame.xposedsmscode.xp.hook.code.SmsRawTableCleaner;

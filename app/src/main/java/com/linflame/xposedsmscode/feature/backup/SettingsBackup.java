@@ -8,8 +8,8 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
 import com.linflame.xposedsmscode.common.constant.PrefConst;
-import com.linflame.xposedsmscode.common.utils.XLog;
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
 import com.linflame.xposedsmscode.data.db.DBManager;
 import com.linflame.xposedsmscode.data.db.entity.AppInfo;
 import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
@@ -36,7 +36,7 @@ public final class SettingsBackup {
 
     public static boolean exportSettings(Context context, Uri uri) {
         SharedPreferences sp = getPreferences(context);
-        android.os.Bundle supportedSettings = com.linflame.xposedsmscode.common.utils.PrefDefaults.newBundle();
+        android.os.Bundle supportedSettings = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
         try (JsonWriter writer = new JsonWriter(new OutputStreamWriter(
                 context.getContentResolver().openOutputStream(uri), StandardCharsets.UTF_8))) {
             writer.setIndent("\t");
@@ -58,10 +58,10 @@ public final class SettingsBackup {
                 String remark = getString(sp, remarkKey(slot));
                 if (number.isEmpty()) {
                     // 号码可能只存在「按卡（ICCID）」配置里，导出时补上，避免云端丢号码
-                    com.linflame.xposedsmscode.common.utils.SimCardConfigStore.Config cfg =
-                            com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                    com.linflame.xposedsmscode.core.sim.SimCardConfigStore.Config cfg =
+                            com.linflame.xposedsmscode.core.sim.SimCardConfigStore
                                     .configForIccId(sp,
-                                            com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                                            com.linflame.xposedsmscode.core.sim.SimCardConfigStore
                                                     .iccIdForSlot(context, slot));
                     if (cfg != null && cfg.hasNumber()) {
                         prefix = cfg.prefix;
@@ -197,7 +197,7 @@ public final class SettingsBackup {
             reader.skipValue();
             return false;
         }
-        android.os.Bundle defaults = com.linflame.xposedsmscode.common.utils.PrefDefaults.newBundle();
+        android.os.Bundle defaults = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
         Object expected = defaults.get(key);
         if ("ui_night_mode".equals(key)) {
             if (reader.peek() != JsonToken.NUMBER) throw new IllegalArgumentException("Invalid theme value");
@@ -349,10 +349,10 @@ public final class SettingsBackup {
             if (number.isEmpty()) {
                 // 本机号码可能只存在「按卡（ICCID）」配置里：视为本机已有号码，
                 // 并把号码写回卡槽配置，避免被云端备份覆盖。
-                com.linflame.xposedsmscode.common.utils.SimCardConfigStore.Config cfg =
-                        com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                com.linflame.xposedsmscode.core.sim.SimCardConfigStore.Config cfg =
+                        com.linflame.xposedsmscode.core.sim.SimCardConfigStore
                                 .configForIccId(prefs,
-                                        com.linflame.xposedsmscode.common.utils.SimCardConfigStore
+                                        com.linflame.xposedsmscode.core.sim.SimCardConfigStore
                                                 .iccIdForSlot(context, slot));
                 if (cfg != null && cfg.hasNumber()) {
                     number = cfg.number;

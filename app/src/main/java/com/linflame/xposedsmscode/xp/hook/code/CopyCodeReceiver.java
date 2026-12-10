@@ -8,7 +8,7 @@ import android.widget.Toast;
 
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
-import com.linflame.xposedsmscode.common.utils.ClipboardUtils;
+import com.linflame.xposedsmscode.core.util.ClipboardUtils;
 
 /**
  * Receiver for copy code when notification clicked

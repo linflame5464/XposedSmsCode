@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.utils.ModuleActivationState
-import com.linflame.xposedsmscode.common.utils.ModuleRestartReason
+import com.linflame.xposedsmscode.core.system.ModuleActivationState
+import com.linflame.xposedsmscode.core.system.ModuleRestartReason
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.theme.isInDarkTheme

@@ -9,10 +9,10 @@ import androidx.appcompat.app.AppCompatDelegate;
 
 import com.google.android.material.color.DynamicColors;
 import com.linflame.xposedsmscode.common.constant.PrefConst;
-import com.linflame.xposedsmscode.common.utils.NotificationUtils;
-import com.linflame.xposedsmscode.common.utils.PrefDefaults;
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils;
-import com.linflame.xposedsmscode.common.utils.SystemAppModule;
+import com.linflame.xposedsmscode.core.util.NotificationUtils;
+import com.linflame.xposedsmscode.core.prefs.PrefDefaults;
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
+import com.linflame.xposedsmscode.core.system.SystemAppModule;
 import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler;
 import com.linflame.xposedsmscode.feature.record.RecordCleaner;
 import com.linflame.xposedsmscode.ui.record.CodeRecordRestoreManager;

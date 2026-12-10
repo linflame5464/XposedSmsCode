@@ -6,8 +6,8 @@ import android.content.Context;
 import android.os.Bundle;
 
 import com.linflame.xposedsmscode.BuildConfig;
-import com.linflame.xposedsmscode.common.utils.XLog;
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
 

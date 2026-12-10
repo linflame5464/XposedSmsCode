@@ -7,7 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.PrivacyTip
-import com.linflame.xposedsmscode.common.utils.LogExporter
+import com.linflame.xposedsmscode.core.log.LogExporter
 import com.linflame.xposedsmscode.ui.component.settings.SettingsActionRow
 import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeDialog
 import java.text.SimpleDateFormat

@@ -40,11 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
-import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
-import com.linflame.xposedsmscode.common.utils.SimCardReader
-import com.linflame.xposedsmscode.common.utils.SimCardConfigStore
-import com.linflame.xposedsmscode.common.utils.SimSlotUtils
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
+import com.linflame.xposedsmscode.core.sim.SimCardDataBinder
+import com.linflame.xposedsmscode.core.sim.SimCardReader
+import com.linflame.xposedsmscode.core.sim.SimCardConfigStore
+import com.linflame.xposedsmscode.core.sim.SimSlotUtils
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
@@ -138,7 +138,7 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
                 val count = withContext(Dispatchers.IO) { applySystemNumbers() }
                 refreshSlots()
                 refreshToken++
-                com.linflame.xposedsmscode.common.utils.XLog.i(
+                com.linflame.xposedsmscode.core.log.XLog.i(
                     "SIM refresh: system numbers=%d, active slots=%s",
                     count, activeSlots,
                 )

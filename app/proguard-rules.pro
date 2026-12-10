@@ -1,5 +1,5 @@
 # ModernHookEntry 按名字反射查找这两个方法，混淆后 Hook 就失效
--keep class com.linflame.xposedsmscode.common.utils.ModuleUtils { *; }
+-keep class com.linflame.xposedsmscode.core.system.ModuleUtils { *; }
 
 # ==========================
 # Release 稳定性

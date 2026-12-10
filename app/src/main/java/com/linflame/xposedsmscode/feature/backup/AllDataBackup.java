@@ -3,7 +3,7 @@ package com.linflame.xposedsmscode.feature.backup;
 import android.content.Context;
 import android.net.Uri;
 
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.data.db.DBManager;
 
 import org.json.JSONArray;

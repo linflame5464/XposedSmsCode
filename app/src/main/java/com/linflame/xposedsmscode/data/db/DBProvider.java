@@ -171,7 +171,7 @@ public class DBProvider extends ContentProvider {
                 android.content.SharedPreferences pref =
                         ctx.getSharedPreferences(com.linflame.xposedsmscode.common.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE);
                 // Shared defaults are supplied by PrefDefaults.
-                Bundle res = com.linflame.xposedsmscode.common.utils.PrefDefaults.newBundle();
+                Bundle res = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
 
                 // 2. Override with actual user preferences
                 java.util.Map<String, ?> map = pref.getAll();
@@ -221,7 +221,7 @@ public class DBProvider extends ContentProvider {
                 String code = extras.getString("code", "");
                 int notificationId = extras.getInt("id", code.hashCode());
                 long autoCancelMs = extras.getLong("retention", 0L);
-                success = com.linflame.xposedsmscode.common.utils.NotificationUtils
+                success = com.linflame.xposedsmscode.core.util.NotificationUtils
                         .notifyCode(ctx, title, content, code, notificationId, autoCancelMs);
             }
             Bundle res = new Bundle();

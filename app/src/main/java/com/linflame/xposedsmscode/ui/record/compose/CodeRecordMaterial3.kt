@@ -71,7 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.utils.SimSlotUtils
+import com.linflame.xposedsmscode.core.sim.SimSlotUtils
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveDialog
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold

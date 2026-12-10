@@ -6,7 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.BuildConfig
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 
 @Composable
 fun ModuleConnection(context: Context) {

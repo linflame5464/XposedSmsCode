@@ -20,10 +20,10 @@ import androidx.annotation.NonNull;
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
 import com.linflame.xposedsmscode.common.constant.NotificationConst;
-import com.linflame.xposedsmscode.common.utils.ModuleUtils;
-import com.linflame.xposedsmscode.common.utils.NotificationUtils;
-import com.linflame.xposedsmscode.common.utils.XLog;
-import com.linflame.xposedsmscode.common.utils.XSPUtils;
+import com.linflame.xposedsmscode.core.system.ModuleUtils;
+import com.linflame.xposedsmscode.core.util.NotificationUtils;
+import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
@@ -91,7 +91,7 @@ public class ModernHookEntry extends XposedModule {
 
     private void hookOwnModule(ClassLoader classLoader) {
         try {
-            Class<?> moduleUtilsClass = Class.forName("com.linflame.xposedsmscode.common.utils.ModuleUtils", true, classLoader);
+            Class<?> moduleUtilsClass = Class.forName("com.linflame.xposedsmscode.core.system.ModuleUtils", true, classLoader);
             Method getModuleVersionMethod = moduleUtilsClass.getDeclaredMethod("getModuleVersion");
             hook(getModuleVersionMethod).intercept(chain -> BuildConfig.MODULE_VERSION);
 
@@ -516,32 +516,32 @@ public class ModernHookEntry extends XposedModule {
         // 没开拦截就不插手，保持原样
         if (!XSPUtils.blockSmsEnabled(sp)) {
             XLog.d("provider insert skip: block disabled, from=%s",
-                    com.linflame.xposedsmscode.common.utils.StringUtils.escape(address));
+                    com.linflame.xposedsmscode.core.util.StringUtils.escape(address));
             return false;
         }
 
         // SIM 路由：云短信没有 Intent，只能从 ContentValues 里读。
         // 关键是 MIUI/HyperOS 只给 sim_id（0 基卡槽下标），没有 sub_id，
         // 所以先取卡槽，再从卡槽反查 subId；反过来也一样兼容。
-        int subIdRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSubId(values);
+        int subIdRaw = com.linflame.xposedsmscode.core.sms.SmsRoutingUtils.readSubId(values);
 
         // MIUI/HyperOS 云短信只给 sim_id，它其实是 **subscriptionId**，不是卡槽下标：
         //   电信 subId=1 -> slotIndex 1；广电 subId=2 -> slotIndex 0。
         // 所以拿它当 subId 用，再反查卡槽；当成下标会整个错位。
         if (subIdRaw < 0) {
-            Integer simId = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSimId(values);
+            Integer simId = com.linflame.xposedsmscode.core.sms.SmsRoutingUtils.readSimId(values);
             if (simId != null && simId >= 0) {
                 subIdRaw = simId;
             }
         }
 
-        int slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.readSlot(values);
+        int slotRaw = com.linflame.xposedsmscode.core.sms.SmsRoutingUtils.readSlot(values);
         if (slotRaw < 0 && subIdRaw >= 0) {
-            slotRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
+            slotRaw = com.linflame.xposedsmscode.core.sms.SmsRoutingUtils
                     .resolveSlot(mPhoneContext, subIdRaw, null);
         }
         if (subIdRaw < 0 && slotRaw >= 0) {
-            subIdRaw = com.linflame.xposedsmscode.common.utils.SmsRoutingUtils
+            subIdRaw = com.linflame.xposedsmscode.core.sms.SmsRoutingUtils
                     .getSubIdForSlot(mPhoneContext, slotRaw);
         }
 
@@ -572,7 +572,7 @@ public class ModernHookEntry extends XposedModule {
 
         XLog.d("provider insert: uri=%s type=%s from=%s date=%s bodyLen=%d keys=%s",
                 uri, type,
-                com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
+                com.linflame.xposedsmscode.core.util.StringUtils.escape(address),
                 date, body.length(), values.keySet());
 
         Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
@@ -594,7 +594,7 @@ public class ModernHookEntry extends XposedModule {
 
         // 一条摘要：谁发的、哪张卡、有没有验证码、最终处理方式
         XLog.i("provider insert result: from=%s sub=%s slot=%s code=%s action=%s",
-                com.linflame.xposedsmscode.common.utils.StringUtils.escape(address),
+                com.linflame.xposedsmscode.core.util.StringUtils.escape(address),
                 subId, simSlot,
                 parseResult == null ? "none" : "found",
                 parseResult == null ? "pass" : (blocked ? "block" : "pass(block off)"));
@@ -622,9 +622,9 @@ public class ModernHookEntry extends XposedModule {
                         return;
                     }
                     String action = intent.getAction();
-                    boolean isExport = com.linflame.xposedsmscode.common.utils.LogExportProtocol
+                    boolean isExport = com.linflame.xposedsmscode.core.log.LogExportProtocol
                             .ACTION_REQUEST.equals(action);
-                    boolean isClear = com.linflame.xposedsmscode.common.utils.LogExportProtocol
+                    boolean isClear = com.linflame.xposedsmscode.core.log.LogExportProtocol
                             .ACTION_CLEAR.equals(action);
                     if (!isExport && !isClear) {
                         return;
@@ -648,10 +648,10 @@ public class ModernHookEntry extends XposedModule {
                         if (isClear) {
                             boolean ok = clearLogFiles();
                             Intent reply = new Intent(
-                                    com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_CLEAR_RESULT)
+                                    com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_CLEAR_RESULT)
                                     .setPackage(SMSCODE_PACKAGE)
                                     .putExtra(
-                                            com.linflame.xposedsmscode.common.utils.LogExportProtocol.EXTRA_OK,
+                                            com.linflame.xposedsmscode.core.log.LogExportProtocol.EXTRA_OK,
                                             ok);
                             context.sendBroadcast(reply);
                             // 用框架日志记录，避免清空后又写回文件、重新生成日志
@@ -661,10 +661,10 @@ public class ModernHookEntry extends XposedModule {
 
                         String text = readLogForExport();
                         Intent reply = new Intent(
-                                com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_RESULT)
+                                com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_RESULT)
                                 .setPackage(SMSCODE_PACKAGE)
                                 .putExtra(
-                                        com.linflame.xposedsmscode.common.utils.LogExportProtocol.EXTRA_TEXT,
+                                        com.linflame.xposedsmscode.core.log.LogExportProtocol.EXTRA_TEXT,
                                         text);
                         context.sendBroadcast(reply);
                         XLog.i("Exported log (%d chars) to %s", text.length(), SMSCODE_PACKAGE);
@@ -674,9 +674,9 @@ public class ModernHookEntry extends XposedModule {
                 }
             };
             IntentFilter filter = new IntentFilter(
-                    com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_REQUEST);
+                    com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_REQUEST);
             filter.addAction(
-                    com.linflame.xposedsmscode.common.utils.LogExportProtocol.ACTION_CLEAR);
+                    com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_CLEAR);
             context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
             mLogExportReceiver = receiver;
             log(Log.INFO, TAG, "Registered log export receiver");
@@ -712,7 +712,7 @@ public class ModernHookEntry extends XposedModule {
      * 再按字符数截断到协议上限。
      */
     private String readLogForExport() {
-        int max = com.linflame.xposedsmscode.common.utils.LogExportProtocol.MAX_EXPORT_CHARS;
+        int max = com.linflame.xposedsmscode.core.log.LogExportProtocol.MAX_EXPORT_CHARS;
         java.io.File dir = new java.io.File(XLog.LOG_DIR_PATH);
 
         java.util.List<java.io.File> files = new java.util.ArrayList<>();
@@ -825,7 +825,7 @@ public class ModernHookEntry extends XposedModule {
                     if (intent == null) return;
                     android.os.Bundle extras = intent.getExtras();
                     if (extras != null) {
-                        com.linflame.xposedsmscode.common.utils.PrefBridge.updateCachedPreferences(extras, ctx != null ? ctx : mPhoneContext);
+                        com.linflame.xposedsmscode.core.prefs.PrefBridge.updateCachedPreferences(extras, ctx != null ? ctx : mPhoneContext);
                         registerCopyCodeReceiver();
                         log(Log.INFO, TAG, "Preferences synchronized in real-time in phone process");
                     }
@@ -944,7 +944,7 @@ public class ModernHookEntry extends XposedModule {
                 }
             } catch (Throwable ignored) {}
         }
-        return com.linflame.xposedsmscode.common.utils.PrefBridge.loadPreferences(ctx);
+        return com.linflame.xposedsmscode.core.prefs.PrefBridge.loadPreferences(ctx);
     }
 
     private void initNotificationChannel() {

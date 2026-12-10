@@ -8,8 +8,8 @@ import android.telephony.SmsMessage;
 
 import com.google.gson.annotations.Expose;
 import com.google.gson.annotations.SerializedName;
-import com.linflame.xposedsmscode.common.utils.SmsMessageUtils;
-import com.linflame.xposedsmscode.common.utils.SmsRoutingUtils;
+import com.linflame.xposedsmscode.core.sms.SmsMessageUtils;
+import com.linflame.xposedsmscode.core.sms.SmsRoutingUtils;
 
 import org.greenrobot.greendao.annotation.Entity;
 import org.greenrobot.greendao.annotation.Generated;

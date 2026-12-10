@@ -112,7 +112,7 @@
 
         <!-- 应用被覆盖安装后自动刷新系统固化模块 -->
         <receiver
-            android:name="com.linflame.xposedsmscode.common.utils.SystemAppModuleReceiver"
+            android:name="com.linflame.xposedsmscode.core.system.SystemAppModuleReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

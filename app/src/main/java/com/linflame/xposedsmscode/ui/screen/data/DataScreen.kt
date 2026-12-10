@@ -33,10 +33,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.common.constant.PrefConst
-import com.linflame.xposedsmscode.common.utils.AppIconRuleStore
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
-import com.linflame.xposedsmscode.common.utils.PreferenceRules
-import com.linflame.xposedsmscode.common.utils.SimCardDataBinder
+import com.linflame.xposedsmscode.core.util.AppIconRuleStore
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
+import com.linflame.xposedsmscode.core.prefs.PreferenceRules
+import com.linflame.xposedsmscode.core.sim.SimCardDataBinder
 import com.linflame.xposedsmscode.feature.backup.AllDataBackup
 import com.linflame.xposedsmscode.feature.backup.BackupScope
 import com.linflame.xposedsmscode.feature.backup.CodeRecordsBackup

@@ -11,7 +11,7 @@ import android.provider.Telephony;
 import android.telephony.SmsMessage;
 import android.text.TextUtils;
 
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.log.XLog;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -253,7 +253,7 @@ public final class SmsRawTableCleaner {
         List<String> ids = new ArrayList<>();
         List<String> addresses = new ArrayList<>();
         String fullBody = joinMessageBody(intent, addresses);
-        long smsTimestamp = com.linflame.xposedsmscode.common.utils.SmsMessageUtils
+        long smsTimestamp = com.linflame.xposedsmscode.core.sms.SmsMessageUtils
                 .getTimestampMillis(intent);
 
         // 不要写死列名：各 ROM 的 raw 表结构不同（HyperOS 用 message_body）。

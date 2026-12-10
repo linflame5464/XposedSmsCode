@@ -49,8 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.utils.PrefSyncUtils
-import com.linflame.xposedsmscode.common.utils.AppCatalog
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
+import com.linflame.xposedsmscode.core.util.AppCatalog
 import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.AppInfo
 import com.linflame.xposedsmscode.ui.component.settings.PackageAppIcon

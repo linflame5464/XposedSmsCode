@@ -6,7 +6,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.os.Bundle;
 
-import com.linflame.xposedsmscode.common.utils.XLog;
+import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.AppInfo;
 import com.linflame.xposedsmscode.data.db.entity.AppInfoDao;
