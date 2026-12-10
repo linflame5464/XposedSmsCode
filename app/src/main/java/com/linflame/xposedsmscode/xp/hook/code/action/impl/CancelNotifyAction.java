@@ -6,11 +6,11 @@ import android.os.Bundle;
 
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
-import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
+import com.linflame.xposedsmscode.xp.hook.code.action.RunnableAction;
 
 import android.content.SharedPreferences;
 
-public class CancelNotifyAction extends CallableAction {
+public class CancelNotifyAction extends RunnableAction {
 
     private static final int NOTIFICATION_NONE = -0xff;
 

@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 
 import com.linflame.xposedsmscode.core.sms.SmsRoutingUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
-import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
 import com.linflame.xposedsmscode.xp.hook.code.SmsRawTableCleaner;
 
@@ -44,7 +43,7 @@ public final class SmsPipeline {
             SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
             XLog.i("SMS_DELIVER received, parsing");
 
-            CodeWorker worker = new CodeWorker(pluginContext, phoneContext, intent, sp);
+            SmsParseWorker worker = new SmsParseWorker(pluginContext, phoneContext, intent, sp);
             ParseResult parseResult = worker.parse();
             XLog.i("CodeWorker result: " + (parseResult == null ? "no code" : "code parsed"));
 

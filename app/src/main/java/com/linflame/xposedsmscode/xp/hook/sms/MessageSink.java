@@ -50,7 +50,7 @@ public final class MessageSink {
             }
 
             NotifyAction notifyAction = new NotifyAction(pluginContext, phoneContext, smsMsg, sp);
-            ScheduledFuture<Bundle> notificationFuture =
+            ScheduledFuture<?> notificationFuture =
                     executor.schedule(notifyAction, 0, TimeUnit.MILLISECONDS);
 
             RecordSmsAction recordSmsAction =
@@ -74,9 +74,9 @@ public final class MessageSink {
     private static void scheduleNotificationCancel(Context pluginContext, Context phoneContext,
                                                    SmsMsg smsMsg, SharedPreferences sp,
                                                    ScheduledExecutorService executor,
-                                                   ScheduledFuture<Bundle> notificationFuture) {
+                                                   ScheduledFuture<?> notificationFuture) {
         try {
-            Bundle bundle = notificationFuture.get();
+            Bundle bundle = (Bundle) notificationFuture.get();
             if (bundle != null && bundle.containsKey(NotifyAction.NOTIFY_RETENTION_TIME)) {
                 long delay = bundle.getLong(NotifyAction.NOTIFY_RETENTION_TIME, 0L);
                 int notificationId = bundle.getInt(NotifyAction.NOTIFY_ID, 0);

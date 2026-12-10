@@ -1,94 +1,83 @@
-package com.linflame.xposedsmscode.xp.hook.code.action.impl;
+package com.linflame.xposedsmscode.xp.hook.sms;
 
 import android.content.Context;
 import android.content.Intent;
-import android.os.Bundle;
+import android.content.SharedPreferences;
 import android.text.TextUtils;
 
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.constant.PrefConst;
-import com.linflame.xposedsmscode.core.util.AppIconRuleStore;
-import com.linflame.xposedsmscode.core.sms.SmsCodeUtils;
-import com.linflame.xposedsmscode.core.sms.SmsMessageUtils;
-import com.linflame.xposedsmscode.core.util.StringUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
+import com.linflame.xposedsmscode.core.sim.SimCardConfigStore;
+import com.linflame.xposedsmscode.core.sms.SmsCodeUtils;
+import com.linflame.xposedsmscode.core.sms.SmsMessageUtils;
+import com.linflame.xposedsmscode.core.util.AppIconRuleStore;
+import com.linflame.xposedsmscode.core.util.StringUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
 import com.linflame.xposedsmscode.feature.store.EntityType;
 import com.linflame.xposedsmscode.xp.hook.code.ProcessedSmsStore;
-import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
-
-import android.content.SharedPreferences;
 
 import java.io.File;
 
 /**
- * 解析短信中的验证码
+ * 纯解析：把一条短信（Intent 或 号码+正文）解析成 SmsMsg，并做去重判断。
+ *
+ * <p>不调度任何副作用，异常由调用方 {@link SmsParseWorker} 兜底。</p>
  */
-public class SmsParseAction extends CallableAction {
+public final class SmsParser {
 
-    public static final String SMS_MSG = "sms_msg";
-    public static final String SMS_DUPLICATED = "sms_duplicated";
-
-    private Intent mSmsIntent;
-
-    // 非 Intent 通道（厂商云短信）用这些字段代替 PDU
-    private boolean mFromParts;
-    private String mPartsSender;
-    private String mPartsBody;
-    private long mPartsTimestamp;
-    private Integer mPartsSubId;
-    private Integer mPartsSimSlot;
-
-    public SmsParseAction(Context pluginContext, Context phoneContext, SmsMsg smsMsg, SharedPreferences xsp) {
-        super(pluginContext, phoneContext, smsMsg, xsp);
+    private SmsParser() {
     }
 
-    public void setSmsIntent(Intent smsIntent) {
-        mSmsIntent = smsIntent;
+    public static final class Parsed {
+        public final SmsMsg msg;
+        public final boolean duplicated;
+
+        Parsed(SmsMsg msg, boolean duplicated) {
+            this.msg = msg;
+            this.duplicated = duplicated;
+        }
     }
 
-    /**
-     * 走"没有 PDU"的通道：直接用号码 + 正文解析。
-     */
-    public void setSmsParts(String sender, String body, long timestampMillis, Integer subId, Integer simSlot) {
-        mFromParts = true;
-        mPartsSender = sender;
-        mPartsBody = body;
-        mPartsTimestamp = timestampMillis;
-        mPartsSubId = subId;
-        mPartsSimSlot = simSlot;
+    public static Parsed parseIntent(Context pluginContext, Context phoneContext,
+                                     Intent intent, SharedPreferences sp) {
+        SmsMsg smsMsg = SmsMsg.fromIntent(intent, phoneContext);
+        return parse(pluginContext, phoneContext, smsMsg, intent, false, null, 0L, null, null, sp);
     }
 
-    @Override
-    public Bundle action() {
-        return parseSmsMsg();
+    public static Parsed parseParts(Context pluginContext, Context phoneContext,
+                                    String sender, String body, long timestampMillis,
+                                    Integer subId, Integer simSlot, SharedPreferences sp) {
+        SmsMsg smsMsg = SmsMsg.fromParts(sender, body, subId, simSlot);
+        return parse(pluginContext, phoneContext, smsMsg, null, true, sender, timestampMillis,
+                subId, simSlot, sp);
     }
 
-    private Bundle parseSmsMsg() {
+    private static Parsed parse(Context pluginContext, Context phoneContext, SmsMsg smsMsg,
+                                Intent intent, boolean fromParts, String partsSender,
+                                long partsTimestamp, Integer partsSubId, Integer partsSimSlot,
+                                SharedPreferences sp) {
         final long smsTimestamp;
-        if (mFromParts) {
-            mSmsMsg = SmsMsg.fromParts(mPartsSender, mPartsBody, mPartsSubId, mPartsSimSlot);
-            smsTimestamp = mPartsTimestamp > 0 ? mPartsTimestamp : System.currentTimeMillis();
+        if (fromParts) {
+            smsTimestamp = partsTimestamp > 0 ? partsTimestamp : System.currentTimeMillis();
             XLog.i("SMS from non-PDU channel: subId=%s, simSlot=%s, timestamp=%s",
-                    mSmsMsg.getSubId(), mSmsMsg.getSimSlot(), smsTimestamp);
+                    smsMsg.getSubId(), smsMsg.getSimSlot(), smsTimestamp);
         } else {
-            mSmsMsg = SmsMsg.fromIntent(mSmsIntent, mPhoneContext);
-            smsTimestamp = SmsMessageUtils.getTimestampMillis(mSmsIntent);
+            smsTimestamp = SmsMessageUtils.getTimestampMillis(intent);
             XLog.i("SMS routing: subId=%s, simSlot=%s, extras=%s",
-                    mSmsMsg.getSubId(), mSmsMsg.getSimSlot(),
-                    (mSmsIntent != null && mSmsIntent.getExtras() != null) ? mSmsIntent.getExtras().keySet() : "none");
+                    smsMsg.getSubId(), smsMsg.getSimSlot(),
+                    (intent != null && intent.getExtras() != null) ? intent.getExtras().keySet() : "none");
         }
 
-        String sender = mSmsMsg.getSender();
-        String msgBody = mSmsMsg.getBody();
+        String sender = smsMsg.getSender();
+        String msgBody = smsMsg.getBody();
 
-        // 从"短信自带时间"到"我们拿到它"的间隔：能区分是上游投递慢还是模块处理慢。
-        // 注意运营商给的时间可能有偏差，几百毫秒内属正常。
+        // 从“短信自带时间”到“我们拿到它”的间隔：能区分是上游投递慢还是模块处理慢。
         XLog.i("SMS lag: %d ms (from %s, timestamp=%d)",
                 System.currentTimeMillis() - smsTimestamp,
-                mFromParts ? "cloud/provider" : "pdus", smsTimestamp);
+                fromParts ? "cloud/provider" : "pdus", smsTimestamp);
 
         if (BuildConfig.DEBUG) {
             XLog.d("Sender: %s", sender);
@@ -102,68 +91,58 @@ public class SmsParseAction extends CallableAction {
             return null;
         }
 
-        Context ctx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
-        String smsCode = SmsCodeUtils.parseSmsCodeIfExists(ctx, msgBody, xsp);
+        Context ctx = (pluginContext != null) ? pluginContext : phoneContext;
+        String smsCode = SmsCodeUtils.parseSmsCodeIfExists(ctx, msgBody, sp);
         if (TextUtils.isEmpty(smsCode)) { // isn't code message
             return null;
         }
 
-        mSmsMsg.setSmsCode(smsCode);
+        smsMsg.setSmsCode(smsCode);
         String parsedCompany = SmsCodeUtils.parseCompany(msgBody);
-        mSmsMsg.setCompany(parsedCompany);
-        AppIconRuleStore.Rule iconRule = AppIconRuleStore.find(xsp, parsedCompany);
+        smsMsg.setCompany(parsedCompany);
+        AppIconRuleStore.Rule iconRule = AppIconRuleStore.find(sp, parsedCompany);
         if (iconRule != null) {
             if (!TextUtils.isEmpty(iconRule.label)) {
-                mSmsMsg.setCompany(iconRule.label);
+                smsMsg.setCompany(iconRule.label);
             }
-            mSmsMsg.setIconPackage(iconRule.packageName);
+            smsMsg.setIconPackage(iconRule.packageName);
         }
         long timestamp = System.currentTimeMillis();
-        mSmsMsg.setDate(timestamp);
+        smsMsg.setDate(timestamp);
 
         // 原始 PDU 时间在 raw 表重放时保持不变，用它与发送方、正文、验证码组成指纹。
         // SIM 号码：以「卡」（ICCID）为身份，而不是卡槽。
-        // 换槽/换卡后号码跟着卡走，历史记录也不会被重新归类。
-        Integer simSlot = mSmsMsg.getSimSlot();
-        int subIdForSim = mSmsMsg.getSubId() != null ? mSmsMsg.getSubId() : -1;
-        String iccId = com.linflame.xposedsmscode.core.sim.SimCardConfigStore
-                .iccIdForSubId(mPhoneContext, subIdForSim);
+        Integer simSlot = smsMsg.getSimSlot();
+        int subIdForSim = smsMsg.getSubId() != null ? smsMsg.getSubId() : -1;
+        String iccId = SimCardConfigStore.iccIdForSubId(phoneContext, subIdForSim);
         if (TextUtils.isEmpty(iccId) && simSlot != null && simSlot >= 0) {
-            iccId = com.linflame.xposedsmscode.core.sim.SimCardConfigStore
-                    .iccIdForSlot(mPhoneContext, simSlot);
+            iccId = SimCardConfigStore.iccIdForSlot(phoneContext, simSlot);
         }
-        com.linflame.xposedsmscode.core.sim.SimCardConfigStore.Config simConfig =
-                com.linflame.xposedsmscode.core.sim.SimCardConfigStore
-                        .configForIccId(xsp, iccId);
+        SimCardConfigStore.Config simConfig = SimCardConfigStore.configForIccId(sp, iccId);
         if (simConfig != null && simConfig.hasNumber()) {
-            mSmsMsg.setSimNumber(simConfig.fullNumber());
+            smsMsg.setSimNumber(simConfig.fullNumber());
         } else if (simSlot != null && simSlot >= 0) {
             // 旧行为兜底：没有按卡配置时按卡槽读
             String prefixKey = simSlot == 0 ? PrefConst.KEY_SIM_SLOT1_PREFIX : PrefConst.KEY_SIM_SLOT2_PREFIX;
             String numberKey = simSlot == 0 ? PrefConst.KEY_SIM_SLOT1_NUMBER : PrefConst.KEY_SIM_SLOT2_NUMBER;
-            String prefix = xsp.getString(prefixKey, "");
-            String number = xsp.getString(numberKey, "");
+            String prefix = sp.getString(prefixKey, "");
+            String number = sp.getString(numberKey, "");
             if (!TextUtils.isEmpty(number)) {
-                mSmsMsg.setSimNumber(prefix + number);
+                smsMsg.setSimNumber(prefix + number);
             }
         }
 
-        int subId = mSmsMsg.getSubId() != null ? mSmsMsg.getSubId() : -1;
+        int subId = smsMsg.getSubId() != null ? smsMsg.getSubId() : -1;
         String fingerprint = ProcessedSmsStore.fingerprint(sender, smsTimestamp, msgBody, smsCode, subId);
-        boolean alreadyProcessed = !ProcessedSmsStore.markIfNew(
-                mPhoneContext, fingerprint, smsTimestamp);
+        boolean alreadyProcessed = !ProcessedSmsStore.markIfNew(phoneContext, fingerprint, smsTimestamp);
 
-        Bundle bundle = new Bundle();
-        bundle.putParcelable(SMS_MSG, mSmsMsg);
-
-        // 去除重复短信：持久化指纹优先，其次保留原有的 15 秒短时去重。
         boolean duplicated = alreadyProcessed;
         if (alreadyProcessed) {
             XLog.i("Duplicated message skipped by persistent fingerprint");
         } else {
             SmsMsg prevSmsMsg = EntityStoreManager.loadEntityFromFile(
-                    phoneStoreDir(mPhoneContext), EntityType.PREV_SMS_MSG, SmsMsg.class);
-            boolean prefDedup = XSPUtils.deduplicateSms(xsp);
+                    phoneStoreDir(phoneContext), EntityType.PREV_SMS_MSG, SmsMsg.class);
+            boolean prefDedup = XSPUtils.deduplicateSms(sp);
             if (prevSmsMsg != null) {
                 long delta = Math.abs(timestamp - prevSmsMsg.getDate());
                 boolean sameBody = msgBody.equals(prevSmsMsg.getBody());
@@ -188,16 +167,15 @@ public class SmsParseAction extends CallableAction {
                 }
             }
             // 无论是否开启过滤重复，都要记住上一条，跨通道判重才有依据
-            EntityStoreManager.storeEntityToFile(phoneStoreDir(mPhoneContext), EntityType.PREV_SMS_MSG, mSmsMsg);
+            EntityStoreManager.storeEntityToFile(phoneStoreDir(phoneContext), EntityType.PREV_SMS_MSG, smsMsg);
         }
 
-        bundle.putBoolean(SMS_DUPLICATED, duplicated);
-        return bundle;
+        return new Parsed(smsMsg, duplicated);
     }
 
     /**
      * 电话进程自己可写的目录。模块 App 的外部目录（/sdcard/Android/data/...）
-     * 对 uid 1001 不可写，旧实现每次都会抛 ENOENT，导致"上一条短信"记不下来、
+     * 对 uid 1001 不可写，旧实现每次都会抛 ENOENT，导致“上一条短信”记不下来、
      * 跨通道判重失效。
      */
     private static File phoneStoreDir(Context phoneContext) {
@@ -208,6 +186,4 @@ public class SmsParseAction extends CallableAction {
         }
         return dir;
     }
-
-
 }

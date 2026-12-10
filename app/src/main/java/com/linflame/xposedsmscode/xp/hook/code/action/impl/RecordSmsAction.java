@@ -12,14 +12,14 @@ import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsgDao;
 import com.linflame.xposedsmscode.ui.record.CodeRecordRestoreManager;
-import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
+import com.linflame.xposedsmscode.xp.hook.code.action.RunnableAction;
 
 import android.content.SharedPreferences;
 
 /**
  * 记录验证码短信
  */
-public class RecordSmsAction extends CallableAction {
+public class RecordSmsAction extends RunnableAction {
 
     public RecordSmsAction(Context pluginContext, Context phoneContext, SmsMsg smsMsg, SharedPreferences xsp) {
         super(pluginContext, phoneContext, smsMsg, xsp);

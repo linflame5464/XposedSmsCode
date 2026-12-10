@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
-import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
+import com.linflame.xposedsmscode.xp.hook.code.action.RunnableAction;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -25,7 +25,7 @@ import android.os.Bundle;
  * 拦截开启时短信根本不会写入收件箱，这里的查找会落空，清理由
  * {@code SmsRawTableCleaner} 在派发阶段完成。</p>
  */
-public class OperateSmsAction extends CallableAction {
+public class OperateSmsAction extends RunnableAction {
 
     /** 每次查询最近的若干条短信 */
     private static final int MAX_QUERY_COUNT = 20;

@@ -13,7 +13,7 @@ import com.linflame.xposedsmscode.data.db.entity.AppInfoDao;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
 import com.linflame.xposedsmscode.feature.store.EntityType;
-import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
+import com.linflame.xposedsmscode.xp.hook.code.action.RunnableAction;
 import com.linflame.xposedsmscode.xp.hook.code.helper.InputHelper;
 
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ import android.content.SharedPreferences;
 /**
  * 自动输入验证码
  */
-public class AutoInputAction extends CallableAction {
+public class AutoInputAction extends RunnableAction {
 
     public AutoInputAction(Context pluginContext, Context phoneContext, SmsMsg smsMsg, SharedPreferences xsp) {
         super(pluginContext, phoneContext, smsMsg, xsp);

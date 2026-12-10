@@ -10,7 +10,7 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.linflame.xposedsmscode.core.prefs.PrefBridge;
-import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsParseWorker;
 
 /**
  * 电话进程这一侧的桥：接收短信 App 转发的验证码候选，
@@ -87,7 +87,7 @@ public final class MmsCodeBridge {
         new Thread(() -> {
             try {
                 SharedPreferences sp = PrefBridge.loadPreferences(phoneContext);
-                CodeWorker worker = new CodeWorker(pluginContext, phoneContext, safeSender, body,
+                SmsParseWorker worker = new SmsParseWorker(pluginContext, phoneContext, safeSender, body,
                         time > 0 ? time : System.currentTimeMillis(), workerSubId, workerSlot, sp);
                 worker.parse();
             } catch (Throwable t) {

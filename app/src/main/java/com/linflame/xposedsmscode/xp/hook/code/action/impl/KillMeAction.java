@@ -9,11 +9,11 @@ import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
-import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
+import com.linflame.xposedsmscode.xp.hook.code.action.RunnableAction;
 
 import android.content.SharedPreferences;
 
-public class KillMeAction extends CallableAction {
+public class KillMeAction extends RunnableAction {
 
     public KillMeAction(Context pluginContext, Context phoneContext, SmsMsg smsMsg, SharedPreferences xsp) {
         super(pluginContext, phoneContext, smsMsg, xsp);

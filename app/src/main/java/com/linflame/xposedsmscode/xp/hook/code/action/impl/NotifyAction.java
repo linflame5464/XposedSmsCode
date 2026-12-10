@@ -20,14 +20,14 @@ import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
-import com.linflame.xposedsmscode.xp.hook.code.action.CallableAction;
+import com.linflame.xposedsmscode.xp.hook.code.action.RunnableAction;
 
 import android.content.SharedPreferences;
 
 /**
  * 显示验证码通知
  */
-public class NotifyAction extends CallableAction {
+public class NotifyAction extends RunnableAction {
 
     public static final String NOTIFY_RETENTION_TIME = "notify_retention_time";
     public static final String NOTIFY_ID = "notify_id";

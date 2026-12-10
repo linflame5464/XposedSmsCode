@@ -24,7 +24,7 @@ import com.linflame.xposedsmscode.core.system.ModuleUtils;
 import com.linflame.xposedsmscode.core.util.NotificationUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
-import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsParseWorker;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
 import com.linflame.xposedsmscode.xp.hook.code.SmsRawTableCleaner;
@@ -576,7 +576,7 @@ public class ModernHookEntry extends XposedModule {
                 date, body.length(), values.keySet());
 
         Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
-        CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, address, body,
+        SmsParseWorker worker = new SmsParseWorker(pluginCtx, mPhoneContext, address, body,
                 date != null ? date : 0L, subId, simSlot, sp);
         ParseResult parseResult = worker.parse();
         boolean blocked = parseResult != null && parseResult.isBlockSms();
