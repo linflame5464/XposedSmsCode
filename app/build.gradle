@@ -20,7 +20,7 @@ def hookSignature = {
     def digest = java.security.MessageDigest.getInstance("SHA-256")
     fileTree(dir: "src/main/java", include: [
             "com/linflame/xposedsmscode/xp/**",
-            "com/linflame/xposedsmscode/common/utils/ModuleUtils.java"
+            "com/linflame/xposedsmscode/core/system/ModuleUtils.java"
     ]).files.sort { it.absolutePath }.each { f -> digest.update(f.bytes) }
     digest.digest().encodeHex().toString().substring(0, 12)
 }()
