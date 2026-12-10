@@ -138,6 +138,20 @@ internal fun Material3CodeRecordScaffold(
                     )
                 },
                 actions = {
+                    if (state.editing) {
+                        IconButton(
+                            onClick = actions.onToggleSelectAll,
+                            enabled = state.records.isNotEmpty(),
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.SelectAll,
+                                contentDescription = stringResource(
+                                    if (state.allSelected) R.string.record_action_deselect_all
+                                    else R.string.action_select_all
+                                ),
+                            )
+                        }
+                    }
                     Box {
                         IconButton(onClick = { overflowExpanded = true }) {
                             Icon(
@@ -150,24 +164,6 @@ internal fun Material3CodeRecordScaffold(
                             onDismissRequest = { overflowExpanded = false },
                         ) {
                             if (state.editing) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (state.allSelected) R.string.record_action_deselect_all
-                                                else R.string.action_select_all
-                                            )
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(MiuixIcons.SelectAll, contentDescription = null)
-                                    },
-                                    enabled = state.records.isNotEmpty(),
-                                    onClick = {
-                                        overflowExpanded = false
-                                        actions.onToggleSelectAll()
-                                    },
-                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.record_action_assign_card)) },
                                     leadingIcon = {
