@@ -2,6 +2,14 @@
 
 [中文](CHANGELOG.md)
 
+## 4.4
+
+- Added: detect and support third-party modules that persist the app as a system app
+- Fixed: thread leak in the phone process after long uptime
+- Fixed: exception-safe init, parsing timeout and pass-through on repeated failures
+- Fixed: hook signature not invalidating after module updates
+- Improved: modernized SMS pipeline, permission hooks and package layout
+
 ## 4.3
 
 - Fixed restored settings overwriting the device's own SIM settings
