@@ -1023,18 +1023,7 @@ public class ModernHookEntry extends XposedModule {
         }
 
         try {
-            final int sdkInt = Build.VERSION.SDK_INT;
-            if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                new com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHook34(classLoader).startHook();
-            } else if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
-                new com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHook33(classLoader).startHook();
-            } else if (sdkInt >= Build.VERSION_CODES.S) {
-                new com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHook31(classLoader).startHook();
-            } else if (sdkInt >= Build.VERSION_CODES.R) {
-                new com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHook30(classLoader).startHook();
-            } else {
-                new com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHook(classLoader).startHook();
-            }
+            com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHooks.start(classLoader);
             log(Log.INFO, TAG, "System server permissions granted successfully");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to hook system server permissions: " + t.getMessage());
