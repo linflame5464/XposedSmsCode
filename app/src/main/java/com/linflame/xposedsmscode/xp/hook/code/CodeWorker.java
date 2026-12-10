@@ -24,11 +24,15 @@ import com.linflame.xposedsmscode.xp.hook.code.action.impl.ToastAction;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.TimeUnit;
 
 import android.content.SharedPreferences;
 
 public class CodeWorker {
+
+    /** 解析超时（毫秒）：超时按未识别到验证码处理，绝不阻塞短信投递。 */
+    private static final long PARSE_TIMEOUT_MS = 3000L;
 
     private final Context mPhoneContext;
     private final Context mPluginContext;
@@ -115,7 +119,7 @@ public class CodeWorker {
 
         final SmsMsg smsMsg;
         try {
-            Bundle parseBundle = smsParseFuture.get();
+            Bundle parseBundle = smsParseFuture.get(PARSE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             if (parseBundle == null) {
                 // the SMS message doesn't contain verification code
                 return null;
@@ -127,6 +131,11 @@ public class CodeWorker {
             }
 
             smsMsg = parseBundle.getParcelable(SmsParseAction.SMS_MSG);
+        } catch (TimeoutException e) {
+            // fail-open：解析卡住时放行短信，避免因为模块处理慢而丢消息
+            smsParseFuture.cancel(true);
+            XLog.e("SmsParseAction timeout after " + PARSE_TIMEOUT_MS + "ms, deliver without blocking", e);
+            return null;
         } catch (Exception e) {
             XLog.e("Error occurs when get SmsParseAction call value", e);
             return null;

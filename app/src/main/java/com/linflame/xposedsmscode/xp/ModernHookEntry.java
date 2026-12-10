@@ -224,6 +224,11 @@ public class ModernHookEntry extends XposedModule {
                         if (Boolean.TRUE.equals(mInDispatch.get())) {
                             return chain.proceed();
                         }
+                        if (System.currentTimeMillis() < mFailOpenUntil) {
+                            XLog.w("SMS hook in fail-open window, delivering without processing");
+                            return chain.proceed();
+                        }
+                        boolean block = false;
                         try {
                             mInDispatch.set(Boolean.TRUE);
                             List<Object> args = chain.getArgs();
@@ -232,23 +237,29 @@ public class ModernHookEntry extends XposedModule {
                                 if (Telephony.Sms.Intents.SMS_DELIVER_ACTION.equals(intent.getAction())) {
                                     XLog.i("dispatchIntent hook: SMS_DELIVER entered");
                                     Object receiver = (finalReceiverIdx >= 0 && finalReceiverIdx < args.size()) ? args.get(finalReceiverIdx) : null;
-                                    boolean block;
-                                    try {
-                                        block = handleSmsDeliver(chain.getThisObject(), intent, receiver);
-                                    } catch (Throwable t) {
-                                        XLog.e("dispatchIntent hook failed (message still delivered)", t);
-                                        block = false;
-                                    }
-                                    if (block) {
-                                        log(Log.INFO, TAG, "SMS message blocked by XposedSmsCode");
-                                        return null;
-                                    }
+                                    block = handleSmsDeliver(chain.getThisObject(), intent, receiver);
                                 }
                             }
-                            return chain.proceed();
+                            mHookFailures.set(0);
+                        } catch (Throwable t) {
+                            // fail-open：任何 Hook 异常都不允许阻止短信投递
+                            XLog.e("dispatchIntent hook failed (message will be delivered)", t);
+                            if (mHookFailures.incrementAndGet() >= 3) {
+                                mFailOpenUntil = System.currentTimeMillis() + FAIL_OPEN_WINDOW_MS;
+                                XLog.e("SMS hook failed 3 times, fail-open for " + (FAIL_OPEN_WINDOW_MS / 60000) + " min");
+                            }
+                            block = false;
                         } finally {
                             mInDispatch.remove();
                         }
+                        if (block) {
+                            try {
+                                log(Log.INFO, TAG, "SMS message blocked by XposedSmsCode");
+                            } catch (Throwable ignored) {
+                            }
+                            return null;
+                        }
+                        return chain.proceed();
                     });
                     hookedDispatchCount++;
                 }
@@ -1021,6 +1032,11 @@ public class ModernHookEntry extends XposedModule {
     }
 
     private final java.util.concurrent.atomic.AtomicBoolean mSystemServerHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    /** 连续 Hook 异常次数与 fail-open 截止时间：异常过多时只放行、不处理。 */
+    private final java.util.concurrent.atomic.AtomicInteger mHookFailures = new java.util.concurrent.atomic.AtomicInteger(0);
+    private static final long FAIL_OPEN_WINDOW_MS = 10 * 60 * 1000L;
+    private static volatile long mFailOpenUntil = 0L;
 
     private void hookSystemServer(ClassLoader classLoader) {
         if (!mSystemServerHooked.compareAndSet(false, true)) {
