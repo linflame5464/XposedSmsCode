@@ -20,6 +20,7 @@ import com.linflame.xposedsmscode.xp.hook.code.action.impl.OperateSmsAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.RecordSmsAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.SmsParseAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.ToastAction;
+import com.linflame.xposedsmscode.xp.hook.sms.MessageSink;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -142,49 +143,7 @@ public class CodeWorker {
         }
 
 
-        // 复制到剪切板 Action
-        mUIHandler.post(new CopyToClipboardAction(mPluginContext, mPhoneContext, smsMsg, xsp));
-
-        // 显示Toast Action
-        mUIHandler.post(new ToastAction(mPluginContext, mPhoneContext, smsMsg, xsp));
-
-        // 自动输入 Action
-        if (XSPUtils.autoInputCodeEnabled(xsp)) {
-            AutoInputAction autoInputAction = new AutoInputAction(mPluginContext, mPhoneContext, smsMsg, xsp);
-            long autoInputDelay = Math.round(XSPUtils.getAutoInputCodeDelay(xsp) * 1000.0);
-            mScheduledExecutor.schedule(autoInputAction, autoInputDelay, TimeUnit.MILLISECONDS);
-        }
-
-        // 显示通知 Action
-        NotifyAction notifyAction = new NotifyAction(mPluginContext, mPhoneContext, smsMsg, xsp);
-        ScheduledFuture<Bundle> notificationFuture = mScheduledExecutor.schedule(notifyAction, 0, TimeUnit.MILLISECONDS);
-
-        // 记录验证码短信 Action
-        RecordSmsAction recordSmsAction = new RecordSmsAction(mPluginContext, mPhoneContext, smsMsg, xsp);
-        mScheduledExecutor.schedule(recordSmsAction, 0, TimeUnit.MILLISECONDS);
-
-        // 操作验证码短信（标记为已读 或者 删除） Action
-        OperateSmsAction operateSmsAction = new OperateSmsAction(mPluginContext, mPhoneContext, smsMsg, xsp);
-        mScheduledExecutor.schedule(operateSmsAction, 3000, TimeUnit.MILLISECONDS);
-
-        // 自杀 Action
-        KillMeAction action = new KillMeAction(mPluginContext, mPhoneContext, smsMsg, xsp);
-        mScheduledExecutor.schedule(action, 4000, TimeUnit.MILLISECONDS);
-
-        try {
-            // 清除通知
-            Bundle bundle = notificationFuture.get();
-            if (bundle != null && bundle.containsKey(NotifyAction.NOTIFY_RETENTION_TIME)) {
-                long delay = bundle.getLong(NotifyAction.NOTIFY_RETENTION_TIME, 0L);
-                int notificationId = bundle.getInt(NotifyAction.NOTIFY_ID, 0);
-                CancelNotifyAction cancelNotifyAction = new CancelNotifyAction(mPluginContext, mPhoneContext, smsMsg, xsp);
-                cancelNotifyAction.setNotificationId(notificationId);
-
-                mScheduledExecutor.schedule(cancelNotifyAction, delay, TimeUnit.MILLISECONDS);
-            }
-        } catch (Exception e) {
-            XLog.e("Error in notification future get()", e);
-        }
+        MessageSink.dispatch(mPluginContext, mPhoneContext, smsMsg, xsp, mScheduledExecutor, mUIHandler);
 
         return buildParseResult();
     }

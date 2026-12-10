@@ -28,6 +28,7 @@ import com.linflame.xposedsmscode.xp.hook.code.CodeWorker;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
 import com.linflame.xposedsmscode.xp.hook.code.SmsRawTableCleaner;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsPipeline;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -987,48 +988,25 @@ public class ModernHookEntry extends XposedModule {
 
             Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
             SharedPreferences sp = getModulePreferences();
-            try {
-                SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
-                SmsRawTableCleaner.purgeStaleRawRows(mPhoneContext);
-            } catch (Throwable t) {
-                XLog.e("Raw purge failed (continue parsing)", t);
-            }
+            boolean blocked = SmsPipeline.process(
+                    pluginCtx,
+                    mPhoneContext,
+                    intent,
+                    inboundSmsHandler,
+                    smsReceiver,
+                    sp,
+                    EVENT_BROADCAST_COMPLETE
+            );
 
-
-            com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
-            XLog.i("SMS_DELIVER received, parsing");
-            CodeWorker worker = new CodeWorker(pluginCtx, mPhoneContext, intent, sp);
-            ParseResult parseResult = worker.parse();
-            XLog.i("CodeWorker result: " + (parseResult == null ? "no code" : "code parsed"));
             if (mPhoneContext != null) {
                 sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
             }
-            if (parseResult != null && parseResult.isBlockSms()) {
-                deleteRawTableAndSendMessage(inboundSmsHandler, smsReceiver, intent);
-                XLog.i("SMS message blocked by XposedSmsCode (dispatchIntent)");
-                return true;
-            }
+            return blocked;
         } catch (Throwable t) {
-            XLog.e("Error in handleSmsDeliver", t);
+            // fail-open：短信处理链任何异常都放行
+            XLog.e("Error in handleSmsDeliver (message will be delivered)", t);
         }
         return false;
-    }
-
-    private void deleteRawTableAndSendMessage(Object inboundSmsHandler, Object smsReceiver, Intent intent) {
-        try {
-            int rows = SmsRawTableCleaner.purgeBlockedSms(mPhoneContext, smsReceiver, intent);
-            XLog.i("Blocked code SMS, %d row(s) purged from SMS database", rows);
-        } catch (Throwable e) {
-            XLog.e("Error when purging the blocked SMS", e);
-        }
-
-        try {
-            Method sendMessageMethod = inboundSmsHandler.getClass().getMethod("sendMessage", int.class);
-            sendMessageMethod.invoke(inboundSmsHandler, EVENT_BROADCAST_COMPLETE);
-            XLog.d("Sent EVENT_BROADCAST_COMPLETE");
-        } catch (Throwable t) {
-            XLog.e("Failed to send EVENT_BROADCAST_COMPLETE", t);
-        }
     }
 
     private final java.util.concurrent.atomic.AtomicBoolean mSystemServerHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
