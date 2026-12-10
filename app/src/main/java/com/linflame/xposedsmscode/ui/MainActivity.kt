@@ -45,6 +45,7 @@ import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.screen.automation.AutomationScreen
 import com.linflame.xposedsmscode.ui.screen.common.AppUpdateDialog
 import com.linflame.xposedsmscode.ui.screen.common.UpdateCheckResult
+import com.linflame.xposedsmscode.ui.screen.common.localizedReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.common.plainReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.data.DataScreen
 import com.linflame.xposedsmscode.ui.screen.notification.NotificationScreen
@@ -183,7 +184,7 @@ private fun MainScreen(
         if (hasUpdate) {
             startupUpdate = UpdateCheckResult(
                 latest.versionName,
-                plainReleaseNotes(latest.versionInfo),
+                plainReleaseNotes(localizedReleaseNotes(context, latest.versionInfo)),
                 true,
                 downloadUrl = latest.downloadUrl,
             )

@@ -50,6 +50,7 @@ import com.linflame.xposedsmscode.ui.compose.SelectionRow
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.screen.common.AppUpdateDialog
 import com.linflame.xposedsmscode.ui.screen.common.UpdateCheckResult
+import com.linflame.xposedsmscode.ui.screen.common.localizedReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.common.plainReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.theme.ThemeActivity
 import com.linflame.xposedsmscode.ui.theme.ThemePreferences
@@ -204,7 +205,7 @@ fun SettingsScreen(
                                             .compareTo(ApkVersion(latest.versionName, "")) < 0
                                         UpdateCheckResult(
                                             latest.versionName,
-                                            plainReleaseNotes(latest.versionInfo),
+                                            plainReleaseNotes(localizedReleaseNotes(context, latest.versionInfo)),
                                             hasUpdate,
                                             downloadUrl = latest.downloadUrl,
                                         )
