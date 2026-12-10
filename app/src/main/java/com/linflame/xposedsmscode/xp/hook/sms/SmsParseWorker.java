@@ -13,7 +13,6 @@ import com.linflame.xposedsmscode.core.prefs.PrefBridge;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
 
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -42,7 +41,6 @@ public final class SmsParseWorker {
     private final Integer mPartsSimSlot;
 
     private final Handler mUIHandler;
-    private final ScheduledExecutorService mScheduledExecutor;
 
     public SmsParseWorker(Context pluginContext, Context phoneContext, Intent smsIntent) {
         this(pluginContext, phoneContext, smsIntent,
@@ -65,7 +63,6 @@ public final class SmsParseWorker {
         mPartsSimSlot = null;
 
         mUIHandler = new Handler(Looper.getMainLooper());
-        mScheduledExecutor = Executors.newSingleThreadScheduledExecutor();
     }
 
     /**
@@ -88,7 +85,6 @@ public final class SmsParseWorker {
         mPartsSimSlot = simSlot;
 
         mUIHandler = new Handler(Looper.getMainLooper());
-        mScheduledExecutor = Executors.newSingleThreadScheduledExecutor();
     }
 
     public ParseResult parse() {
@@ -105,7 +101,7 @@ public final class SmsParseWorker {
             XLog.setLogLevel(BuildConfig.LOG_LEVEL);
         }
 
-        Future<SmsParser.Parsed> future = mScheduledExecutor.submit(
+        Future<SmsParser.Parsed> future = SmsExecutors.get().submit(
                 () -> mFromParts
                         ? SmsParser.parseParts(mPluginContext, mPhoneContext, mPartsSender,
                                 mPartsBody, mPartsTimestamp, mPartsSubId, mPartsSimSlot, xsp)
@@ -134,7 +130,7 @@ public final class SmsParseWorker {
         }
 
         MessageSink.dispatch(mPluginContext, mPhoneContext, parsed.msg, xsp,
-                mScheduledExecutor, mUIHandler);
+                SmsExecutors.get(), mUIHandler);
 
         return buildParseResult();
     }

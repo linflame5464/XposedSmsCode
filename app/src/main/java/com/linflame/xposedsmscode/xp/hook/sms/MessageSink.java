@@ -4,9 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
-import android.util.Log;
 
-import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
@@ -76,7 +74,7 @@ public final class MessageSink {
                                                    ScheduledExecutorService executor,
                                                    ScheduledFuture<?> notificationFuture) {
         try {
-            Bundle bundle = (Bundle) notificationFuture.get();
+            Bundle bundle = (Bundle) notificationFuture.get(10, TimeUnit.SECONDS);
             if (bundle != null && bundle.containsKey(NotifyAction.NOTIFY_RETENTION_TIME)) {
                 long delay = bundle.getLong(NotifyAction.NOTIFY_RETENTION_TIME, 0L);
                 int notificationId = bundle.getInt(NotifyAction.NOTIFY_ID, 0);

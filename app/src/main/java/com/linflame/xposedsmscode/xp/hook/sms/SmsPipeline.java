@@ -45,7 +45,7 @@ public final class SmsPipeline {
 
             SmsParseWorker worker = new SmsParseWorker(pluginContext, phoneContext, intent, sp);
             ParseResult parseResult = worker.parse();
-            XLog.i("CodeWorker result: " + (parseResult == null ? "no code" : "code parsed"));
+            XLog.i("SmsParseWorker result: " + (parseResult == null ? "no code" : "code parsed"));
 
             if (parseResult != null && parseResult.isBlockSms()) {
                 deleteRawTableAndSendMessage(phoneContext, inboundSmsHandler, receiver, intent,
