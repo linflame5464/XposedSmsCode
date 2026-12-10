@@ -211,6 +211,9 @@ dependencies {
     // Retrofit RxJava Adapter
     implementation "com.squareup.retrofit2:adapter-rxjava2:$retrofitVersion"
 
+    // Unit tests
+    testImplementation "junit:junit:4.13.2"
+
 }
 
 tasks.withType(JavaCompile).configureEach {

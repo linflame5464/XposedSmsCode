@@ -46,12 +46,7 @@ public class SmsCodeUtils {
      * 解析文本内容中的验证码关键字，如果有则返回第一个匹配到的关键字，否则返回 空字符串
      */
     private static String parseKeyword(String keywordsRegex, String content) {
-        Pattern pattern = Pattern.compile(keywordsRegex);
-        Matcher matcher = pattern.matcher(content);
-        if (matcher.find()) {
-            return matcher.group();
-        }
-        return "";
+        return CodeExtractor.parseKeyword(keywordsRegex, content);
     }
 
     private static String loadCodeKeywordsBySP(Context context) {
@@ -86,26 +81,7 @@ public class SmsCodeUtils {
      * 或类似描述。仅在正文明确是验证码场景时做一次兜底提取。
      */
     private static String parseVerificationFallback(String content) {
-        if (TextUtils.isEmpty(content)) return "";
-        String lower = content.toLowerCase(java.util.Locale.ROOT);
-        if (!(lower.contains("verification")
-                || lower.contains("verify")
-                || lower.contains("passcode")
-                || lower.contains("one-time")
-                || lower.contains("otp")
-                || lower.contains("验证")
-                || lower.contains("校验"))) {
-            return "";
-        }
-        Pattern pattern = Pattern.compile("(?<![0-9A-Za-z])[0-9]{4,8}(?![0-9A-Za-z])");
-        Matcher matcher = pattern.matcher(content);
-        List<String> candidates = new ArrayList<>();
-        while (matcher.find()) candidates.add(matcher.group());
-        if (candidates.isEmpty()) return "";
-        for (String candidate : candidates) {
-            if (candidate.length() == 6) return candidate;
-        }
-        return candidates.get(0);
+        return CodeExtractor.fallback(content);
     }
 
     /**
