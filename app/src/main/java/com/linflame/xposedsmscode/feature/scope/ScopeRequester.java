@@ -6,7 +6,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 
 import java.util.ArrayList;
 import java.util.Arrays;

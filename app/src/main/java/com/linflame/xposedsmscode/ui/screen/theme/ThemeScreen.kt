@@ -95,7 +95,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold

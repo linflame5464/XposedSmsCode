@@ -2,7 +2,7 @@ package com.linflame.xposedsmscode.core.sim
 
 import android.content.Context
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 
 object SimSlotUtils {

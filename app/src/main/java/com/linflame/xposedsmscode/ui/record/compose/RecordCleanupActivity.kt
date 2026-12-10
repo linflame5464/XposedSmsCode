@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.feature.record.RecordCleaner
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup

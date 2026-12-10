@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 
 import com.linflame.xposedsmscode.BuildConfig;
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.core.util.AppIconRuleStore;
 import com.linflame.xposedsmscode.core.sms.SmsCodeUtils;
 import com.linflame.xposedsmscode.core.sms.SmsMessageUtils;

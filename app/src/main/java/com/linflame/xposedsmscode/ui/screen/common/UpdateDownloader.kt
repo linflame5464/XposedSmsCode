@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Environment
 import android.widget.Toast
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 
 /** 把更新 APK 直接下载到系统 Download 目录，完成后交给安装器。 */
 object UpdateDownloader {

@@ -7,7 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 
 import java.util.Map;
 

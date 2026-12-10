@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.core.sim.SimCardDataBinder
 import com.linflame.xposedsmscode.core.sim.SimCardReader

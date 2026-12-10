@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.core.os.LocaleListCompat
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion
 import com.linflame.xposedsmscode.data.http.ApiConst
 import com.linflame.xposedsmscode.data.repository.DataRepository

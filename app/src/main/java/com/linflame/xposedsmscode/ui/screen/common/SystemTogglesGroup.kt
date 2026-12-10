@@ -18,7 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.prefs.PreferenceRules
 import com.linflame.xposedsmscode.core.system.SystemAppModule
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry

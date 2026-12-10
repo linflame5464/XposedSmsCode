@@ -19,7 +19,7 @@ import androidx.annotation.NonNull;
 
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
-import com.linflame.xposedsmscode.common.constant.NotificationConst;
+import com.linflame.xposedsmscode.core.constant.NotificationConst;
 import com.linflame.xposedsmscode.core.system.ModuleUtils;
 import com.linflame.xposedsmscode.core.util.NotificationUtils;
 import com.linflame.xposedsmscode.core.log.XLog;

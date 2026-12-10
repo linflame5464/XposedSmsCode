@@ -27,7 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.sms.SmsCodeUtils
 import com.linflame.xposedsmscode.data.http.ApiConst
 import com.linflame.xposedsmscode.ui.compose.SelectionRow

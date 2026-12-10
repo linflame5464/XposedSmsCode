@@ -1,4 +1,4 @@
-package com.linflame.xposedsmscode.common.constant;
+package com.linflame.xposedsmscode.core.constant;
 
 import com.linflame.xposedsmscode.BuildConfig;
 

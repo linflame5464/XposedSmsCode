@@ -6,7 +6,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
 
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.data.db.DBManager;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 

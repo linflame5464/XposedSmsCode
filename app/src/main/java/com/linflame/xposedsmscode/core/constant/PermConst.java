@@ -1,4 +1,4 @@
-package com.linflame.xposedsmscode.common.constant;
+package com.linflame.xposedsmscode.core.constant;
 
 import android.Manifest;
 import android.os.Build;

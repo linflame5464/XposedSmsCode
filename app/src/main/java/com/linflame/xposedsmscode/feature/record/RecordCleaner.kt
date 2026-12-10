@@ -1,7 +1,7 @@
 package com.linflame.xposedsmscode.feature.record
 
 import android.content.Context
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.data.db.DBManager
 
 object RecordCleaner {

@@ -37,7 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.ui.component.FloatingBottomBar
 import com.linflame.xposedsmscode.ui.component.FloatingBottomBarItem
 import com.linflame.xposedsmscode.ui.component.LocalFloatingBottomBarTabWidthPx

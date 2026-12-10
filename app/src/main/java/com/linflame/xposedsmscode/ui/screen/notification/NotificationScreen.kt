@@ -33,7 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.core.prefs.PreferenceRules
 import com.linflame.xposedsmscode.ui.component.bottombar.LocalMainPagerState

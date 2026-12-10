@@ -15,7 +15,7 @@ import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
-import static com.linflame.xposedsmscode.common.constant.PermConst.PACKAGE_PERMISSIONS;
+import static com.linflame.xposedsmscode.core.constant.PermConst.PACKAGE_PERMISSIONS;
 
 /**
  * 各 Android 版本授予安装权限的 hook，合并到同一个文件，按 SDK 选择实现。

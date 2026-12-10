@@ -165,7 +165,7 @@ fun CodeRecordScreen(
     var draftIconPackage by remember { mutableStateOf<String?>(null) }
     var draftSimSlot by remember { mutableStateOf<Int?>(null) }
     val prefs = remember {
-        context.getSharedPreferences(com.linflame.xposedsmscode.common.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(com.linflame.xposedsmscode.core.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE)
     }
     val preferenceRevision = rememberPreferenceRevision(prefs)
 

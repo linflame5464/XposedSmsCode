@@ -2,7 +2,7 @@ package com.linflame.xposedsmscode.feature.backup
 
 import android.content.Context
 import android.net.Uri
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.util.AppIconRuleStore
 import org.json.JSONArray
 import org.json.JSONObject

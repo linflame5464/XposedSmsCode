@@ -3,7 +3,7 @@ package com.linflame.xposedsmscode.feature.backup
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.log.XLog
 import java.util.concurrent.Executors
 

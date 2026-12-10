@@ -7,7 +7,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 
 import com.linflame.xposedsmscode.BuildConfig;
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 
 public class PrefBridge {

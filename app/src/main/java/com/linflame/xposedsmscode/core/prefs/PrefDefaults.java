@@ -2,7 +2,7 @@ package com.linflame.xposedsmscode.core.prefs;
 
 import android.os.Bundle;
 
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 
 /** Shared defaults for the Compose UI, provider and hooked processes. */
 public final class PrefDefaults {

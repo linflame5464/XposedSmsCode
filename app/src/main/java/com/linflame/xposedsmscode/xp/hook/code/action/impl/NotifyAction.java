@@ -14,7 +14,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 import com.linflame.xposedsmscode.R;
-import com.linflame.xposedsmscode.common.constant.NotificationConst;
+import com.linflame.xposedsmscode.core.constant.NotificationConst;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.DBProvider;

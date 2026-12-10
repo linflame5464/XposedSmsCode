@@ -5,7 +5,7 @@ import com.linflame.xposedsmscode.core.log.XLog
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.linflame.xposedsmscode.BuildConfig
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import java.io.File
 import java.util.concurrent.TimeUnit
 

@@ -8,7 +8,7 @@ import android.os.Bundle;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.google.android.material.color.DynamicColors;
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.core.util.NotificationUtils;
 import com.linflame.xposedsmscode.core.prefs.PrefDefaults;
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;

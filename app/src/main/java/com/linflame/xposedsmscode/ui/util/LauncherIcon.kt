@@ -3,7 +3,7 @@ package com.linflame.xposedsmscode.ui.util
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import com.linflame.xposedsmscode.common.constant.PrefConst
+import com.linflame.xposedsmscode.core.constant.PrefConst
 
 /** 启用 / 禁用桌面图标别名（HomeActivityAlias）。 */
 fun setLauncherIconVisible(context: Context, visible: Boolean) {

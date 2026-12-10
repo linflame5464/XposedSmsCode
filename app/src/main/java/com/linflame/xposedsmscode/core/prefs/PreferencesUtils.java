@@ -3,7 +3,7 @@ package com.linflame.xposedsmscode.core.prefs;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 
 
 /**

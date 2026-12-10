@@ -13,7 +13,7 @@ import android.net.Uri;
 import android.text.TextUtils;
 
 import com.linflame.xposedsmscode.BuildConfig;
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRule;
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRuleDao;

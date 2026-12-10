@@ -1,7 +1,7 @@
 package com.linflame.xposedsmscode.core.prefs;
 
 import android.content.Context;
-import com.linflame.xposedsmscode.common.constant.PrefConst;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 
 public final class SPUtils {
     private SPUtils() {}

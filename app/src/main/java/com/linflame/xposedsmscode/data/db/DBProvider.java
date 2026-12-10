@@ -169,7 +169,7 @@ public class DBProvider extends ContentProvider {
             if (ctx != null) {
                 recordActivation();
                 android.content.SharedPreferences pref =
-                        ctx.getSharedPreferences(com.linflame.xposedsmscode.common.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE);
+                        ctx.getSharedPreferences(com.linflame.xposedsmscode.core.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE);
                 // Shared defaults are supplied by PrefDefaults.
                 Bundle res = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
 
