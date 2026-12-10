@@ -122,9 +122,13 @@ public class ModernHookEntry extends XposedModule {
                     if ("callApplicationOnCreate".equals(m.getName()) && m.getParameterTypes().length == 1) {
                         hook(m).intercept(chain -> {
                             Object result = chain.proceed();
-                            List<Object> args = chain.getArgs();
-                            if (args.size() > 0 && args.get(0) instanceof Context) {
-                                initPhoneContext((Context) args.get(0));
+                            try {
+                                List<Object> args = chain.getArgs();
+                                if (args.size() > 0 && args.get(0) instanceof Context) {
+                                    initPhoneContext((Context) args.get(0));
+                                }
+                            } catch (Throwable t) {
+                                log(Log.WARN, TAG, "initPhoneContext (Instrumentation) failed: " + t.getMessage());
                             }
                             return result;
                         });
@@ -142,8 +146,12 @@ public class ModernHookEntry extends XposedModule {
                 Method onCreateMethod = appClass.getDeclaredMethod("onCreate");
                 hook(onCreateMethod).intercept(chain -> {
                     Object result = chain.proceed();
-                    if (chain.getThisObject() instanceof Context) {
-                        initPhoneContext((Context) chain.getThisObject());
+                    try {
+                        if (chain.getThisObject() instanceof Context) {
+                            initPhoneContext((Context) chain.getThisObject());
+                        }
+                    } catch (Throwable t) {
+                        log(Log.WARN, TAG, "initPhoneContext (Application) failed: " + t.getMessage());
                     }
                     return result;
                 });
@@ -159,8 +167,12 @@ public class ModernHookEntry extends XposedModule {
                     if ("onCreate".equals(m.getName()) && m.getParameterTypes().length == 0) {
                         hook(m).intercept(chain -> {
                             Object result = chain.proceed();
-                            if (chain.getThisObject() instanceof Context) {
-                                initPhoneContext((Context) chain.getThisObject());
+                            try {
+                                if (chain.getThisObject() instanceof Context) {
+                                    initPhoneContext((Context) chain.getThisObject());
+                                }
+                            } catch (Throwable t) {
+                                log(Log.WARN, TAG, "initPhoneContext (PhoneApp) failed: " + t.getMessage());
                             }
                             return result;
                         });
@@ -177,12 +189,17 @@ public class ModernHookEntry extends XposedModule {
             for (Constructor<?> ctor : constructors) {
                 hook(ctor).intercept(chain -> {
                     Object result = chain.proceed();
-                    List<Object> args = chain.getArgs();
-                    for (Object arg : args) {
-                        if (arg instanceof Context) {
-                            initPhoneContext((Context) arg);
-                            break;
+                    try {
+                        List<Object> args = chain.getArgs();
+                        for (Object arg : args) {
+                            if (arg instanceof Context) {
+                                initPhoneContext((Context) arg);
+                                break;
+                            }
                         }
+                    } catch (Throwable t) {
+                        // 绝不能让 Hook 里的异常穿透到 InboundSmsHandler 的构造流程
+                        log(Log.WARN, TAG, "initPhoneContext (InboundSmsHandler) failed: " + t.getMessage());
                     }
                     return result;
                 });
@@ -213,8 +230,15 @@ public class ModernHookEntry extends XposedModule {
                             if (args.size() > 0 && args.get(0) instanceof Intent) {
                                 Intent intent = (Intent) args.get(0);
                                 if (Telephony.Sms.Intents.SMS_DELIVER_ACTION.equals(intent.getAction())) {
+                                    XLog.i("dispatchIntent hook: SMS_DELIVER entered");
                                     Object receiver = (finalReceiverIdx >= 0 && finalReceiverIdx < args.size()) ? args.get(finalReceiverIdx) : null;
-                                    boolean block = handleSmsDeliver(chain.getThisObject(), intent, receiver);
+                                    boolean block;
+                                    try {
+                                        block = handleSmsDeliver(chain.getThisObject(), intent, receiver);
+                                    } catch (Throwable t) {
+                                        XLog.e("dispatchIntent hook failed (message still delivered)", t);
+                                        block = false;
+                                    }
                                     if (block) {
                                         log(Log.INFO, TAG, "SMS message blocked by XposedSmsCode");
                                         return null;
@@ -952,8 +976,12 @@ public class ModernHookEntry extends XposedModule {
 
             Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
             SharedPreferences sp = getModulePreferences();
-            SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
-            SmsRawTableCleaner.purgeStaleRawRows(mPhoneContext);
+            try {
+                SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
+                SmsRawTableCleaner.purgeStaleRawRows(mPhoneContext);
+            } catch (Throwable t) {
+                XLog.e("Raw purge failed (continue parsing)", t);
+            }
 
 
             com.linflame.xposedsmscode.common.utils.SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
