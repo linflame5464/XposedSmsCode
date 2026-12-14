@@ -92,6 +92,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
@@ -296,13 +297,43 @@ private fun ThemeScreenMaterial(state: ThemeUiState, actions: ThemeActions) {
             verticalArrangement = Arrangement.spacedBy(13.dp),
         ) {
             item {
-                ThemePreviewCardMaterial(
-                    keyColor = keyColor,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    paletteStyle = colorStyle,
-                    colorSpec = colorSpec,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        ThemePreviewCardMaterial(
+                            keyColor = keyColor,
+                            isDark = false,
+                            isAmoled = false,
+                            paletteStyle = colorStyle,
+                            colorSpec = colorSpec,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_theme_mode_light),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariantActions,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        ThemePreviewCardMaterial(
+                            keyColor = keyColor,
+                            isDark = true,
+                            isAmoled = isAmoled,
+                            paletteStyle = colorStyle,
+                            colorSpec = colorSpec,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_theme_mode_dark),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariantActions,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
 
             item {
@@ -506,15 +537,47 @@ private fun ThemeScreenMiuix(state: ThemeUiState, actions: ThemeActions) {
             ) {
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
-                    ThemePreviewCardMiuix(
-                        keyColor = keyColor,
-                        isDark = isDark,
-                        miuixMonet = state.monet,
-                        enableFloatingBottomBar = state.floating,
-                        enableFloatingBottomBarBlur = state.glass,
-                        paletteStyle = colorStyle,
-                        colorSpec = colorSpec,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            ThemePreviewCardMiuix(
+                                keyColor = keyColor,
+                                isDark = false,
+                                miuixMonet = state.monet,
+                                enableFloatingBottomBar = state.floating,
+                                enableFloatingBottomBarBlur = state.glass,
+                                paletteStyle = colorStyle,
+                                colorSpec = colorSpec,
+                            )
+                            MiuixText(
+                                text = stringResource(R.string.settings_theme_mode_light),
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 12.sp,
+                                color = colorScheme.onSurfaceVariantActions,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            ThemePreviewCardMiuix(
+                                keyColor = keyColor,
+                                isDark = true,
+                                miuixMonet = state.monet,
+                                enableFloatingBottomBar = state.floating,
+                                enableFloatingBottomBarBlur = state.glass,
+                                paletteStyle = colorStyle,
+                                colorSpec = colorSpec,
+                            )
+                            MiuixText(
+                                text = stringResource(R.string.settings_theme_mode_dark),
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 12.sp,
+                                color = colorScheme.onSurfaceVariantActions,
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(48.dp))
                     TabRow(
                         tabs = listOf(
@@ -843,6 +906,7 @@ private fun ThemePreviewCardMaterial(
     isAmoled: Boolean = false,
     paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
     colorSpec: ColorSpec.SpecVersion = ColorSpec.SpecVersion.SPEC_2025,
+    modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
     val screenRatio = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.toFloat()
@@ -855,10 +919,10 @@ private fun ThemePreviewCardMaterial(
         colorSpec = colorSpec,
     )
 
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.4f)
+                .fillMaxWidth(0.92f)
                 .aspectRatio(screenRatio),
             color = colorScheme.surfaceContainer,
             shape = RoundedCornerShape(20.dp),
@@ -1039,11 +1103,19 @@ private fun ThemePreviewCardMiuix(
     enableFloatingBottomBarBlur: Boolean,
     paletteStyle: PaletteStyle,
     colorSpec: ColorSpec.SpecVersion,
+    modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
     val screenRatio = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.toFloat()
 
-    val seedColor = if (keyColor == 0) colorScheme.primary else Color(keyColor)
+    // 预览必须按目标明暗独立取色：Monet 开启用强调色/壁纸，关闭时用固定默认蓝
+    // （与主题实际取色规则一致），不能直接用当前页面的 colorScheme，否则深色预览会被
+    // 当前浅色主题同化。
+    val seedColor = when {
+        !miuixMonet -> Color(0xFF406EFF)
+        keyColor != 0 -> Color(keyColor)
+        else -> colorScheme.primary
+    }
     val effectiveStyle = if (keyColor == 0) PaletteStyle.TonalSpot else paletteStyle
     val effectiveSpec = if (keyColor == 0) ColorSpec.SpecVersion.Default else colorSpec
     val dynamicCs = rememberDynamicColorScheme(
@@ -1053,24 +1125,24 @@ private fun ThemePreviewCardMiuix(
         specVersion = effectiveSpec,
     )
 
-    val bgColor = if (miuixMonet) dynamicCs.background else colorScheme.surface
-    val textColor = if (miuixMonet) dynamicCs.onSurface else colorScheme.onBackground
-    val accentCardColor = if (miuixMonet) dynamicCs.secondaryContainer else colorScheme.primaryContainer
-    val cardColor = if (miuixMonet) dynamicCs.surfaceContainerHighest else colorScheme.surfaceVariant
-    val navBarColor = if (miuixMonet) dynamicCs.surfaceContainer else colorScheme.surface
-    val iconColor = if (miuixMonet) dynamicCs.primary else colorScheme.primary
-    val navSelectedColor = colorScheme.onSurfaceContainer
-    val navUnselectedColor = colorScheme.onSurfaceContainer.copy(alpha = 0.5f)
+    val bgColor = dynamicCs.background
+    val textColor = dynamicCs.onSurface
+    val accentCardColor = dynamicCs.secondaryContainer
+    val cardColor = dynamicCs.surfaceContainerHighest
+    val navBarColor = dynamicCs.surfaceContainer
+    val iconColor = dynamicCs.primary
+    val navSelectedColor = dynamicCs.onSurface
+    val navUnselectedColor = dynamicCs.onSurface.copy(alpha = 0.5f)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.4f)
+                .fillMaxWidth(0.92f)
                 .aspectRatio(screenRatio)
                 .clip(RoundedCornerShape(20.dp))
                 .background(bgColor)
