@@ -113,6 +113,7 @@ import com.linflame.xposedsmscode.ui.theme.ColorMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
 import com.linflame.xposedsmscode.ui.theme.ThemePreferences
 import com.linflame.xposedsmscode.ui.theme.keyColorOptions
+import com.linflame.xposedsmscode.ui.theme.effectiveFor
 import com.linflame.xposedsmscode.ui.theme.rememberKernelSUColorScheme
 import com.linflame.xposedsmscode.ui.util.BlurredBar
 import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
@@ -135,6 +136,12 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -1108,31 +1115,51 @@ private fun ThemePreviewCardMiuix(
     val configuration = LocalConfiguration.current
     val screenRatio = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.toFloat()
 
-    // 预览必须按目标明暗独立取色：Monet 开启用强调色/壁纸，关闭时用固定默认蓝
-    // （与主题实际取色规则一致），不能直接用当前页面的 colorScheme，否则深色预览会被
-    // 当前浅色主题同化。
-    val seedColor = when {
-        !miuixMonet -> Color(0xFF406EFF)
-        keyColor != 0 -> Color(keyColor)
-        else -> colorScheme.primary
-    }
+    // 预览用与真实主题相同的 Miuix ThemeController 计算配色：
+    // Monet 开 → 强调色（未设置则壁纸），Monet 关 → Miuix 默认的白蓝 / 灰蓝；
+    // 每张预览按自己的 isDark 独立计算，避免被当前页面主题同化。
+    val context = LocalContext.current
     val effectiveStyle = if (keyColor == 0) PaletteStyle.TonalSpot else paletteStyle
     val effectiveSpec = if (keyColor == 0) ColorSpec.SpecVersion.Default else colorSpec
-    val dynamicCs = rememberDynamicColorScheme(
-        seedColor = seedColor,
+    val previewPaletteStyle = try {
+        ThemePaletteStyle.valueOf(effectiveStyle.name)
+    } catch (_: Exception) {
+        ThemePaletteStyle.TonalSpot
+    }
+    val previewColorSpec =
+        if (effectiveSpec.effectiveFor(effectiveStyle) == ColorSpec.SpecVersion.SPEC_2025) {
+            ThemeColorSpec.Spec2025
+        } else {
+            ThemeColorSpec.Spec2021
+        }
+    val previewKeyColor: Color? = when {
+        !miuixMonet -> null
+        keyColor != 0 -> Color(keyColor)
+        else ->
+            if (isDark) dynamicDarkColorScheme(context).primary
+            else dynamicLightColorScheme(context).primary
+    }
+    val previewController = ThemeController(
+        colorSchemeMode = if (miuixMonet) {
+            if (isDark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
+        } else {
+            if (isDark) ColorSchemeMode.Dark else ColorSchemeMode.Light
+        },
+        keyColor = previewKeyColor,
         isDark = isDark,
-        style = effectiveStyle,
-        specVersion = effectiveSpec,
+        paletteStyle = previewPaletteStyle,
+        colorSpec = previewColorSpec,
     )
+    val ps = previewController.currentColors()
 
-    val bgColor = dynamicCs.background
-    val textColor = dynamicCs.onSurface
-    val accentCardColor = dynamicCs.secondaryContainer
-    val cardColor = dynamicCs.surfaceContainerHighest
-    val navBarColor = dynamicCs.surfaceContainer
-    val iconColor = dynamicCs.primary
-    val navSelectedColor = dynamicCs.onSurface
-    val navUnselectedColor = dynamicCs.onSurface.copy(alpha = 0.5f)
+    val bgColor = ps.background
+    val textColor = ps.onSurface
+    val accentCardColor = ps.secondaryContainer
+    val cardColor = ps.surfaceContainerHighest
+    val navBarColor = ps.surfaceContainer
+    val iconColor = ps.primary
+    val navSelectedColor = ps.onSurfaceContainer
+    val navUnselectedColor = ps.onSurfaceContainer.copy(alpha = 0.5f)
 
     Box(
         modifier = modifier
@@ -1146,7 +1173,7 @@ private fun ThemePreviewCardMiuix(
                 .aspectRatio(screenRatio)
                 .clip(RoundedCornerShape(20.dp))
                 .background(bgColor)
-                .border(1.dp, colorScheme.outline, RoundedCornerShape(20.dp)),
+                .border(1.dp, ps.outline, RoundedCornerShape(20.dp)),
         ) {
             Column {
                 Row(
