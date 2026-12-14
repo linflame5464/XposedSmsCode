@@ -109,12 +109,14 @@ import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
 import com.linflame.xposedsmscode.ui.component.material.expressiveTopAppBarColors
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.component.miuix.ScaleDialog
+import com.linflame.xposedsmscode.ui.theme.AppSettings
 import com.linflame.xposedsmscode.ui.theme.ColorMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
 import com.linflame.xposedsmscode.ui.theme.ThemePreferences
 import com.linflame.xposedsmscode.ui.theme.keyColorOptions
 import com.linflame.xposedsmscode.ui.theme.effectiveFor
 import com.linflame.xposedsmscode.ui.theme.rememberKernelSUColorScheme
+import com.linflame.xposedsmscode.ui.theme.rememberMiuixThemeController
 import com.linflame.xposedsmscode.ui.util.BlurredBar
 import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
 import com.materialkolor.PaletteStyle
@@ -136,12 +138,6 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.ThemeColorSpec
-import top.yukonga.miuix.kmp.theme.ThemeController
-import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -1115,41 +1111,20 @@ private fun ThemePreviewCardMiuix(
     val configuration = LocalConfiguration.current
     val screenRatio = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.toFloat()
 
-    // 预览用与真实主题相同的 Miuix ThemeController 计算配色：
-    // Monet 开 → 强调色（未设置则壁纸），Monet 关 → Miuix 默认的白蓝 / 灰蓝；
-    // 每张预览按自己的 isDark 独立计算，避免被当前页面主题同化。
-    val context = LocalContext.current
-    val effectiveStyle = if (keyColor == 0) PaletteStyle.TonalSpot else paletteStyle
-    val effectiveSpec = if (keyColor == 0) ColorSpec.SpecVersion.Default else colorSpec
-    val previewPaletteStyle = try {
-        ThemePaletteStyle.valueOf(effectiveStyle.name)
-    } catch (_: Exception) {
-        ThemePaletteStyle.TonalSpot
-    }
-    val previewColorSpec =
-        if (effectiveSpec.effectiveFor(effectiveStyle) == ColorSpec.SpecVersion.SPEC_2025) {
-            ThemeColorSpec.Spec2025
-        } else {
-            ThemeColorSpec.Spec2021
-        }
-    val previewKeyColor: Color? = when {
-        !miuixMonet -> null
-        keyColor != 0 -> Color(keyColor)
-        else ->
-            if (isDark) dynamicDarkColorScheme(context).primary
-            else dynamicLightColorScheme(context).primary
-    }
-    val previewController = ThemeController(
-        colorSchemeMode = if (miuixMonet) {
-            if (isDark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
-        } else {
-            if (isDark) ColorSchemeMode.Dark else ColorSchemeMode.Light
+    // 与真实主题完全相同的构造：同一套 AppSettings + rememberMiuixThemeController，
+    // 预览只是把 colorMode 换成目标明暗，开不开 Monet 都走同一份渲染逻辑。
+    val previewSettings = AppSettings(
+        colorMode = when {
+            miuixMonet && isDark -> ColorMode.MONET_DARK
+            miuixMonet -> ColorMode.MONET_LIGHT
+            isDark -> ColorMode.DARK
+            else -> ColorMode.LIGHT
         },
-        keyColor = previewKeyColor,
-        isDark = isDark,
-        paletteStyle = previewPaletteStyle,
-        colorSpec = previewColorSpec,
+        keyColor = keyColor,
+        paletteStyle = paletteStyle,
+        colorSpec = colorSpec,
     )
+    val previewController = rememberMiuixThemeController(previewSettings, isDark)
     val ps = previewController.currentColors()
 
     val bgColor = ps.background

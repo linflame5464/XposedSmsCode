@@ -32,41 +32,7 @@ fun MiuixKernelSUTheme(
     val colorStyle = appSettings.paletteStyle
     val colorSpec = appSettings.colorSpec
 
-    val miuixPaletteStyle = try {
-        ThemePaletteStyle.valueOf(colorStyle.name)
-    } catch (_: Exception) {
-        ThemePaletteStyle.TonalSpot
-    }
-
-    val miuixColorSpec = if (colorSpec.effectiveFor(colorStyle) == ColorSpec.SpecVersion.SPEC_2025) {
-        ThemeColorSpec.Spec2025
-    } else {
-        ThemeColorSpec.Spec2021
-    }
-
-    val resolvedKeyColor: Color? = when {
-        appSettings.keyColor != 0 -> Color(appSettings.keyColor)
-        appSettings.colorMode.isMonet ->
-            if (darkTheme) dynamicDarkColorScheme(context).primary
-            else dynamicLightColorScheme(context).primary
-
-        else -> null
-    }
-
-    val controller = ThemeController(
-        when (appSettings.colorMode) {
-            ColorMode.SYSTEM -> ColorSchemeMode.System
-            ColorMode.LIGHT -> ColorSchemeMode.Light
-            ColorMode.DARK -> ColorSchemeMode.Dark
-            ColorMode.MONET_SYSTEM -> ColorSchemeMode.MonetSystem
-            ColorMode.MONET_LIGHT -> ColorSchemeMode.MonetLight
-            ColorMode.MONET_DARK, ColorMode.DARK_AMOLED -> ColorSchemeMode.MonetDark
-        },
-        keyColor = resolvedKeyColor,
-        isDark = darkTheme,
-        paletteStyle = miuixPaletteStyle,
-        colorSpec = miuixColorSpec,
-    )
+    val controller = rememberMiuixThemeController(appSettings, darkTheme)
 
     MiuixTheme(
         controller = controller,
@@ -140,4 +106,47 @@ fun MiuixKernelSUTheme(
             }
         }
     )
+}
+
+
+/** 与主题渲染完全相同的控制器逻辑；预览、真实界面共用。 */
+@Composable
+fun rememberMiuixThemeController(appSettings: AppSettings, darkTheme: Boolean): ThemeController {
+    val context = LocalContext.current
+    val colorStyle = appSettings.paletteStyle
+    val colorSpec = appSettings.colorSpec
+    val miuixPaletteStyle = try {
+        ThemePaletteStyle.valueOf(colorStyle.name)
+    } catch (_: Exception) {
+        ThemePaletteStyle.TonalSpot
+    }
+    val miuixColorSpec = if (colorSpec.effectiveFor(colorStyle) == ColorSpec.SpecVersion.SPEC_2025) {
+        ThemeColorSpec.Spec2025
+    } else {
+        ThemeColorSpec.Spec2021
+    }
+    val resolvedKeyColor: Color? = when {
+        appSettings.keyColor != 0 -> Color(appSettings.keyColor)
+        appSettings.colorMode.isMonet ->
+            if (darkTheme) dynamicDarkColorScheme(context).primary
+            else dynamicLightColorScheme(context).primary
+
+        else -> null
+    }
+    return androidx.compose.runtime.remember(appSettings, darkTheme, resolvedKeyColor) {
+        ThemeController(
+            when (appSettings.colorMode) {
+                ColorMode.SYSTEM -> ColorSchemeMode.System
+                ColorMode.LIGHT -> ColorSchemeMode.Light
+                ColorMode.DARK -> ColorSchemeMode.Dark
+                ColorMode.MONET_SYSTEM -> ColorSchemeMode.MonetSystem
+                ColorMode.MONET_LIGHT -> ColorSchemeMode.MonetLight
+                ColorMode.MONET_DARK, ColorMode.DARK_AMOLED -> ColorSchemeMode.MonetDark
+            },
+            keyColor = resolvedKeyColor,
+            isDark = darkTheme,
+            paletteStyle = miuixPaletteStyle,
+            colorSpec = miuixColorSpec,
+        )
+    }
 }
