@@ -17,8 +17,9 @@ class WebDavSyncReceiver : BroadcastReceiver() {
         val pending = goAsync()
         executor.execute {
             try {
-                if (WebDavSync.hasConfig(context)) {
-                    val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+                val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+                // An alarm may already have been delivered when the user disabled sync.
+                if (prefs.getBoolean(PrefConst.KEY_WEBDAV_SCHEDULE, false) && WebDavSync.hasConfig(context)) {
                     val scope = BackupScope.fromValue(
                         prefs.getString(PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE, null)
                     )
@@ -46,11 +47,13 @@ class WebDavSyncReceiver : BroadcastReceiver() {
                     .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, System.currentTimeMillis())
                     .apply()
             } finally {
-                WebDavSyncScheduler.schedule(context, force = true)
-                pending.finish()
+                try {
+                    WebDavSyncScheduler.schedule(context, force = true)
+                } finally {
+                    pending.finish()
+                }
             }
         }
     }
 }
-
 

@@ -1,0 +1,9 @@
+<resources>
+    <string name="power_menu">電源選單</string>
+    <string name="restart_module">重新啟動模組</string>
+    <string name="restart_phone">重新啟動手機</string>
+    <string name="restart_phone_confirmation">確定要立即重新啟動手機嗎？未儲存的內容將遺失。此操作需要 Root 權限。</string>
+    <string name="restart_phone_failed">無法重新啟動手機，請檢查 Root 授權。</string>
+    <string name="about_title">關於</string>
+    <string name="about_summary">應用程式版本、隱私權與權限、原始碼</string>
+</resources>

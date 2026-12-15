@@ -58,22 +58,27 @@ public class CodeRecordRestoreManager {
     /**
      * Import code records to database
      */
-    public static boolean importToDatabase(Context context) {
+    public static synchronized boolean importToDatabase(Context context) {
         try {
             File[] recordFiles = getRecordFiles();
 
             List<SmsMsg> smsMsgList = new ArrayList<>();
+            List<File> importedFiles = new ArrayList<>();
             for (File recordFile : recordFiles) {
                 SmsMsg smsMsg = loadFromFile(recordFile);
                 if (smsMsg != null) {
                     smsMsgList.add(smsMsg);
-                    recordFile.delete();
+                    importedFiles.add(recordFile);
                 }
             }
 
             if (!smsMsgList.isEmpty()) {
                 DBManager dbManager = DBManager.get(context);
                 dbManager.addSmsMsgList(smsMsgList);
+                // The file is the only copy until the database transaction commits.
+                for (File file : importedFiles) {
+                    if (!file.delete()) XLog.w("Could not remove imported record file");
+                }
                 XLog.d("Import code records to database succeed");
             }
             return true;

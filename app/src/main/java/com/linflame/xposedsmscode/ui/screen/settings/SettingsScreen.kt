@@ -1,29 +1,25 @@
 package com.linflame.xposedsmscode.ui.screen.settings
 
-import android.content.Context
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.PrivacyTip
-import com.linflame.xposedsmscode.core.log.LogExporter
-import com.linflame.xposedsmscode.ui.component.settings.SettingsActionRow
-import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeDialog
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import android.content.Intent
-import android.content.SharedPreferences
-import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Source
-import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.DisplaySettings
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,46 +27,49 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.core.constant.PrefConst
+import com.linflame.xposedsmscode.core.log.LogExporter
 import com.linflame.xposedsmscode.data.db.entity.ApkVersion
-import com.linflame.xposedsmscode.data.http.ApiConst
 import com.linflame.xposedsmscode.data.repository.DataRepository
 import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.component.settings.SettingsActionRow
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
+import com.linflame.xposedsmscode.ui.compose.SelectionRow
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
-import com.linflame.xposedsmscode.ui.compose.SelectionRow
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.screen.common.AppUpdateDialog
 import com.linflame.xposedsmscode.ui.screen.common.UpdateCheckResult
 import com.linflame.xposedsmscode.ui.screen.common.localizedReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.common.plainReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.theme.ThemeActivity
+import com.linflame.xposedsmscode.ui.component.settings.PageAction
 import com.linflame.xposedsmscode.ui.theme.ThemePreferences
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 @Composable
 fun SettingsScreen(
     context: Context,
     prefs: SharedPreferences,
     bottomInnerPadding: Dp,
+    onAbout: () -> Unit,
 ) {
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(prefs, PrefConst.KEY_UI_STYLE)
     var showLanguage by rememberSaveable { mutableStateOf(false) }
     var updateState by remember { mutableStateOf<UpdateCheckResult?>(null) }
     val scope = rememberCoroutineScope()
@@ -78,8 +77,7 @@ fun SettingsScreen(
     // ---- 模块日志：点击导出（自选路径，默认 Download）、长按清空（二次确认） ----
     var logBusy by remember { mutableStateOf(false) }
     var pendingLogText by remember { mutableStateOf<String?>(null) }
-    var confirmClearLog by remember { mutableStateOf(false) }
-    var showPrivacy by remember { mutableStateOf(false) }
+    var confirmClearLog by rememberSaveable { mutableStateOf(false) }
 
     fun notify(text: String) {
         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -154,12 +152,16 @@ fun SettingsScreen(
     val uiMode = remember(revision) { ThemePreferences.uiMode(prefs) }
     val currentLanguage = AppCompatDelegate.getApplicationLocales().toLanguageTags()
 
+    // KernelSU 的 MIUIX 设置页用纯文字偏好项，Material 分段列表显示前置图标。
+    fun materialIcon(icon: ImageVector) = icon.takeIf { uiMode == UiMode.Material }
+
     fun setUiMode(mode: UiMode) {
         prefs.edit().putString(PrefConst.KEY_UI_STYLE, mode.value).apply()
     }
 
     SettingsScaffold(
         title = stringResource(R.string.tab_settings),
+        actions = { PageAction(Icons.Filled.Palette, R.string.settings_theme) { ThemeActivity.start(context) } },
         bottomInnerPadding = bottomInnerPadding,
         groups = listOf(
             SettingsGroup(
@@ -167,23 +169,23 @@ fun SettingsScreen(
                     SettingsEntry.Dropdown(
                         title = stringResource(R.string.settings_ui_mode),
                         summary = stringResource(R.string.settings_ui_mode_summary),
-                        icon = Icons.Rounded.Settings,
+                        icon = materialIcon(Icons.Filled.DisplaySettings),
                         items = UiMode.entries.map { it.name },
-                        selectedIndex = if (uiMode == UiMode.Material) 1 else 0,
+                        selectedIndex = UiMode.entries.indexOf(uiMode),
                         onSelected = { index ->
-                            setUiMode(if (index == 0) UiMode.Miuix else UiMode.Material)
+                            setUiMode(UiMode.entries[index])
                         },
                     ),
                     SettingsEntry.Link(
                         title = stringResource(R.string.settings_theme),
                         summary = stringResource(R.string.settings_theme_summary),
-                        icon = Icons.Rounded.Palette,
+                        icon = materialIcon(Icons.Filled.Palette),
                         onClick = { ThemeActivity.start(context) },
                     ),
                     SettingsEntry.Link(
                         title = stringResource(R.string.language_title),
                         summary = languageLabel(currentLanguage),
-                        icon = Icons.Rounded.Language,
+                        icon = materialIcon(Icons.Filled.Language),
                         onClick = { showLanguage = true },
                     ),
                 )
@@ -193,7 +195,7 @@ fun SettingsScreen(
                     SettingsEntry.Link(
                         title = stringResource(R.string.update_title),
                         summary = stringResource(R.string.update_summary, BuildConfig.VERSION_NAME),
-                        icon = Icons.Rounded.SystemUpdate,
+                        icon = materialIcon(Icons.Filled.SystemUpdate),
                         onClick = {
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
@@ -222,9 +224,13 @@ fun SettingsScreen(
                             }
                         },
                     ),
+                )
+            ),
+            SettingsGroup(
+                entries = listOf(
                     SettingsEntry.Custom {
                         SettingsActionRow(
-                            icon = Icons.Rounded.BugReport,
+                            icon = materialIcon(Icons.Filled.BugReport),
                             title = stringResource(R.string.log_title),
                             summary = stringResource(R.string.log_summary),
                             onClick = { exportLog() },
@@ -232,27 +238,15 @@ fun SettingsScreen(
                         )
                     },
                     SettingsEntry.Link(
-                        title = stringResource(R.string.privacy_entry_title),
-                        summary = stringResource(R.string.privacy_entry_summary),
-                        icon = Icons.Rounded.PrivacyTip,
-                        onClick = { showPrivacy = true },
-                    ),
-                    SettingsEntry.Link(
-                        title = stringResource(R.string.source_title),
-                        summary = stringResource(R.string.source_summary),
-                        icon = Icons.Rounded.Source,
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(ApiConst.GITLAB_PROJECT_URL))
-                                )
-                            }
-                        },
+                        title = stringResource(R.string.about_title),
+                        summary = stringResource(R.string.about_summary),
+                        icon = materialIcon(Icons.Filled.Info),
+                        onClick = onAbout,
                     ),
                     SettingsEntry.Link(
                         title = stringResource(R.string.donation_title),
                         summary = stringResource(R.string.donation_summary),
-                        icon = Icons.Rounded.Favorite,
+                        icon = materialIcon(Icons.Filled.Favorite),
                         onClick = { SponsorActivity.start(context) },
                     ),
                 )
@@ -298,10 +292,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showPrivacy) {
-        PrivacyNoticeDialog(context) { showPrivacy = false }
-    }
-
     if (confirmClearLog) {
         ClearLogDialog(
             onDismiss = { confirmClearLog = false },
@@ -325,10 +315,6 @@ private fun languageLabel(tag: String): String = when {
     else -> stringResource(R.string.language_en)
 }
 
-/**
- * 通过启用/禁用启动器别名来隐藏或显示桌面图标。
- */
-
 @Composable
 private fun ClearLogDialog(
     onDismiss: () -> Unit,
@@ -350,4 +336,3 @@ private fun ClearLogDialog(
         },
     )
 }
-

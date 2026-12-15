@@ -1,7 +1,5 @@
 package com.linflame.xposedsmscode.ui.component.material
 
-import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
-
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -24,7 +22,7 @@ fun TopBarBackButton(
         onClick = onClick,
         colors = IconButtonDefaults.iconButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = styleSecondaryColor(),
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
         Icon(
@@ -33,4 +31,3 @@ fun TopBarBackButton(
         )
     }
 }
-

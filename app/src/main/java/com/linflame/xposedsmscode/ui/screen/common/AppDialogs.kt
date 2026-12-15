@@ -251,27 +251,6 @@ fun AppUpdateDialog(context: Context, state: UpdateCheckResult, onDismiss: () ->
                         ) { Text(stringResource(R.string.update_dont_remind)) }
 
                         StyleTextButton(
-                            onClick = {
-                                val started = UpdateDownloader.start(
-                                    context,
-                                    state.latestVersion,
-                                    state.downloadUrl,
-                                )
-                                if (started) {
-                                    Toast.makeText(
-                                        context,
-                                        R.string.update_downloading,
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                    onDismiss()
-                                } else {
-                                    openBrowser()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.update_direct)) }
-
-                        StyleTextButton(
                             onClick = ::openBrowser,
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(stringResource(R.string.update_browser)) }
@@ -280,7 +259,16 @@ fun AppUpdateDialog(context: Context, state: UpdateCheckResult, onDismiss: () ->
             }
         },
         confirmButton = {
-            if (!state.hasUpdate) {
+            if (state.hasUpdate) {
+                StyleTextButton(onClick = {
+                    if (UpdateDownloader.start(context, state.latestVersion, state.downloadUrl)) {
+                        Toast.makeText(context, R.string.update_downloading, Toast.LENGTH_SHORT).show()
+                        onDismiss()
+                    } else {
+                        openBrowser()
+                    }
+                }) { Text(stringResource(R.string.update_direct)) }
+            } else {
                 StyleTextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
             }
         },

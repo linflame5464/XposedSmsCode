@@ -8,6 +8,7 @@ import top.yukonga.miuix.kmp.nav.core.NavKey
 @Serializable
 sealed interface Route : NavKey, Parcelable {
     @Parcelize @Serializable data object Main : Route
+    @Parcelize @Serializable data object Notifications : Route
     @Parcelize @Serializable data object Theme : Route
     @Parcelize @Serializable data object Rules : Route
     @Parcelize @Serializable data object Records : Route
@@ -16,4 +17,5 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize @Serializable data object SimCards : Route
     @Parcelize @Serializable data object WebDav : Route
     @Parcelize @Serializable data object Sponsor : Route
+    @Parcelize @Serializable data object About : Route
 }

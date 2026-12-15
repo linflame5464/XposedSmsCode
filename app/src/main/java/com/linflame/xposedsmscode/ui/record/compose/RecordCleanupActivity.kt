@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.core.constant.PrefConst
-import com.linflame.xposedsmscode.feature.record.RecordCleaner
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
@@ -31,6 +31,8 @@ import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import java.util.Calendar
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 class RecordCleanupActivity : StyledActivity() {
 
@@ -51,31 +53,30 @@ class RecordCleanupActivity : StyledActivity() {
 @Composable
 fun RecordCleanupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val strings = androidx.compose.ui.platform.LocalResources.current
     val prefs = remember {
         context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
     }
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(prefs, PrefConst.KEY_RECORD_AUTO_CLEAR_ENABLED, PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS)
     var showDaysDialog by remember { mutableStateOf(false) }
-    var daysText by remember {
-        mutableStateOf(prefs.getInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, 30).toString())
-    }
-    var autoEnabled by remember(revision) {
-        mutableStateOf(prefs.getBoolean(PrefConst.KEY_RECORD_AUTO_CLEAR_ENABLED, false))
-    }
+    val scope = rememberCoroutineScope()
+    val loader = rememberRecordLoader()
+    var daysText by remember { mutableStateOf("") }
+    val autoEnabled = remember(revision) { prefs.getBoolean(PrefConst.KEY_RECORD_AUTO_CLEAR_ENABLED, false) }
     val days = remember(revision) {
         prefs.getInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, 30).takeIf { it > 0 } ?: 30
     }
 
-    fun didClear(count: Int) {
-        Toast.makeText(
-            context,
-            context.getString(R.string.record_cleanup_done, count),
-            Toast.LENGTH_SHORT,
-        ).show()
-    }
-
     fun clearBefore(cutoff: Long) {
-        didClear(RecordCleaner.clearBefore(context, cutoff))
+        scope.launch {
+            try {
+                val count = loader.clearBefore(context.applicationContext, cutoff)
+                Toast.makeText(context, strings.getString(R.string.record_cleanup_done, count), Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Toast.makeText(context, R.string.delete_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     SettingsScaffold(
@@ -91,15 +92,12 @@ fun RecordCleanupScreen(onBack: () -> Unit) {
                         icon = Icons.Rounded.Schedule,
                         checked = autoEnabled,
                         onCheckedChange = { enabled ->
-                            autoEnabled = enabled
-                            val currentDays = prefs.getInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, 30)
-                                .takeIf { it > 0 } ?: 30
                             prefs.edit()
                                 .putBoolean(PrefConst.KEY_RECORD_AUTO_CLEAR_ENABLED, enabled)
-                                .putInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, currentDays)
+                                .putInt(PrefConst.KEY_RECORD_AUTO_CLEAR_DAYS, days)
                                 .apply()
                             if (enabled) {
-                                didClear(RecordCleaner.clearDaysAgo(context, currentDays))
+                                clearBefore(System.currentTimeMillis() - days * 86_400_000L)
                             }
                         },
                     ),
@@ -157,7 +155,7 @@ fun RecordCleanupScreen(onBack: () -> Unit) {
                                 now.get(Calendar.MONTH),
                                 now.get(Calendar.DAY_OF_MONTH),
                             ).apply {
-                                setTitle(context.getString(R.string.record_cleanup_date_title))
+                                setTitle(strings.getString(R.string.record_cleanup_date_title))
                             }.show()
                         },
                     ),
@@ -174,6 +172,9 @@ fun RecordCleanupScreen(onBack: () -> Unit) {
                 StyleTextField(
                     value = daysText,
                     onValueChange = { daysText = it.filter(Char::isDigit) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    ),
                     label = { Text(stringResource(R.string.record_cleanup_days)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

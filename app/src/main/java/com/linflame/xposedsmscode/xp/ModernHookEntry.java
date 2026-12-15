@@ -334,11 +334,7 @@ public class ModernHookEntry extends XposedModule {
         Thread thread = new Thread(() -> {
             for (int attempt = 1; attempt <= 20; attempt++) {
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        sysCtx.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
-                    } else {
-                        sysCtx.registerReceiver(rx, filter);
-                    }
+                    sysCtx.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
                     log(Log.INFO, TAG, "Registered ACTION_PING_ACTIVATION receiver in system_server (attempt "
                             + attempt + ")");
                     return;
@@ -389,11 +385,7 @@ public class ModernHookEntry extends XposedModule {
                 }
             };
             IntentFilter filter = new IntentFilter(MMS_LOG_ACTION);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                context.registerReceiver(rx, filter);
-            }
+            context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered mms log receiver in phone process");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register mms log receiver: " + t.getMessage());
@@ -832,11 +824,7 @@ public class ModernHookEntry extends XposedModule {
                 }
             };
             IntentFilter filter = new IntentFilter("com.linflame.xposedsmscode.ACTION_PREF_CHANGED");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                context.registerReceiver(rx, filter);
-            }
+            context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered pref change receiver in phone process");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register pref change receiver: " + t.getMessage());
@@ -863,11 +851,7 @@ public class ModernHookEntry extends XposedModule {
             IntentFilter filter = new IntentFilter();
             filter.addAction("com.linflame.xposedsmscode.ACTION_PING_ACTIVATION");
             filter.addAction(Intent.ACTION_USER_UNLOCKED);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                context.registerReceiver(rx, filter);
-            }
+            context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered activation ping/unlock receivers in phone process");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register activation receivers: " + t.getMessage());

@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Bundle;
 
 import com.linflame.xposedsmscode.BuildConfig;
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
 import com.linflame.xposedsmscode.data.db.entity.AppInfoDao;
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRuleDao;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsgDao;
@@ -170,23 +171,7 @@ public class DBProvider extends ContentProvider {
                 recordActivation();
                 android.content.SharedPreferences pref =
                         ctx.getSharedPreferences(com.linflame.xposedsmscode.core.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE);
-                // Shared defaults are supplied by PrefDefaults.
-                Bundle res = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
-
-                // 2. Override with actual user preferences
-                java.util.Map<String, ?> map = pref.getAll();
-                if (map != null) {
-                    for (java.util.Map.Entry<String, ?> entry : map.entrySet()) {
-                        String k = entry.getKey();
-                        Object v = entry.getValue();
-                        if (v instanceof Boolean) res.putBoolean(k, (Boolean) v);
-                        else if (v instanceof String) res.putString(k, (String) v);
-                        else if (v instanceof Integer) res.putInt(k, (Integer) v);
-                        else if (v instanceof Long) res.putLong(k, (Long) v);
-                        else if (v instanceof Float) res.putFloat(k, (Float) v);
-                    }
-                }
-                return res;
+                return PrefSyncUtils.toBundle(pref);
             }
         } else if ("heartbeat".equals(method) && extras != null) {
             int apiVersion = extras.getInt("apiVersion", 102);

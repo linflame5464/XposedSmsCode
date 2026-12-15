@@ -36,7 +36,9 @@ fun RecognitionScreen(
     prefs: SharedPreferences,
     bottomInnerPadding: Dp,
 ) {
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(
+        prefs, PrefConst.KEY_ENABLE, PrefConst.KEY_SMSCODE_KEYWORDS,
+    )
     var showKeywords by rememberSaveable { mutableStateOf(false) }
     var showParser by rememberSaveable { mutableStateOf(false) }
 
@@ -53,7 +55,8 @@ fun RecognitionScreen(
     val systemToggleEntries = rememberSystemToggleEntries(context, prefs)
 
     SettingsScaffold(
-        title = stringResource(R.string.tab_recognition),
+        title = stringResource(R.string.app_name),
+        actions = { PowerMenu() },
         bottomInnerPadding = bottomInnerPadding,
         header = {
             ModuleStatusCard(
@@ -119,4 +122,3 @@ fun RecognitionScreen(
         AppParserTestDialog(context) { showParser = false }
     }
 }
-

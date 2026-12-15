@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Schedule
@@ -25,6 +26,7 @@ import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.core.prefs.PreferenceRules
 import com.linflame.xposedsmscode.ui.block.AppBlockActivity
+import com.linflame.xposedsmscode.ui.component.settings.PageAction
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
@@ -37,13 +39,19 @@ fun AutomationScreen(
     context: Context,
     prefs: SharedPreferences,
     bottomInnerPadding: Dp,
+    onNotifications: () -> Unit,
 ) {
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(
+        prefs,
+        PrefConst.KEY_ENABLE_AUTO_INPUT_CODE, PrefConst.KEY_AUTO_INPUT_CODE_DELAY,
+        PrefConst.KEY_COPY_TO_CLIPBOARD, PrefConst.KEY_DEDUPLICATE_SMS,
+        PrefConst.KEY_BLOCK_SMS, PrefConst.KEY_DELETE_SMS, PrefConst.KEY_MARK_AS_READ,
+        PrefConst.KEY_KILL_ME, PrefConst.KEY_NOTIFY_FROM_APP,
+    )
     var showDelay by rememberSaveable { mutableStateOf(false) }
 
     val autoInput = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_AUTO_INPUT_CODE, true) }
     val clipboard = remember(revision) { prefs.getBoolean(PrefConst.KEY_COPY_TO_CLIPBOARD, false) }
-    val dedup = remember(revision) { prefs.getBoolean(PrefConst.KEY_DEDUPLICATE_SMS, false) }
     val blockSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_BLOCK_SMS, false) }
     val deleteSms = remember(revision) { prefs.getBoolean(PrefConst.KEY_DELETE_SMS, false) }
     val markAsRead = remember(revision) { prefs.getBoolean(PrefConst.KEY_MARK_AS_READ, false) }
@@ -63,17 +71,11 @@ fun AutomationScreen(
 
     SettingsScaffold(
         title = stringResource(R.string.tab_automation),
+        actions = { PageAction(Icons.Filled.Notifications, R.string.tab_notifications, onNotifications) },
         bottomInnerPadding = bottomInnerPadding,
         groups = listOf(
             SettingsGroup(
                 entries = listOf(
-                    SettingsEntry.Switch(
-                        title = stringResource(R.string.pref_dedup_title),
-                        summary = stringResource(R.string.pref_dedup_summary),
-                        icon = Icons.Rounded.FilterAlt,
-                        checked = dedup,
-                        onCheckedChange = { setBoolean(PrefConst.KEY_DEDUPLICATE_SMS, it) },
-                    ),
                     SettingsEntry.Switch(
                         title = stringResource(R.string.auto_input_title),
                         summary = stringResource(R.string.auto_input_summary),
@@ -101,10 +103,23 @@ fun AutomationScreen(
                         icon = Icons.Rounded.Block,
                         onClick = { AppBlockActivity.startMe(context) },
                     ),
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.tab_notifications),
+                        summary = stringResource(R.string.notification_options_summary),
+                        icon = Icons.Filled.Notifications,
+                        onClick = onNotifications,
+                    ),
                 )
             ),
             SettingsGroup(
                 entries = listOf(
+                    SettingsEntry.Switch(
+                        title = stringResource(R.string.pref_dedup_title),
+                        summary = stringResource(R.string.pref_dedup_summary),
+                        icon = Icons.Rounded.FilterAlt,
+                        checked = remember(revision) { prefs.getBoolean(PrefConst.KEY_DEDUPLICATE_SMS, false) },
+                        onCheckedChange = { setBoolean(PrefConst.KEY_DEDUPLICATE_SMS, it) },
+                    ),
                     SettingsEntry.Switch(
                         title = stringResource(R.string.intercept_title),
                         summary = stringResource(R.string.intercept_summary),
@@ -157,4 +172,3 @@ fun AutomationScreen(
         )
     }
 }
-

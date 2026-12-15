@@ -25,6 +25,7 @@ public class SmsCodeApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        if (getProcessName().equals(getPackageName() + ":restart")) return;
         // 向框架申请缺失的作用域（system / com.android.phone / com.android.mms）
         com.linflame.xposedsmscode.feature.scope.ScopeRequester.register(this);
 
@@ -69,20 +70,21 @@ public class SmsCodeApplication extends Application {
         } catch (SecurityException ignored) {}
 
         NotificationUtils.ensureCodeNotificationChannel(this);
-        // Recover files written by the current hook when the provider was unavailable.
-        if (CodeRecordRestoreManager.getRecordFiles().length > 0) {
-            ExecutorService recovery = Executors.newSingleThreadExecutor();
-            recovery.execute(() -> CodeRecordRestoreManager.importToDatabase(this));
-            recovery.shutdown();
-        }
-        ExecutorService cleanup = Executors.newSingleThreadExecutor();
-        cleanup.execute(() -> RecordCleaner.INSTANCE.cleanupScheduled(this));
-        cleanup.shutdown();
-        // 应用升级后，若系统固化模块已启用，自动把模块内容刷新到当前版本。
-        ExecutorService moduleSync = Executors.newSingleThreadExecutor();
-        moduleSync.execute(() -> SystemAppModule.INSTANCE.syncAfterUpdate(this));
-        moduleSync.shutdown();
-        WebDavSyncScheduler.INSTANCE.schedule(this, false);
+        // Serial background maintenance also works for a service-only process start.
+        // Restore before cleanup; neither file enumeration nor SQLite should delay first draw.
+        ExecutorService maintenance = Executors.newSingleThreadExecutor(task -> new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            task.run();
+        }, "SmsCode-maintenance"));
+        maintenance.execute(() -> {
+            if (CodeRecordRestoreManager.getRecordFiles().length > 0) {
+                CodeRecordRestoreManager.importToDatabase(this);
+            }
+        });
+        maintenance.execute(() -> RecordCleaner.INSTANCE.cleanupScheduled(this));
+        maintenance.execute(() -> WebDavSyncScheduler.INSTANCE.schedule(this, false));
+        maintenance.execute(() -> SystemAppModule.INSTANCE.syncAfterUpdate(this));
+        maintenance.shutdown();
         PrefSyncUtils.broadcastPreferences(this);
     }
 }

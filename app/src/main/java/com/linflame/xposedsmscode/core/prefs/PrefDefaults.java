@@ -39,7 +39,9 @@ public final class PrefDefaults {
         bundle.putInt(PrefConst.KEY_KEY_COLOR, 0);
         bundle.putString(PrefConst.KEY_COLOR_STYLE, PrefConst.COLOR_STYLE_DEFAULT);
         bundle.putString(PrefConst.KEY_COLOR_SPEC, PrefConst.COLOR_SPEC_DEFAULT);
-        bundle.putBoolean(PrefConst.KEY_ENABLE_BLUR, false);
+        bundle.putBoolean(PrefConst.KEY_ENABLE_BLUR, true);
+        bundle.putBoolean(PrefConst.KEY_MIUIX_PURE_BLACK, false);
+        bundle.putInt(PrefConst.KEY_PAGER_INTERCEPTION_MODE, 1);
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false);
         bundle.putBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false);
         bundle.putString(PrefConst.KEY_BOTTOM_BAR_MODE, PrefConst.BOTTOM_BAR_MODE_DEFAULT);
@@ -80,4 +82,3 @@ public final class PrefDefaults {
         return bundle;
     }
 }
-

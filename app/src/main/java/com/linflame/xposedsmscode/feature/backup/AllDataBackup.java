@@ -26,11 +26,16 @@ public final class AllDataBackup {
     }
 
     public static boolean exportAll(Context context, Uri target) {
+        return exportAll(context, target, false);
+    }
+
+    /** Include WebDAV configuration only when requested by the local backup dialog. */
+    public static boolean exportAll(Context context, Uri target, boolean includeWebDav) {
         File settings = new File(context.getCacheDir(), "settings-export.json");
         File records = new File(context.getCacheDir(), "records-export.json");
         File rules = new File(context.getCacheDir(), "rules-export.json");
         try {
-            if (!SettingsBackup.exportSettings(context, Uri.fromFile(settings))) return false;
+            if (!SettingsBackup.exportSettings(context, Uri.fromFile(settings), includeWebDav)) return false;
             if (!CodeRecordsBackup.exportRecords(context, Uri.fromFile(records))) return false;
             try (RuleExporter exporter = new RuleExporter(rules)) {
                 exporter.doExport(DBManager.get(context).queryAllSmsCodeRules());

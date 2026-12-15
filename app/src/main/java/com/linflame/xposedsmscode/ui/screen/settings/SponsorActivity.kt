@@ -1,7 +1,5 @@
 package com.linflame.xposedsmscode.ui.screen.settings
 
-import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
-
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -9,6 +7,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -18,11 +17,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +44,7 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
+import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,7 +97,7 @@ fun SponsorScreen(onBack: () -> Unit) {
                     SettingsEntry.Custom {
                         Column {
                             SponsorRow(
-                                icon = Icons.Rounded.Favorite,
+                                icon = R.drawable.ic_wechat,
                                 title = stringResource(R.string.donation_wechat),
                                 summary = stringResource(R.string.donation_wechat_summary),
                                 onClick = { qrMethod = true },
@@ -107,7 +105,7 @@ fun SponsorScreen(onBack: () -> Unit) {
                             )
                             HorizontalDivider()
                             SponsorRow(
-                                icon = Icons.Rounded.Paid,
+                                icon = R.drawable.ic_alipay,
                                 title = stringResource(R.string.donation_alipay),
                                 summary = stringResource(R.string.donation_alipay_summary),
                                 onClick = {
@@ -180,7 +178,7 @@ fun SponsorScreen(onBack: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SponsorRow(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     title: String,
     summary: String,
     onClick: () -> Unit,
@@ -193,7 +191,7 @@ private fun SponsorRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary)
+        Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(36.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)

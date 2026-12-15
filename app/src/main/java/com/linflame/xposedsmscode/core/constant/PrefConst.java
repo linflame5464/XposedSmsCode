@@ -86,6 +86,9 @@ public interface PrefConst {
     String KEY_THEME_MODE = "pref_theme_mode";
     /** MIUIX 风格下是否跟随系统取色（Monet） */
     String KEY_MIUIX_MONET = "pref_miuix_monet";
+    String KEY_MIUIX_PURE_BLACK = "pref_miuix_pure_black";
+    /** 横向翻页手势：0 原生 / 1 跨轴 */
+    String KEY_PAGER_INTERCEPTION_MODE = "pref_pager_interception_mode";
     /** 自定义种子色，0 表示跟随系统 / 默认 */
     String KEY_KEY_COLOR = "pref_key_color";
     /** MaterialKolor 配色风格，如 TonalSpot */
@@ -124,4 +127,3 @@ public interface PrefConst {
     String COLOR_SPEC_DEFAULT = "SPEC_2025";
     float PAGE_SCALE_DEFAULT = 1.0f;
 }
-

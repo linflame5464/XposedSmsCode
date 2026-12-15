@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,24 +13,49 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.linflame.xposedsmscode.ui.component.material.ExpressiveDialog
+import com.linflame.xposedsmscode.ui.component.rememberControlledTextFieldState
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.preference.CheckboxLocation
+import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val LocalDialogButtonRole = staticCompositionLocalOf<GlassDialogButtonRole?> { null }
+
+// Filter before committing: the caller may reject an edit without changing its model value.
+private val DigitsOnly = InputTransformation {
+    for (index in length - 1 downTo 0) {
+        if (!asCharSequence()[index].isDigit()) replace(index, index + 1, "")
+    }
+}
 
 @Composable
 fun StyleDialog(
@@ -43,35 +67,48 @@ fun StyleDialog(
 ) {
     if (LocalUiMode.current == UiMode.Miuix) {
         val materialColors = MaterialTheme.colorScheme
-        val miuixColors = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-        val textScrollState = rememberScrollState()
-        OverlayDialog(
+        val miuixColors = MiuixTheme.colorScheme
+        val firstControl = remember { FocusRequester() }
+        val firstAction = remember { FocusRequester() }
+        val lastAction = remember { FocusRequester() }
+        ModalGlassDialog(
             show = true,
+            initialFocus = firstAction,
+            firstFocus = firstControl,
+            lastFocus = lastAction,
             modifier = Modifier.semantics { testTagsAsResourceId = true },
-            renderInRootScaffold = true,
             onDismissRequest = onDismissRequest
         ) {
-            // OverlayDialog may start a separate composition; re-provide both themes so Material 3
-            // text and MIUIX buttons never fall back to the light default palette.
-            top.yukonga.miuix.kmp.theme.MiuixTheme(colors = miuixColors) {
+            // The root overlay may have its own composition. Keep both palettes for mixed slots.
+            MiuixTheme(colors = miuixColors) {
                 MaterialTheme(colorScheme = materialColors) {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.material3.LocalContentColor provides materialColors.onSurface,
+                    CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides miuixColors.onBackground,
                         top.yukonga.miuix.kmp.theme.LocalContentColor provides miuixColors.onBackground,
+                        LocalDialogButtonRole provides GlassDialogButtonRole.Normal,
                     ) {
-                        BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val maxDialogHeight = (maxHeight - 40.dp).coerceAtLeast(160.dp)
+                        Column(
+                            Modifier.fillMaxWidth().focusRequester(firstControl),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                             Column(
-                                Modifier.fillMaxWidth()
-                                    .heightIn(max = maxDialogHeight)
-                                    .verticalScroll(textScrollState),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
-                                text()
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    dismissButton?.invoke()
-                                    confirmButton()
+                                ProvideTextStyle(MiuixTheme.textStyles.title4, title)
+                                ProvideTextStyle(MiuixTheme.textStyles.body1, text)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().focusRequester(firstAction),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp)
+                            ) {
+                                if (dismissButton != null) {
+                                    Box(Modifier.weight(1f), propagateMinConstraints = true) { dismissButton() }
+                                }
+                                Box(Modifier.weight(1f).focusRequester(lastAction), propagateMinConstraints = true) {
+                                    CompositionLocalProvider(LocalDialogButtonRole provides GlassDialogButtonRole.Primary) {
+                                        confirmButton()
+                                    }
                                 }
                             }
                         }
@@ -80,7 +117,7 @@ fun StyleDialog(
             }
         }
     } else {
-        androidx.compose.material3.AlertDialog(
+        ExpressiveDialog(
             onDismissRequest = onDismissRequest,
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = title,
@@ -123,6 +160,17 @@ fun StyleTextButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     if (LocalUiMode.current == UiMode.Miuix) {
+        val role = LocalDialogButtonRole.current
+        if (role != null) {
+            GlassDialogButton(onClick = onClick, enabled = enabled, modifier = modifier, role = role) {
+                CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides top.yukonga.miuix.kmp.theme.LocalContentColor.current
+                ) {
+                    ProvideTextStyle(MiuixTheme.textStyles.button) { content() }
+                }
+            }
+            return
+        }
         top.yukonga.miuix.kmp.basic.Button(
             onClick = onClick,
             enabled = enabled,
@@ -145,13 +193,12 @@ fun StyleTextButton(
 @Composable
 fun StyleIconButton(
     onClick: () -> Unit,
-    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     if (LocalUiMode.current == UiMode.Miuix) {
-        top.yukonga.miuix.kmp.basic.IconButton(onClick = onClick, enabled = enabled) { content() }
+        top.yukonga.miuix.kmp.glass.GlassIconButton(onClick = onClick) { content() }
     } else {
-        androidx.compose.material3.IconButton(onClick = onClick, enabled = enabled) { content() }
+        androidx.compose.material3.IconButton(onClick = onClick) { content() }
     }
 }
 
@@ -178,14 +225,13 @@ fun StyleTextField(
                     it()
                 }
             }
-            top.yukonga.miuix.kmp.basic.TextField(
-                value = value,
-                onValueChange = onValueChange,
+            GlassTextField(
+                state = rememberControlledTextFieldState(value, onValueChange),
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = singleLine,
-                minLines = minLines,
-                maxLines = maxLines,
-                textStyle = textStyle,
+                inputTransformation = if (keyboardOptions.keyboardType == KeyboardType.Number) DigitsOnly else null,
+                lineLimits = if (singleLine) TextFieldLineLimits.SingleLine
+                    else TextFieldLineLimits.MultiLine(minLines, maxLines),
+                textStyle = if (isError) textStyle.copy(color = MaterialTheme.colorScheme.error) else textStyle,
                 keyboardOptions = keyboardOptions
             )
         }
@@ -207,6 +253,18 @@ fun StyleTextField(
 
 @Composable
 fun SelectionRow(label: String, selected: Boolean, tag: String = "", onClick: () -> Unit) {
+    if (LocalUiMode.current == UiMode.Miuix) {
+        CheckboxPreference(
+            modifier = Modifier.testTag(tag),
+            title = label,
+            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
+            checkboxLocation = CheckboxLocation.End,
+            checked = selected,
+            holdDownState = selected,
+            onCheckedChange = { onClick() },
+        )
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     Box(

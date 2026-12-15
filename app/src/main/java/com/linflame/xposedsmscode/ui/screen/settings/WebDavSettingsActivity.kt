@@ -70,10 +70,18 @@ class WebDavSettingsActivity : StyledActivity() {
 @Composable
 fun WebDavSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val strings = androidx.compose.ui.platform.LocalResources.current
     val prefs = remember {
         context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
     }
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(
+        prefs,
+        PrefConst.KEY_WEBDAV_URL, PrefConst.KEY_WEBDAV_USER,
+        PrefConst.KEY_WEBDAV_SCHEDULE, PrefConst.KEY_WEBDAV_INTERVAL_HOURS,
+        PrefConst.KEY_WEBDAV_TRIM_CLOUD, PrefConst.KEY_WEBDAV_OVERWRITE_CLOUD,
+        PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE, PrefConst.KEY_WEBDAV_LAST_RESULT,
+        PrefConst.KEY_WEBDAV_LAST_SYNC, PrefConst.KEY_WEBDAV_LAST_FAIL_TIME,
+    )
     val scope = rememberCoroutineScope()
     var serverDialog by remember { mutableStateOf(false) }
     var intervalDialog by remember { mutableStateOf(false) }
@@ -132,8 +140,8 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
 
     fun runSync(backupScope: BackupScope) {
         if (url.isBlank()) {
-            message = context.getString(R.string.webdav_invalid_url)
-            recordFailure(context.getString(R.string.webdav_invalid_url))
+            message = strings.getString(R.string.webdav_invalid_url)
+            recordFailure(strings.getString(R.string.webdav_invalid_url))
             openServerDialog()
             return
         }
@@ -145,8 +153,8 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             }
             if (!reachable) {
                 busy = false
-                message = context.getString(R.string.webdav_unreachable)
-                recordFailure(context.getString(R.string.webdav_unreachable))
+                message = strings.getString(R.string.webdav_unreachable)
+                recordFailure(strings.getString(R.string.webdav_unreachable))
                 openServerDialog()
                 return@launch
             }
@@ -160,7 +168,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                     .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
                     .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, 0L)
                     .apply()
-                message = context.getString(
+                message = strings.getString(
                     R.string.webdav_sync_success,
                     it.importedRecords,
                     it.uploadedRecords,
@@ -169,15 +177,15 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             }.onFailure {
                 val detail = it.message.orEmpty()
                 recordFailure(detail)
-                message = context.getString(R.string.webdav_sync_failed, detail)
+                message = strings.getString(R.string.webdav_sync_failed, detail)
             }
         }
     }
 
     fun runRestore(backupScope: BackupScope) {
         if (url.isBlank()) {
-            message = context.getString(R.string.webdav_invalid_url)
-            recordFailure(context.getString(R.string.webdav_invalid_url))
+            message = strings.getString(R.string.webdav_invalid_url)
+            recordFailure(strings.getString(R.string.webdav_invalid_url))
             openServerDialog()
             return
         }
@@ -189,8 +197,8 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
             }
             if (!reachable) {
                 busy = false
-                message = context.getString(R.string.webdav_unreachable)
-                recordFailure(context.getString(R.string.webdav_unreachable))
+                message = strings.getString(R.string.webdav_unreachable)
+                recordFailure(strings.getString(R.string.webdav_unreachable))
                 openServerDialog()
                 return@launch
             }
@@ -205,17 +213,17 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                     .putLong(PrefConst.KEY_WEBDAV_LAST_FAIL_TIME, 0L)
                     .apply()
                 message = if (it.cloudFound) {
-                    context.getString(
+                    strings.getString(
                         R.string.webdav_restore_success,
                         it.importedRecords,
                     )
                 } else {
-                    context.getString(R.string.webdav_restore_empty)
+                    strings.getString(R.string.webdav_restore_empty)
                 }
             }.onFailure {
                 val detail = it.message.orEmpty()
                 recordFailure(detail)
-                message = context.getString(R.string.webdav_sync_failed, detail)
+                message = strings.getString(R.string.webdav_sync_failed, detail)
             }
         }
     }
@@ -559,6 +567,5 @@ private fun formatTime(millis: Long): String {
     return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
         .format(java.util.Date(millis))
 }
-
 
 

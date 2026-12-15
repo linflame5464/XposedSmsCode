@@ -38,11 +38,7 @@ public class CopyCodeReceiver extends BroadcastReceiver {
             CopyCodeReceiver receiver = CopyCodeReceiver.newInstance();
             IntentFilter filter = new IntentFilter();
             filter.addAction(ACTION_COPY_CODE);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                context.registerReceiver(receiver, filter);
-            }
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
         } catch (Throwable ignored) {}
     }
 

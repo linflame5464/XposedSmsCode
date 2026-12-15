@@ -8,90 +8,102 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.core.sim.SimSlotUtils
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
-import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
+import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailCenterObstructionStart
+import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailTitleAlpha
+import com.linflame.xposedsmscode.ui.component.bottombar.miuixPageHorizontalInsets
+import com.linflame.xposedsmscode.ui.component.bottombar.miuixPageTopBarInsets
+import com.linflame.xposedsmscode.ui.component.bottombar.shouldShowSplitPane
+import com.linflame.xposedsmscode.ui.component.miuix.GlassMenuButton
+import com.linflame.xposedsmscode.ui.component.miuix.GlassMenuLayer
+import com.linflame.xposedsmscode.ui.component.miuix.GlassScreenSearch
+import com.linflame.xposedsmscode.ui.component.miuix.GlassSearchButton
+import com.linflame.xposedsmscode.ui.component.miuix.rememberGlassMenuState
+import com.linflame.xposedsmscode.ui.component.miuix.searchPage
+import com.linflame.xposedsmscode.ui.compose.StyleDialog
+import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.theme.LocalColorMode
+import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
 import com.linflame.xposedsmscode.ui.theme.isInDarkTheme
-import com.linflame.xposedsmscode.ui.util.BlurredBar
+import com.linflame.xposedsmscode.ui.util.LocalPageBackdrop
+import com.linflame.xposedsmscode.ui.util.overScrollTopAppBar
 import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
+import com.linflame.xposedsmscode.ui.util.rememberTopBarOverlap
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Messages
-import top.yukonga.miuix.kmp.icon.extended.SelectAll
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun MiuixCodeRecordScaffold(
     state: CodeRecordUiState,
     actions: CodeRecordActions,
+    searching: Boolean,
+    onSearchingChange: (Boolean) -> Unit,
     snackbarHostState: SnackbarHostState
 ) {
     val listFormat = remember { SimpleDateFormat("MM.dd HH:mm", Locale.getDefault()) }
@@ -111,9 +123,10 @@ internal fun MiuixCodeRecordScaffold(
 
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
-    val pageBackground = if (isInDarkTheme()) Color.Black else MiuixTheme.colorScheme.background
-    val barColor = pageBackground
-    var overflowExpanded by remember { mutableStateOf(false) }
+    // Editing a search result keeps the query, but exposes the batch action bar.
+    val showSearch = searching && !state.editing
+    val searchLabel = stringResource(R.string.record_search_label)
+    val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
     val refreshTexts = listOf(
         stringResource(R.string.refresh_pulling),
@@ -122,198 +135,225 @@ internal fun MiuixCodeRecordScaffold(
         stringResource(R.string.refresh_complete),
     )
 
-    Scaffold(
-        containerColor = pageBackground,
-        topBar = {
-            BlurredBar(backdrop) {
-                TopAppBar(
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.searchPage(showSearch),
+            topBar = {
+                val overlap = rememberTopBarOverlap(listState, scrollBehavior)
+                GlassTopAppBar(
                     title = title,
                     subtitle = subtitle,
-                    color = barColor,
+                    backdrop = backdrop,
+                    progressiveBlur = true,
                     scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = actions.onBack) {
-                        Icon(
-                            imageVector = MiuixIcons.Back,
-                            contentDescription = stringResource(R.string.record_action_back),
-                            tint = MiuixTheme.colorScheme.onSurface
-                        )
-                    }
-                },
-                actions = {
-                    if (state.editing) {
-                        IconButton(
-                            onClick = actions.onToggleSelectAll,
-                            enabled = state.records.isNotEmpty(),
-                        ) {
+                    isContentScrolled = overlap.value,
+                    backgroundAlpha = { if (overlap.value) 1f else 0f },
+                    expandable = !shouldShowSplitPane(),
+                    titleAlpha = LocalRailTitleAlpha.current,
+                    centerObstructionStart = LocalRailCenterObstructionStart.current(),
+                    contentModifier = Modifier.miuixPageTopBarInsets(),
+                    defaultWindowInsetsPadding = false,
+                    navigationIcon = {
+                        GlassIconButton(onClick = actions.onBack) {
+                            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                             Icon(
-                                imageVector = MiuixIcons.SelectAll,
-                                contentDescription = stringResource(
-                                    if (state.allSelected) R.string.record_action_deselect_all
-                                    else R.string.action_select_all
-                                ),
-                                tint = MiuixTheme.colorScheme.onSurface,
+                                MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                                stringResource(R.string.record_action_back),
+                                Modifier.size(28.dp).graphicsLayer { if (rtl) scaleX = -1f },
                             )
                         }
-                    }
-                    Box {
-                        IconButton(onClick = { overflowExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(R.string.record_action_more),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = overflowExpanded,
-                            onDismissRequest = { overflowExpanded = false },
-                        ) {
-                            if (state.editing) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.record_action_assign_card)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Phone, contentDescription = null)
-                                    },
-                                    enabled = state.selectedIds.isNotEmpty(),
-                                    onClick = {
-                                        overflowExpanded = false
-                                        actions.onAssignSim()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.record_action_delete_selected)) },
-                                    leadingIcon = {
-                                        Icon(MiuixIcons.Delete, contentDescription = null)
-                                    },
-                                    enabled = state.selectedIds.isNotEmpty(),
-                                    onClick = {
-                                        overflowExpanded = false
-                                        actions.onDelete()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.record_action_exit_edit)) },
-                                    leadingIcon = {
-                                        Icon(MiuixIcons.Close, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        actions.onExitEdit()
-                                    },
-                                )
-                            } else {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.favorites_folder)) },
-                                    leadingIcon = {
-                                        Icon(
-                                            if (state.favoritesOnly) Icons.Rounded.Star
-                                            else Icons.Rounded.StarBorder,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        actions.onToggleFavoritesView()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.record_action_clear_records)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        overflowExpanded = false
-                                        actions.onCleanup()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.record_action_batch_select)) },
-                                    leadingIcon = {
-                                        Icon(MiuixIcons.SelectAll, contentDescription = null)
-                                    },
-                                    enabled = state.records.isNotEmpty(),
-                                    onClick = {
-                                        overflowExpanded = false
-                                        actions.onEnterEdit()
-                                    },
-                                )
+                    },
+                    actions = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (state.editing && state.records.isNotEmpty()) {
+                                GlassIconButton(onClick = actions.onToggleSelectAll) {
+                                    Icon(
+                                        MiuixIcons.Symbol.SelectAll.toImageVector(),
+                                        stringResource(if (state.allSelected) R.string.record_action_deselect_all else R.string.action_select_all),
+                                        Modifier.size(28.dp),
+                                    )
+                                }
+                            } else if (!state.editing) {
+                                GlassSearchButton(searchLabel) { onSearchingChange(true) }
                             }
+                            RecordMenu(state, actions)
                         }
-                    }
-                }
+                    },
                 )
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { padding ->
-        Box(
-            modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier.fillMaxSize()
-        ) {
+            },
+            popupHost = {},
+            contentWindowInsets = miuixPageHorizontalInsets(),
+            snackbarHost = { if (!showSearch) SnackbarHost(snackbarHostState) },
+        ) { padding ->
+            val contentPadding = PaddingValues(
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 28.dp,
+            )
             PullToRefresh(
                 isRefreshing = state.isRefreshing,
                 onRefresh = actions.onRefresh,
+                pullToRefreshState = rememberPullToRefreshState(),
                 refreshTexts = refreshTexts,
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
+                contentPadding = contentPadding,
+                modifier = Modifier.fillMaxSize()
+                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .windowInsetsPadding(miuixPageHorizontalInsets()),
             ) {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    state = listState,
+                    modifier = Modifier.fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollTopAppBar(scrollBehavior)
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .padding(horizontal = 14.dp),
+                    contentPadding = contentPadding,
+                    overscrollEffect = null,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item(key = "record_filter_bar") {
-                        CodeRecordFilterBar(state, actions)
-                    }
-                    if (state.records.isEmpty()) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillParentMaxSize()
-                                    .padding(horizontal = 24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (state.isRefreshing) {
-                                    CircularProgressIndicator(modifier = Modifier.size(36.dp))
-                                } else {
-                                    MiuixEmptyState()
-                                }
-                            }
-                        }
-                    } else {
-                        items(state.records, key = { it.id ?: it.date }) { record ->
-                            val selected = record.id?.let(state.selectedIds::contains) == true
-                            MiuixRecordCard(
-                                record = record,
-                                date = listFormat.format(Date(record.date)),
-                                editing = state.editing,
-                                selected = selected,
-                                onClick = { actions.onItemClick(record) },
-                                onLongClick = { actions.onItemLongClick(record) },
-                                onShowDetails = { actions.onShowDetails(record) },
-                            )
-                        }
-                    }
+                    item(key = "record_filter_bar") { RecordFilters(state, actions) }
+                    recordItems(state, actions, listFormat)
                 }
             }
-
-            state.detail?.let { record ->
-                MiuixRecordDetailsDialog(
-                    record = record,
-                    date = detailFormat.format(Date(record.date)),
-                    onDismiss = actions.onDismissDetails,
-                    onCopyCode = {
-                        actions.onCopyCode(record)
-                        actions.onDismissDetails()
-                    },
-                    onCopySms = {
-                        actions.onCopySms(record)
-                        actions.onDismissDetails()
-                    },
-                )
+        }
+        if (!state.editing) GlassScreenSearch(
+            expanded = searching,
+            query = state.searchQuery,
+            onQueryChange = actions.onSearchChange,
+            onDismiss = { onSearchingChange(false) },
+            label = searchLabel,
+        ) { results, padding ->
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = results,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                    contentPadding = padding,
+                    overscrollEffect = null,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item(key = "record_filter_bar") { RecordFilters(state, actions) }
+                    recordItems(state, actions, listFormat)
+                }
+                if (searching) {
+                    Box(Modifier.align(Alignment.BottomCenter)) { SnackbarHost(snackbarHostState) }
+                }
             }
+        }
+        state.detail?.let { record ->
+            MiuixRecordDetailsDialog(
+                record = record,
+                date = detailFormat.format(Date(record.date)),
+                onDismiss = actions.onDismissDetails,
+                onCopyCode = {
+                    actions.onCopyCode(record)
+                    actions.onDismissDetails()
+                },
+                onCopySms = {
+                    actions.onCopySms(record)
+                    actions.onDismissDetails()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordMenu(state: CodeRecordUiState, actions: CodeRecordActions) {
+    GlassMenuButton(MiuixIcons.Symbol.MoreCircle.toImageVector(), stringResource(R.string.record_action_more)) { dismiss ->
+        if (state.editing) {
+            GlassPopupItem(text = stringResource(R.string.record_action_assign_card), enabled = state.selectedIds.isNotEmpty(),
+                onClick = { dismiss(); actions.onAssignSim() })
+            GlassPopupItem(text = stringResource(R.string.record_action_delete_selected), enabled = state.selectedIds.isNotEmpty(),
+                onClick = { dismiss(); actions.onDelete() })
+            GlassPopupItem(text = stringResource(R.string.record_action_exit_edit), onClick = { dismiss(); actions.onExitEdit() })
+        } else {
+            GlassPopupItem(text = stringResource(R.string.favorites_folder), selected = state.favoritesOnly,
+                onClick = { dismiss(); actions.onToggleFavoritesView() })
+            GlassPopupItem(text = stringResource(R.string.record_action_clear_records), onClick = { dismiss(); actions.onCleanup() })
+            GlassPopupItem(text = stringResource(R.string.record_action_batch_select), enabled = state.records.isNotEmpty(),
+                onClick = { dismiss(); actions.onEnterEdit() })
+        }
+    }
+}
+
+@Composable
+private fun RecordFilters(state: CodeRecordUiState, actions: CodeRecordActions) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        RecordFilterButton(
+            Modifier.weight(1f), stringResource(R.string.record_filter_all_apps),
+            state.selectedCompany, state.appOptions, { it }, { it }, actions.onCompanyFilterChange,
+        )
+        RecordFilterButton(
+            Modifier.weight(1f), stringResource(R.string.record_filter_all_sims),
+            state.selectedSimKey, state.simOptions, { it.key }, { it.label }, actions.onSimFilterChange,
+        )
+    }
+}
+
+@Composable
+private fun <T> RecordFilterButton(
+    modifier: Modifier,
+    all: String,
+    selected: String?,
+    options: List<T>,
+    key: (T) -> String,
+    label: (T) -> String,
+    onSelect: (String?) -> Unit,
+) {
+    val anchor = rememberGlassPopupAnchor()
+    val menu = rememberGlassMenuState()
+    val backdrop = LocalPageBackdrop.current
+    val current = options.firstOrNull { key(it) == selected }?.let(label) ?: all
+    GlassMenuLayer(menu) {
+        GlassTransformPopup(
+            show = menu.isOpen,
+            onDismissRequest = menu::dismiss,
+            anchor = anchor,
+            backdrop = backdrop,
+            anchorContent = { Text(current, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        ) {
+            GlassPopupItem(text = all, selected = selected == null, onClick = { menu.dismiss(); onSelect(null) })
+            options.forEach { option ->
+                GlassPopupItem(text = label(option), selected = selected == key(option),
+                    onClick = { menu.dismiss(); onSelect(key(option)) })
+            }
+        }
+    }
+    Button(modifier = modifier.glassPopupAnchor(anchor, 22.dp, floating = false), onClick = menu::open) {
+        Row(Modifier.glassPopupAnchorContent(anchor), verticalAlignment = Alignment.CenterVertically) {
+            Text(current, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(MiuixIcons.Symbol.ArrowDown.toImageVector(), null, Modifier.size(18.dp))
+        }
+    }
+}
+
+private fun LazyListScope.recordItems(state: CodeRecordUiState, actions: CodeRecordActions, listFormat: SimpleDateFormat) {
+    if (state.records.isEmpty()) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillParentMaxSize()
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.isRefreshing) {
+                    CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                } else {
+                    MiuixEmptyState()
+                }
+            }
+        }
+    } else {
+        items(state.records, key = { it.id ?: it.date }) { record ->
+            val selected = record.id?.let(state.selectedIds::contains) == true
+            MiuixRecordCard(
+                record = record,
+                date = listFormat.format(Date(record.date)),
+                editing = state.editing,
+                selected = selected,
+                onClick = { actions.onItemClick(record) },
+                onLongClick = { actions.onItemLongClick(record) },
+                onShowDetails = { actions.onShowDetails(record) },
+            )
         }
     }
 }
@@ -330,7 +370,7 @@ private fun MiuixRecordCard(
 ) {
     val shape = RoundedCornerShape(20.dp)
     val simLabel = if (record.simSlot != null) {
-        SimSlotUtils.labelForRecord(LocalContext.current, record)
+        rememberRecordSimLabel(record)
     } else {
         ""
     }
@@ -479,7 +519,7 @@ private fun MiuixEmptyState() {
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = MiuixIcons.Messages,
+            imageVector = MiuixIcons.Symbol.Messages.toImageVector(),
             contentDescription = null,
             modifier = Modifier.size(56.dp),
             tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.55f)
@@ -511,16 +551,14 @@ private fun MiuixRecordDetailsDialog(
 ) {
     // 详情里才显示号码：列表只显示卡名（备注 / 非本机SIM卡）
     val simRemark = if (record.simSlot != null) {
-        SimSlotUtils.labelForRecord(LocalContext.current, record)
+        rememberRecordSimLabel(record)
     } else {
         ""
     }
     val simNumber = record.simNumber.orEmpty().trim()
-    OverlayDialog(
-        show = true,
-        onDismissRequest = onDismiss
-    ) {
-        Column {
+    StyleDialog(
+        onDismissRequest = onDismiss,
+        title = {
             Text(
                 text = record.senderLabel(),
                 modifier = Modifier.fillMaxWidth(),
@@ -529,6 +567,8 @@ private fun MiuixRecordDetailsDialog(
                 fontWeight = FontWeight.SemiBold,
                 color = MiuixTheme.colorScheme.onSurface,
             )
+        },
+        text = {
             // 第一行：日期顶左边、时间顶右边
             val datePart = date.substringBefore(' ')
             val timePart = date.substringAfter(' ', "")
@@ -571,12 +611,7 @@ private fun MiuixRecordDetailsDialog(
                     )
                 }
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
+            Column(Modifier.fillMaxWidth()) {
                 Text(
                     text = record.codeLabel(),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
@@ -596,42 +631,13 @@ private fun MiuixRecordDetailsDialog(
                     color = MiuixTheme.colorScheme.onSurface
                 )
             }
-            Spacer(modifier = Modifier.height(22.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    text = stringResource(R.string.record_action_close),
-                    onClick = onDismiss,
-                    minWidth = 0.dp,
-                    minHeight = 36.dp,
-                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                TextButton(
-                    text = stringResource(R.string.copy_sms),
-                    onClick = onCopySms,
-                    minWidth = 0.dp,
-                    minHeight = 36.dp,
-                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = onCopyCode,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    minHeight = 36.dp,
-                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.copy_smscode),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MiuixTheme.colorScheme.onPrimary
-                    )
-                }
-            }
-        }
-    }
+            StyleTextButton(onClick = onCopySms) { Text(stringResource(R.string.copy_sms)) }
+        },
+        dismissButton = {
+            StyleTextButton(onClick = onDismiss) { Text(stringResource(R.string.record_action_close)) }
+        },
+        confirmButton = {
+            StyleTextButton(onClick = onCopyCode) { Text(stringResource(R.string.copy_smscode)) }
+        },
+    )
 }

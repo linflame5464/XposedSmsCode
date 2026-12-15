@@ -4,11 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -156,7 +154,8 @@ private fun MaterialStatusCard(
                     )
                 }
             },
-            supportingContent = { Text(content.line) },
+            supportingContent = { Text(content.line, style = MaterialTheme.typography.bodyMedium) },
+            verticalAlignment = Alignment.CenterVertically,
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = onContainer,
@@ -167,8 +166,7 @@ private fun MaterialStatusCard(
             content = {
                 Text(
                     text = content.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                 )
             },
         )
@@ -208,7 +206,7 @@ private fun MiuixStatusCard(
     val accent: Color
     when (state) {
         ModuleActivationState.ACTIVE -> {
-            container = if (dynamic) scheme.secondaryContainer
+            container = if (dynamic) scheme.secondaryContainerVariant
             else if (dark) Color(0xFF1A3825) else Color(0xFFDFFAE4)
             accent = if (dynamic) scheme.primary else Color(0xFF36D167)
         }
@@ -224,74 +222,67 @@ private fun MiuixStatusCard(
         }
     }
     val onContainer = when {
-        !dynamic -> scheme.onSurface
-        state == ModuleActivationState.ACTIVE -> scheme.onSecondaryContainer
+        !dynamic -> scheme.onSurfaceContainer
+        state == ModuleActivationState.ACTIVE -> scheme.onSecondaryContainerVariant
         state == ModuleActivationState.RESTART_REQUIRED -> scheme.onTertiaryContainer
         else -> scheme.onErrorContainer
     }
 
-    Row(
-        modifier = Modifier
+    Card(
+        modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min),
+            .padding(top = 12.dp),
+        colors = CardDefaults.defaultColors(color = container, contentColor = onContainer),
     ) {
-        Card(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            cornerRadius = 20.dp,
-            colors = CardDefaults.defaultColors(color = container, contentColor = onContainer),
-        ) {
-            Box {
-                // 与 KernelSU 一致：右下角大图标向右下偏移，让卡片圆角裁掉圆的右下角。
+        Box(Modifier.fillMaxWidth().heightIn(min = 110.dp)) {
+            // 与 KernelSU 一致：右下角大图标向右下偏移，让卡片圆角裁掉圆的右下角。
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .offset(x = 27.dp, y = 31.dp),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                MiuixIcon(
+                    imageVector = content.icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(110.dp),
+                    tint = if (dynamic) accent.copy(alpha = 0.8f) else accent,
+                )
+            }
+            content.mode?.let { mode ->
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .offset(x = 27.dp, y = 31.dp),
-                    contentAlignment = Alignment.BottomEnd,
+                        .matchParentSize()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.BottomStart,
                 ) {
-                    MiuixIcon(
-                        imageVector = content.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(110.dp),
-                        tint = accent.copy(alpha = 0.8f),
+                    MiuixText(
+                        text = mode,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = onContainer,
                     )
                 }
-                content.mode?.let { mode ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.BottomStart,
-                    ) {
-                        MiuixText(
-                            text = mode,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = onContainer,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    contentAlignment = Alignment.TopStart,
-                ) {
-                    Column {
-                        MiuixText(
-                            text = content.title,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onContainer,
-                        )
-                        Spacer(Modifier.height(1.dp))
-                        MiuixText(
-                            text = content.line,
-                            fontSize = 15.sp,
-                            color = onContainer.copy(alpha = 0.8f),
-                        )
-                    }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                contentAlignment = Alignment.TopStart,
+            ) {
+                Column {
+                    MiuixText(
+                        text = content.title,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = onContainer,
+                    )
+                    Spacer(Modifier.height(1.dp))
+                    MiuixText(
+                        text = content.line,
+                        fontSize = 15.sp,
+                        color = onContainer,
+                    )
                 }
             }
         }

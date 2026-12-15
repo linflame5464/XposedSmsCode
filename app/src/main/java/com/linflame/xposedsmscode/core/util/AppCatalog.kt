@@ -4,12 +4,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import java.io.File
-import java.util.zip.ZipFile
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import java.io.File
+import java.util.zip.ZipFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -30,111 +38,133 @@ object AppCatalog {
     )
 
     private val lock = Any()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var inFlight: Deferred<List<Entry>>? = null
+    private var generation = 0L
     @Volatile
     private var entries: List<Entry>? = null
-    private val iconCache = HashMap<String, ImageBitmap?>()
+
+    // Size by bitmap allocation, not app count. A 96px icon usually takes 36 KiB.
+    private val iconBudget = (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(16L * 1024 * 1024).toInt()
+    private val iconCache = object : LruCache<String, ImageBitmap>(iconBudget) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+    }
+    private val iconDispatcher = Dispatchers.IO.limitedParallelism(4)
+    private val iconLocks = Array(32) { Mutex() }
 
     fun cached(): List<Entry>? = entries
 
-    suspend fun load(context: Context, force: Boolean = false): List<Entry> =
-        withContext(Dispatchers.IO) {
-            synchronized(lock) {
-                if (!force) entries?.let { return@synchronized it }
-                val pm = context.packageManager
-                val launchable = HashSet<String>()
-                runCatching {
-                    pm.queryIntentActivities(
-                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
-                    ).forEach { launchable.add(it.activityInfo.packageName) }
-                    pm.queryIntentActivities(
-                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0
-                    ).forEach { launchable.add(it.activityInfo.packageName) }
-                }
-                val loaded = try {
-                    pm.getInstalledApplications(
-                        PackageManager.ApplicationInfoFlags.of(
-                            PackageManager.GET_META_DATA.toLong()
-                        )
-                    )
-                        .map { info ->
-                            val meta = runCatching { info.metaData }.getOrNull()
-                            val hasCode = info.flags and ApplicationInfo.FLAG_HAS_CODE != 0
-                            val system = info.flags and SYSTEM_FLAGS != 0
-                            val isLaunchable = info.packageName in launchable
-                            var xposed = meta != null && (
-                                    meta.containsKey("xposedmodule") ||
-                                            meta.containsKey("xposedminversion") ||
-                                            meta.containsKey("xposeddescription")
-                                    )
-                            if (!xposed && !system && hasCode) {
-                                // 新版 LSPosed/libxposed 模块把声明放在 APK 的 META-INF/xposed 下，
-                                // 旧式模块放在 assets/xposed_init，manifest 里可能完全没有 meta-data。
-                                xposed = runCatching {
-                                    ZipFile(File(info.publicSourceDir)).use { zip ->
-                                        zip.getEntry("META-INF/xposed/module.prop") != null ||
-                                                zip.getEntry("META-INF/xposed/java_init.list") != null ||
-                                                zip.getEntry("assets/xposed_init") != null
-                                    }
-                                }.getOrDefault(false)
-                            }
-                            Entry(
-                                packageName = info.packageName,
-                                label = pm.getApplicationLabel(info).toString(),
-                                isSystem = system,
-                                isLaunchable = isLaunchable,
-                                isXposedModule = xposed,
-                                hasCode = hasCode,
-                            )
-                        }
-                } catch (_: Throwable) {
-                    emptyList()
-                }
-                // 应用列表权限还没授予时会拿到空列表；绝不能把它当成有效缓存，
-                // 否则授权后整进程都用这份空结果，必须重启应用才能恢复。
-                if (loaded.isNotEmpty()) {
-                    entries = loaded
-                    loaded
-                } else {
-                    entries ?: loaded
+    suspend fun load(context: Context, force: Boolean = false): List<Entry> {
+        if (!force) entries?.let { return it }
+        val app = context.applicationContext
+        // Only coordinate publication here. Scanning APKs and waiting for a result never hold the lock.
+        val task = synchronized(lock) {
+            if (!force) entries?.let { return it }
+            inFlight ?: startScan(app, generation).also { scan ->
+                inFlight = scan
+                scan.invokeOnCompletion {
+                    synchronized(lock) { if (inFlight === scan) inFlight = null }
                 }
             }
         }
+        return task.await()
+    }
+
+    // An individual page may leave while another page is still awaiting the same scan.
+    private fun startScan(app: Context, version: Long) = scope.async {
+        val loaded = scanPackages(app)
+        synchronized(lock) {
+            if (generation == version && loaded.isNotEmpty()) entries = loaded
+            // Some ROMs return an empty list until access is granted. Leave that result retryable.
+            entries ?: loaded
+        }
+    }
+
+    private fun scanPackages(context: Context): List<Entry> {
+        val pm = context.packageManager
+        val launchable = HashSet<String>()
+        runCatching {
+            pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+            ).forEach { launchable.add(it.activityInfo.packageName) }
+            pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0
+            ).forEach { launchable.add(it.activityInfo.packageName) }
+        }
+        return try {
+            pm.getInstalledApplications(
+                PackageManager.ApplicationInfoFlags.of(
+                    PackageManager.GET_META_DATA.toLong()
+                )
+            )
+                .map { info ->
+                    val meta = runCatching { info.metaData }.getOrNull()
+                    val hasCode = info.flags and ApplicationInfo.FLAG_HAS_CODE != 0
+                    val system = info.flags and SYSTEM_FLAGS != 0
+                    val isLaunchable = info.packageName in launchable
+                    var xposed = meta != null && (
+                            meta.containsKey("xposedmodule") ||
+                                    meta.containsKey("xposedminversion") ||
+                                    meta.containsKey("xposeddescription")
+                            )
+                    if (!xposed && !system && hasCode) {
+                        // 新版 LSPosed/libxposed 模块把声明放在 APK 的 META-INF/xposed 下，
+                        // 旧式模块放在 assets/xposed_init，manifest 里可能完全没有 meta-data。
+                        xposed = runCatching {
+                            ZipFile(File(info.publicSourceDir)).use { zip ->
+                                zip.getEntry("META-INF/xposed/module.prop") != null ||
+                                        zip.getEntry("META-INF/xposed/java_init.list") != null ||
+                                        zip.getEntry("assets/xposed_init") != null
+                            }
+                        }.getOrDefault(false)
+                    }
+                    Entry(
+                        packageName = info.packageName,
+                        label = pm.getApplicationLabel(info).toString(),
+                        isSystem = system,
+                        isLaunchable = isLaunchable,
+                        isXposedModule = xposed,
+                        hasCode = hasCode,
+                    )
+                }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 
     /** 清空缓存，下次 load 会重新扫描（例如刚授予应用列表权限后调用）。 */
     fun invalidate() {
         synchronized(lock) {
+            generation++
+            inFlight = null
             entries = null
-            iconCache.clear()
+            iconCache.evictAll()
         }
     }
 
     suspend fun icon(context: Context, packageName: String?): ImageBitmap? {
         if (packageName.isNullOrBlank()) return null
-        synchronized(lock) {
-            if (iconCache.containsKey(packageName)) return iconCache[packageName]
-        }
-        val icon = withContext(Dispatchers.IO) {
-            try {
-                context.packageManager.getApplicationIcon(packageName)
-                    .toBitmap(96, 96)
-                    .asImageBitmap()
-            } catch (_: Throwable) {
-                null
+        iconCache.get(packageName)?.let { return it }
+        val app = context.applicationContext
+        val stripe = iconLocks[packageName.hashCode() and (iconLocks.size - 1)]
+        return withContext(iconDispatcher) {
+            stripe.withLock {
+                iconCache.get(packageName)?.let { return@withLock it }
+                val icon = try {
+                    app.packageManager.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap()
+                } catch (_: Exception) {
+                    return@withLock null
+                }
+                iconCache.put(packageName, icon)
+                icon
             }
         }
-        synchronized(lock) {
-            if (icon != null) iconCache[packageName] = icon
-        }
-        return icon
     }
 
     fun invalidateIcons() {
-        synchronized(lock) { iconCache.clear() }
+        iconCache.evictAll()
     }
 
     private const val SYSTEM_FLAGS =
         ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
 }
-
-
-

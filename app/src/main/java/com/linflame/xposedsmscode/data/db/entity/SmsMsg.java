@@ -287,12 +287,13 @@ public class SmsMsg implements Parcelable {
         if (!(o instanceof SmsMsg))
             return false;
         SmsMsg smsMsg = (SmsMsg) o;
-        return id.equals(smsMsg.id);
+        // 未入库的记录没有共享身份，只有上面的引用比较可以判等。
+        return id != null && id.equals(smsMsg.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, sender, body, date, company, smsCode, simSlot, subId, simNumber, favorite, iconPackage);
+        return Objects.hashCode(id);
     }
 
     @Override

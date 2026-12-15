@@ -1,0 +1,29 @@
+# Core path: H = hot, S = startup. Keep theme editor code out of startup layout.
+Lcom/linflame/xposedsmscode/ui/app/SmsCodeApplication;
+HSLcom/linflame/xposedsmscode/ui/app/SmsCodeApplication;->onCreate()V
+Lcom/linflame/xposedsmscode/ui/compose/StyledActivity;
+HSLcom/linflame/xposedsmscode/ui/compose/StyledActivity;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/compose/StyledActivityKt;->**(**)**
+Lcom/linflame/xposedsmscode/ui/MainActivity;
+HSLcom/linflame/xposedsmscode/ui/MainActivity;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/MainActivityKt;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/component/AppStatusCardKt;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/screen/recognition/RecognitionScreenKt;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/component/settings/SettingsScaffoldKt;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/component/bottombar/BottomBar*;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/theme/ThemeKt;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/theme/ThemePreferences;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/theme/MiuixThemeKt;->**(**)**
+HSLcom/linflame/xposedsmscode/ui/theme/MaterialThemeKt;->**(**)**
+
+# Post-startup hot path: Settings -> Theme. Include the Compose preview lambdas for both skins.
+HPLcom/linflame/xposedsmscode/ui/screen/settings/SettingsScreenKt;->**(**)**
+Lcom/linflame/xposedsmscode/ui/screen/theme/ThemeScreenKt;
+Lcom/linflame/xposedsmscode/ui/screen/theme/ThemeScreenMiuixKt;
+Lcom/linflame/xposedsmscode/ui/screen/theme/ThemeScreenMaterialKt;
+HPLcom/linflame/xposedsmscode/ui/screen/theme/ThemeScreen*;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/theme/ComposableSingletons$ThemeScreen*;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/theme/ThemeUiState;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/theme/ThemeActions;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/theme/ThemeExtKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/theme/ColorMode;->**(**)**

@@ -8,7 +8,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +35,9 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): List<SettingsEntry> {
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(
+        prefs, PrefConst.KEY_HIDE_LAUNCHER_ICON, PrefConst.KEY_HIDE_FROM_RECENTS,
+    )
     val scope = rememberCoroutineScope()
 
     val hideIcon = remember(revision) { prefs.getBoolean(PrefConst.KEY_HIDE_LAUNCHER_ICON, false) }
@@ -53,7 +54,7 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
         systemStatus = withContext(Dispatchers.IO) { SystemAppModule.queryStatus(context) }
     }
 
-    LaunchedEffect(Unit) { refreshSystemStatus() }
+    // Lifecycle also delivers ON_RESUME on registration if the owner is already resumed.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         scope.launch { refreshSystemStatus() }
     }
@@ -222,4 +223,3 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
         ),
     )
 }
-

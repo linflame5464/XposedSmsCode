@@ -32,7 +32,7 @@ class ComposeCodeRecordActivity : StyledActivity() {
     @Composable override fun Content() {
         val backStack = rememberNavBackStack<Route>(Route.Records)
         val prefs = remember { getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE) }
-        val revision = rememberPreferenceRevision(prefs)
+        val revision = rememberPreferenceRevision(prefs, PrefConst.KEY_ENABLE_SWIPE_DISMISS)
         val swipeEnabled = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_SWIPE_DISMISS, true) }
         val swipe = if (!swipeEnabled) NavSwipeDirection.None
         else if (LocalLayoutDirection.current == LayoutDirection.Rtl) NavSwipeDirection.RightToLeft

@@ -1,11 +1,32 @@
 package com.linflame.xposedsmscode.ui.rule
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import com.linflame.xposedsmscode.ui.LocalUiMode
+import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.component.miuix.GlassMenuButton
+import com.linflame.xposedsmscode.ui.component.material.ListSearchField
+import com.linflame.xposedsmscode.ui.component.miuix.GlassScreenSearch
+import com.linflame.xposedsmscode.ui.component.miuix.GlassSearchButton
+import com.linflame.xposedsmscode.ui.component.miuix.searchPage
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -61,7 +82,6 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -114,17 +134,31 @@ class CodeRulesActivity : StyledActivity() {
 
 }
 
+// Rule equality ignores database ids: publish each query as a distinct snapshot, even after
+// restoring identical rules with new ids. Never persist drafts or the selection in this cache.
+internal class RuleSnapshot(val rows: List<SmsCodeRule>)
+
+internal class RuleListModel : ViewModel() {
+    val snapshot = MutableStateFlow<RuleSnapshot?>(null)
+}
+
 @Composable
 fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val db = remember { DBManager.get(context) }
+    // Every access is inside an IO operation. Don't open SQLite while composing the route.
+    val db by remember { lazy { DBManager.get(context.applicationContext) } }
     val scope = rememberCoroutineScope()
-    var rules by remember { mutableStateOf<List<SmsCodeRule>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    val owner = LocalActivity.current as ComponentActivity
+    val model = remember(owner) { ViewModelProvider(owner)[RuleListModel::class.java] }
+    val snapshot by model.snapshot.collectAsStateWithLifecycle()
+    val rules = snapshot?.rows.orEmpty()
+    var loading by remember { mutableStateOf(snapshot == null) }
     var refreshing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(editing) { onEditingChange(editing) }
+    val miuix = LocalUiMode.current == UiMode.Miuix
+    var searching by rememberSaveable(miuix) { mutableStateOf(false) }
+    LaunchedEffect(editing, searching) { onEditingChange(editing || searching) }
     DisposableEffect(Unit) { onDispose { onEditingChange(false) } }
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
     var company by rememberSaveable { mutableStateOf("") }
@@ -138,22 +172,23 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
     var actionRule by remember { mutableStateOf<SmsCodeRule?>(null) }
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
     var importHandled by rememberSaveable { mutableStateOf(false) }
-    var search by rememberSaveable { mutableStateOf("") }
-    var menuExpanded by remember { mutableStateOf(false) }
+    var search by rememberSaveable(miuix) { mutableStateOf("") }
     val activity = context
 
     fun runOperation(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
         scope.launch {
-            busy = true
             try {
-                withContext(Dispatchers.IO) { action() }
-                rules = withContext(Dispatchers.IO) {
+                val updated = withContext(Dispatchers.IO) {
+                    action()
                     db.queryAllSmsCodeRules().also {
                         com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
                             com.linflame.xposedsmscode.feature.store.EntityType.CODE_RULES, it
                         )
                     }
                 }
+                model.snapshot.value = RuleSnapshot(updated)
                 PrefSyncUtils.broadcastPreferences(activity)
                 message = activity.getString(R.string.operation_success)
                 editing = false
@@ -170,7 +205,12 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
 
     suspend fun reloadRules() {
         try {
-            rules = withContext(Dispatchers.IO) { db.queryAllSmsCodeRules() }
+            val before = model.snapshot.value
+            val rows = withContext(Dispatchers.IO) { db.queryAllSmsCodeRules() }
+            // A completed write must win over an older, slower read.
+            if (model.snapshot.compareAndSet(before, RuleSnapshot(rows)) && selected.isNotEmpty()) {
+                selected = selected.intersect(rows.mapNotNull { it.id }.toSet())
+            }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             message = activity.getString(R.string.rules_read_failed, e.localizedMessage)
@@ -188,23 +228,51 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pendingImport = it }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val ids = selected
         if (uri != null) runOperation {
             val stream = context.contentResolver.openOutputStream(uri)
                 ?: error(activity.getString(R.string.cannot_write_file))
             RuleExporter(stream).use {
-                it.doExport(db.queryAllSmsCodeRules().filter { selected.isEmpty() || it.id in selected })
+                it.doExport(db.queryAllSmsCodeRules().filter { ids.isEmpty() || it.id in ids })
             }
         }
     }
 
     BackHandler(editing) { editing = false }
 
-    val visibleRules = rules.filter {
-        "${it.company} ${it.codeKeyword} ${it.codeRegex}".contains(search, true)
+    val visibleRules = remember(snapshot, search) {
+        if (search.isBlank()) rules else rules.filter {
+            "${it.company} ${it.codeKeyword} ${it.codeRegex}".contains(search, true)
+        }
     }
     // 有选中项即进入多选模式：此时点击规则切换选中状态，而不是打开编辑。
     val selectionMode = selected.isNotEmpty()
 
+    fun editRule(rule: SmsCodeRule?) {
+        searching = false
+        editId = rule?.id
+        company = rule?.company.orEmpty()
+        keyword = rule?.codeKeyword.orEmpty()
+        regex = rule?.codeRegex.orEmpty()
+        error = null
+        editing = true
+    }
+
+    val ruleRow: @Composable (SmsCodeRule) -> Unit = { rule ->
+        RuleItem(
+            rule = rule,
+            selected = rule.id in selected,
+            busy = busy,
+            onClick = {
+                if (selectionMode) {
+                    rule.id?.let { id -> selected = if (id in selected) selected - id else selected + id }
+                } else editRule(rule)
+            },
+            onLongClick = { actionRule = rule },
+        )
+    }
+
+    val pageRules = if (miuix) rules else visibleRules
     val groups = if (editing) {
         listOf(
             SettingsGroup(
@@ -299,11 +367,12 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                                 ) { Text(stringResource(R.string.load_template)) }
                                 StyleTextButton(
                                     onClick = {
+                                        val template = SmsCodeRule(company, keyword, regex)
                                         scope.launch {
                                             val success = withContext(Dispatchers.IO) {
                                                 com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntityToFile(
                                                     com.linflame.xposedsmscode.feature.store.EntityType.CODE_RULE_TEMPLATE,
-                                                    SmsCodeRule(company, keyword, regex)
+                                                    template
                                                 )
                                             }
                                             message = activity.getString(
@@ -359,7 +428,7 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 })))
             }
-            if (visibleRules.isEmpty() && !loading) {
+            if (pageRules.isEmpty() && !loading) {
                 add(SettingsGroup(entries = listOf(SettingsEntry.Custom {
                     Text(
                         stringResource(R.string.no_rules),
@@ -368,160 +437,89 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                     )
                 })))
             }
-            visibleRules.forEach { rule ->
-                add(
-                    SettingsGroup(
-                        entries = listOf(
-                            SettingsEntry.Custom {
-                                RuleItem(
-                                    rule = rule,
-                                    selected = rule.id in selected,
-                                    busy = busy,
-                                    onClick = {
-                                        if (selectionMode) {
-                                            rule.id?.let { id ->
-                                                selected = if (id in selected) {
-                                                    selected - id
-                                                } else {
-                                                    selected + id
-                                                }
-                                            }
-                                        } else {
-                                            editId = rule.id
-                                            company = rule.company.orEmpty()
-                                            keyword = rule.codeKeyword
-                                            regex = rule.codeRegex
-                                            error = null
-                                            editing = true
-                                        }
-                                    },
-                                    onLongClick = { actionRule = rule },
-                                )
-                            }
-                        )
-                    )
-                )
+            pageRules.forEach { rule ->
+                add(SettingsGroup(entries = listOf(SettingsEntry.Custom { ruleRow(rule) })))
             }
         }
     }
 
-    SettingsScaffold(
-        title = if (editing) stringResource(R.string.edit_rule) else stringResource(R.string.rules_title),
-        groups = groups,
-        bottomInnerPadding = 32.dp,
-        onBack = { if (editing) editing = false else onBack() },
-        isRefreshing = refreshing,
-        onRefresh = {
-            if (!busy && !refreshing) {
-                refreshing = true
-                scope.launch {
-                    try {
-                        reloadRules()
-                        delay(500)
-                    } finally {
-                        refreshing = false
-                    }
-                }
+    val actions = buildList<RuleAction> {
+        add(RuleAction(activity.getString(R.string.new_rule), !busy) { editRule(null) })
+        if (pageRules.isNotEmpty()) {
+            val allSelected = pageRules.all { it.id in selected }
+            add(RuleAction(activity.getString(if (allSelected) R.string.deselect_all_rules else R.string.select_all_rules)) {
+                selected = if (allSelected) emptySet() else pageRules.mapNotNull { it.id }.toSet()
+            })
+            if (selected.isNotEmpty()) {
+                add(RuleAction(activity.getString(R.string.delete_selected_count, selected.size), !busy) {
+                    deleteSelection = true
+                })
             }
-        },
-        header = if (editing) null else {
-            {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    StyleTextField(
-                        search, { search = it },
-                        label = { Text(stringResource(R.string.search_rules)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        },
-        actions = {
-            if (!editing) {
-                Box {
-                    StyleIconButton(onClick = { menuExpanded = true }) {
-                        Icon(
-                            Icons.Rounded.MoreVert,
-                            stringResource(R.string.more_actions),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.new_rule)) },
-                            enabled = !busy,
-                            onClick = {
-                                menuExpanded = false
-                                editId = null
-                                company = ""
-                                keyword = ""
-                                regex = ""
-                                error = null
-                                editing = true
-                            },
-                        )
-                        if (visibleRules.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (selected.size == visibleRules.size) {
-                                                R.string.deselect_all_rules
-                                            } else {
-                                                R.string.select_all_rules
-                                            }
-                                        )
-                                    )
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    selected = if (selected.size == visibleRules.size) {
-                                        emptySet()
-                                    } else {
-                                        visibleRules.mapNotNull { it.id }.toSet()
-                                    }
-                                },
-                            )
-                            if (selected.isNotEmpty()) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            activity.getString(
-                                                R.string.delete_selected_count,
-                                                selected.size,
-                                            )
-                                        )
-                                    },
-                                    enabled = !busy,
-                                    onClick = {
-                                        menuExpanded = false
-                                        deleteSelection = true
-                                    },
-                                )
-                            }
+        }
+        add(RuleAction(activity.getString(R.string.backup_rules), !busy) { exporter.launch("rules.scebak") })
+        add(RuleAction(activity.getString(R.string.restore_rules), !busy) { importer.launch(arrayOf("*/*")) })
+    }
+
+    val page: @Composable () -> Unit = {
+        SettingsScaffold(
+            title = if (editing) stringResource(R.string.edit_rule) else stringResource(R.string.rules_title),
+            groups = groups,
+            bottomInnerPadding = 32.dp,
+            onBack = { if (editing) editing = false else onBack() },
+            isRefreshing = refreshing,
+            onRefresh = {
+                if (!loading && !busy && !refreshing) {
+                    refreshing = true
+                    scope.launch {
+                        try {
+                            reloadRules()
+                        } finally {
+                            refreshing = false
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.backup_rules)) },
-                            enabled = !busy,
-                            onClick = {
-                                menuExpanded = false
-                                exporter.launch("rules.scebak")
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.restore_rules)) },
-                            enabled = !busy,
-                            onClick = {
-                                menuExpanded = false
-                                importer.launch(arrayOf("*/*"))
-                            },
-                        )
+                    }
+                }
+            },
+            header = if (editing || miuix) null else {
+                {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        ListSearchField(search, { search = it }, stringResource(R.string.search_rules))
+                    }
+                }
+            },
+            actions = {
+                if (!editing) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (miuix) GlassSearchButton(stringResource(R.string.search_rules)) { searching = true }
+                        RuleMenu(miuix, actions)
+                    }
+                }
+            },
+        )
+    }
+    if (miuix) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.searchPage(searching)) { page() }
+            GlassScreenSearch(
+                expanded = searching,
+                query = search,
+                onQueryChange = { search = it },
+                onDismiss = { searching = false },
+                label = stringResource(R.string.search_rules),
+            ) { state, padding ->
+                LazyColumn(state = state, contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+                    if (visibleRules.isEmpty() && !loading) {
+                        item { Text(stringResource(R.string.no_rules), Modifier.padding(16.dp), color = styleSecondaryColor()) }
+                    }
+                    items(visibleRules) { rule ->
+                        Card(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { ruleRow(rule) }
                     }
                 }
             }
-        },
-    )
+        }
+    } else page()
 
     pendingImport?.let { uri ->
         StyleDialog(
@@ -576,12 +574,7 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                     StyleTextButton(
                         onClick = {
                             actionRule = null
-                            editId = rule.id
-                            company = rule.company.orEmpty()
-                            keyword = rule.codeKeyword
-                            regex = rule.codeRegex
-                            error = null
-                            editing = true
+                            editRule(rule)
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.record_edit_title)) }
@@ -693,6 +686,34 @@ private fun RuleItem(
                 contentDescription = stringResource(R.string.select),
                 tint = MaterialTheme.colorScheme.primary,
             )
+        }
+    }
+}
+
+private class RuleAction(val title: String, val enabled: Boolean = true, val run: () -> Unit)
+
+@Composable
+private fun RuleMenu(miuix: Boolean, actions: List<RuleAction>) {
+    val label = stringResource(R.string.more_actions)
+    if (miuix) {
+        GlassMenuButton(icon = MiuixIcons.Symbol.MoreCircle.toImageVector(), contentDescription = label) { dismiss ->
+            actions.forEach { action ->
+                GlassPopupItem(text = action.title, enabled = action.enabled, onClick = { dismiss(); action.run() })
+            }
+        }
+    } else {
+        var expanded by remember { mutableStateOf(false) }
+        Box {
+            StyleIconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, label) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                actions.forEach { action ->
+                    DropdownMenuItem(
+                        text = { Text(action.title) },
+                        enabled = action.enabled,
+                        onClick = { expanded = false; action.run() },
+                    )
+                }
+            }
         }
     }
 }

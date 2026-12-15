@@ -35,6 +35,11 @@ public final class SettingsBackup {
     }
 
     public static boolean exportSettings(Context context, Uri uri) {
+        return exportSettings(context, uri, false);
+    }
+
+    /** Include WebDAV configuration only when the user opts in for a local backup. */
+    public static boolean exportSettings(Context context, Uri uri, boolean includeWebDav) {
         SharedPreferences sp = getPreferences(context);
         android.os.Bundle supportedSettings = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
         try (JsonWriter writer = new JsonWriter(new OutputStreamWriter(
@@ -44,7 +49,9 @@ public final class SettingsBackup {
             writer.name(BackupConst.KEY_VERSION).value(BackupConst.BACKUP_VERSION);
             writer.name(BackupConst.KEY_SETTINGS).beginObject();
             for (Map.Entry<String, ?> entry : sp.getAll().entrySet()) {
-                if (isSimSettingKey(entry.getKey())) continue;
+                // Keep WebDAV credentials out of cloud exports and local backups by default.
+                if (isSimSettingKey(entry.getKey())
+                        || (!includeWebDav && entry.getKey().startsWith("pref_webdav_"))) continue;
                 if (supportedSettings.containsKey(entry.getKey())
                         || "ui_night_mode".equals(entry.getKey())) {
                     writeValue(writer, entry.getKey(), entry.getValue());
@@ -105,7 +112,7 @@ public final class SettingsBackup {
     public static int importSettings(Context context, Uri uri) {
         SharedPreferences prefs = getPreferences(context);
         SharedPreferences.Editor editor = prefs.edit();
-        Map<String, Boolean> importedBooleans = new HashMap<>();
+        android.os.Bundle defaults = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
         List<SimCardBackup> simCards = new ArrayList<>();
         List<String> blockedApps = null;
         int count = 0;
@@ -120,7 +127,7 @@ public final class SettingsBackup {
                     reader.beginObject();
                     while (reader.hasNext()) {
                         String key = reader.nextName();
-                        if (readValue(reader, key, editor, importedBooleans)) {
+                        if (readValue(reader, key, editor, defaults)) {
                             count++;
                         }
                     }
@@ -191,13 +198,12 @@ public final class SettingsBackup {
         }
     }
 
-    private static boolean readValue(JsonReader reader, String key, SharedPreferences.Editor editor, Map<String, Boolean> importedBooleans)
+    private static boolean readValue(JsonReader reader, String key, SharedPreferences.Editor editor, android.os.Bundle defaults)
             throws Exception {
         if (isSimSettingKey(key)) {
             reader.skipValue();
             return false;
         }
-        android.os.Bundle defaults = com.linflame.xposedsmscode.core.prefs.PrefDefaults.newBundle();
         Object expected = defaults.get(key);
         if ("ui_night_mode".equals(key)) {
             if (reader.peek() != JsonToken.NUMBER) throw new IllegalArgumentException("Invalid theme value");
@@ -212,9 +218,7 @@ public final class SettingsBackup {
             if (reader.peek() != JsonToken.BOOLEAN) {
                 throw new IllegalArgumentException("Invalid preference type: " + key);
             }
-            boolean booleanValue = reader.nextBoolean();
-            importedBooleans.put(key, booleanValue);
-            editor.putBoolean(key, booleanValue);
+            editor.putBoolean(key, reader.nextBoolean());
             return true;
         }
 
@@ -340,7 +344,6 @@ public final class SettingsBackup {
         if (cards.isEmpty()) return;
         SharedPreferences prefs = getPreferences(context);
         Map<Integer, String> localRemarks = new HashMap<>();
-        Map<Integer, String> localPrefixes = new HashMap<>();
         Map<Integer, String> localNumbers = new HashMap<>();
         for (int slot = 0; slot < 2; slot++) {
             String remark = getString(prefs, remarkKey(slot));
@@ -370,7 +373,6 @@ public final class SettingsBackup {
                 }
             }
             if (!remark.isEmpty()) localRemarks.put(slot, remark);
-            if (!prefix.isEmpty()) localPrefixes.put(slot, prefix);
             if (!number.isEmpty()) localNumbers.put(slot, number);
         }
 
@@ -471,5 +473,4 @@ public final class SettingsBackup {
         return context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE);
     }
 }
-
 

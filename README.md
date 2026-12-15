@@ -6,9 +6,10 @@
 
 ## 界面
 
-- 参照 KernelSU 实现彻底重写
-- Material 3 与 MIUIX 双风格，首次安装默认 MIUIX
-- KernelSU 同款悬浮液态玻璃底栏、分段设置列表与可折叠大标题顶栏
+- 参照 KernelSU 管理器实现 Material 3 与 MIUIX 双风格，首次安装默认 MIUIX
+- MIUIX 玻璃顶栏、搜索、菜单与弹窗；Material 3 分段设置列表
+- 可用宽度达到 840 dp 时切换为可折叠侧边导航栏，启用 MIUIX 悬浮底栏时除外
+- 主题页可预览配色，调整纯黑背景、页面缩放和横向翻页手势
 
 ## 功能
 
@@ -25,7 +26,7 @@
 
 - Android 13 及以上
 - LibXposed api 102
-- root 仅用于系统应用固化
+- root 仅用于系统应用固化，以及电源菜单中的重启手机
 
 ## 下载
 

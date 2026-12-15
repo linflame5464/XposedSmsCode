@@ -46,11 +46,12 @@ public class PrefSyncUtils {
         Bundle bundle = PrefDefaults.newBundle();
         if (sp == null) return bundle;
 
-        // Overlay actual user values
+        // WebDAV 配置只供本应用使用。保留空默认值，以覆盖旧版本在接收端缓存的凭据。
         Map<String, ?> all = sp.getAll();
         if (all != null) {
             for (Map.Entry<String, ?> entry : all.entrySet()) {
                 String k = entry.getKey();
+                if (k == null || k.startsWith("pref_webdav_")) continue;
                 Object v = entry.getValue();
                 if (v instanceof Boolean) bundle.putBoolean(k, (Boolean) v);
                 else if (v instanceof String) bundle.putString(k, (String) v);

@@ -29,12 +29,13 @@ object SimCardReader {
                 if (slot < 0) return@forEach
                 val subscriptionNumber = runCatching { info.number.orEmpty().trim() }
                     .getOrDefault("")
-                val line1 = runCatching {
-                    context.getSystemService(TelephonyManager::class.java)
-                        ?.createForSubscriptionId(info.subscriptionId)
-                        ?.line1Number
-                }.getOrNull().orEmpty().trim()
-                val usable = subscriptionNumber.ifEmpty { line1 }
+                val usable = subscriptionNumber.ifEmpty {
+                    runCatching {
+                        context.getSystemService(TelephonyManager::class.java)
+                            ?.createForSubscriptionId(info.subscriptionId)
+                            ?.line1Number
+                    }.getOrNull().orEmpty().trim()
+                }
                 if (usable.isNotEmpty() || !result.containsKey(slot)) {
                     result[slot] = usable
                 }

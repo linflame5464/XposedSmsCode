@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="288dp" android:height="288dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <!-- Keep the rounded tile inside Android's circular splash mask. -->
+            <group android:pivotX="54" android:pivotY="54" android:scaleX="0.60" android:scaleY="0.60">
+                <path android:pathData="M29,6 H79 A23,23 0,0 1,102,29 V79 A23,23 0,0 1,79,102 H29 A23,23 0,0 1,6,79 V29 A23,23 0,0 1,29,6 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:startX="6" android:startY="6" android:endX="102" android:endY="102"
+                            android:startColor="#2112A9" android:endColor="#006BFA" android:type="linear" />
+                    </aapt:attr>
+                </path>
+                <path android:name="bubble" android:strokeWidth="5.2" android:strokeColor="#FFFFFF"
+                    android:strokeLineCap="round" android:strokeLineJoin="round"
+                    android:pathData="M44,33H65C73,33 78,39 78,47V61C78,69 73,75 65,75H43L33,80L36,69C31,66 29,62 29,57V47C29,39 35,33 44,33Z" />
+                <path android:name="first" android:pathData="M44,61V47" android:strokeColor="#50F8D2"
+                    android:strokeLineCap="round" android:strokeWidth="5.5" />
+                <path android:name="second" android:pathData="M54,61V47" android:strokeColor="#50F8D2"
+                    android:strokeLineCap="round" android:strokeWidth="5.5" />
+                <path android:name="third" android:pathData="M64,61V47" android:strokeColor="#50F8D2"
+                    android:strokeLineCap="round" android:strokeWidth="5.5" />
+                <group android:name="spark" android:pivotX="80" android:pivotY="34">
+                    <path android:fillColor="#50F8F2" android:pathData="M80,24C81,30 83,32 89,34C83,35 81,38 80,44C78,38 76,35 70,34C76,32 78,30 80,24Z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="bubble">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueType="floatType"
+                android:valueFrom="0" android:valueTo="1" android:duration="275"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="first">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueType="floatType"
+                android:valueFrom="0" android:valueTo="1" android:startOffset="125" android:duration="140"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="second">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueType="floatType"
+                android:valueFrom="0" android:valueTo="1" android:startOffset="175" android:duration="140"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="third">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueType="floatType"
+                android:valueFrom="0" android:valueTo="1" android:startOffset="225" android:duration="140"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="spark">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:propertyName="scaleX" android:valueType="floatType"
+                    android:valueFrom="0" android:valueTo="1" android:startOffset="275" android:duration="225"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="scaleY" android:valueType="floatType"
+                    android:valueFrom="0" android:valueTo="1" android:startOffset="275" android:duration="225"
+                    android:interpolator="@android:anim/overshoot_interpolator" />
+                <objectAnimator android:propertyName="rotation" android:valueType="floatType"
+                    android:valueFrom="-45" android:valueTo="0" android:startOffset="275" android:duration="225"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

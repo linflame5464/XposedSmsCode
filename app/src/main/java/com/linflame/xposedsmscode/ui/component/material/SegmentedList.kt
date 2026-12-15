@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -22,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,7 +83,6 @@ private fun defaultSingleSegmentedShape(index: Int, count: Int): ListItemShapes 
 fun SegmentedColumn(
     modifier: Modifier = Modifier,
     title: String = "",
-    visibleLen: Int = 0,
     content: List<@Composable () -> Unit>,
 ) {
     if (content.isEmpty()) return
@@ -102,7 +101,7 @@ fun SegmentedColumn(
                 CompositionLocalProvider(
                     LocalListItemShapes provides defaultSingleSegmentedShape(
                         index = index,
-                        count = if (visibleLen > 0) visibleLen else content.size
+                        count = content.size
                     ),
                 ) {
                     itemContent()
@@ -235,6 +234,18 @@ fun SegmentedColumn(
     }
 }
 
+@Composable
+fun SegmentedItem(
+    index: Int,
+    count: Int,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalListItemShapes provides defaultSingleSegmentedShape(index, count),
+    ) {
+        content()
+    }
+}
 
 @Composable
 fun SegmentedItemContainer(
@@ -280,72 +291,6 @@ fun SegmentedListItem(
         overlineContent = overlineContent,
         supportingContent = supportingContent,
         verticalAlignment = Alignment.CenterVertically,
-        content = headlineContent
-    )
-}
-
-@Composable
-fun SegmentedListItem(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    colors: ListItemColors = defaultSegmentedColors(),
-    interactionSource: MutableInteractionSource? = null,
-    headlineContent: @Composable () -> Unit,
-    overlineContent: @Composable (() -> Unit)? = null,
-    supportingContent: @Composable (() -> Unit)? = null,
-    leadingContent: @Composable (() -> Unit)? = null,
-    trailingContent: @Composable (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    SegmentedListItem(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        leadingContent = leadingContent,
-        trailingContent = trailingContent,
-        overlineContent = overlineContent,
-        supportingContent = supportingContent,
-        verticalAlignment = Alignment.CenterVertically,
-        onLongClick = onLongClick,
-        content = headlineContent
-    )
-}
-
-@Composable
-fun SegmentedListItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    colors: ListItemColors = defaultSegmentedColors(),
-    interactionSource: MutableInteractionSource? = null,
-    headlineContent: @Composable () -> Unit,
-    overlineContent: @Composable (() -> Unit)? = null,
-    supportingContent: @Composable (() -> Unit)? = null,
-    leadingContent: @Composable (() -> Unit)? = null,
-    trailingContent: @Composable (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    SegmentedListItem(
-        selected = selected,
-        onClick = onClick,
-        shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1),
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        leadingContent = leadingContent,
-        trailingContent = trailingContent,
-        overlineContent = overlineContent,
-        supportingContent = supportingContent,
-        verticalAlignment = Alignment.CenterVertically,
-        onLongClick = onLongClick,
         content = headlineContent
     )
 }
@@ -463,7 +408,3 @@ fun SegmentedDropdownItem(
         }
     }
 }
-
-
-
-

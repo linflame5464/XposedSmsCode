@@ -2,6 +2,29 @@
 
 [中文](CHANGELOG.md)
 
+## 4.5
+
+### New interface
+
+- Synced the latest KernelSU interface style
+- Main navigation simplified to four tabs: Home, Actions, Data, Settings; notifications moved to a separate page under Actions
+- Added a system launch animation based on the app icon
+
+### Performance
+
+- Major performance improvements that reduce UI stutter
+- Optimized cold start by reducing duplicate work and blocking during startup
+- Secondary pages now defer heavy content until after the navigation transition for smoother page changes
+- Added Baseline Profile precompilation for key paths including startup, home navigation and theme settings
+- Rewrote the input-block settings page: the app list loads row by row, shares scan results, and improves icon caching and alphabet indexing
+- Optimized data loading for code records and rules, reducing repeated queries and unnecessary waits
+
+### Other improvements
+
+- Added an "Include WebDAV settings" switch to the local backup dialog, off by default. When enabled, backing up app settings or all data includes the WebDAV URL, credentials and sync settings; restoring reapplies the scheduled sync configuration.
+- Fixed WebDAV scope boundaries, stale alarms firing after scheduled sync was disabled, and possible data loss while restoring record files.
+- Fixed import/export dialogs losing state after Activity recreation, SIM permission handling, and UI scale percentage display.
+
 ## 4.4
 
 - Added: detect and support third-party modules that persist the app as a system app

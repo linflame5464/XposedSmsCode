@@ -58,30 +58,30 @@ public final class SimCardConfigStore {
      * 取某卡槽当前那张卡的 ICCID；取不到返回 null。
      */
     public static String iccIdForSlot(Context context, int slot) {
-        if (context == null || slot < 0) return null;
-        try {
-            SubscriptionManager sm = (SubscriptionManager)
-                    context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
-            if (sm == null) return null;
-            SubscriptionInfo info = sm.getActiveSubscriptionInfoForSimSlotIndex(slot);
-            return info == null ? null : emptyToNull(info.getIccId());
-        } catch (Throwable t) {
-            return null;
-        }
+        return activeIccId(context, slot, true);
     }
 
     /**
      * 取某个 subId 对应卡的 ICCID；取不到返回 null。
      */
     public static String iccIdForSubId(Context context, int subId) {
-        if (context == null || subId < 0) return null;
+        return activeIccId(context, subId, false);
+    }
+
+    private static String activeIccId(Context context, int id, boolean bySlot) {
+        if (context == null || id < 0) return null;
         try {
-            SubscriptionManager sm = (SubscriptionManager)
-                    context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+            SubscriptionManager sm = context.getSystemService(SubscriptionManager.class);
             if (sm == null) return null;
-            SubscriptionInfo info = sm.getActiveSubscriptionInfo(subId);
+            SubscriptionInfo info = bySlot
+                    ? sm.getActiveSubscriptionInfoForSimSlotIndex(id)
+                    : sm.getActiveSubscriptionInfo(id);
             return info == null ? null : emptyToNull(info.getIccId());
-        } catch (Throwable t) {
+        } catch (SecurityException denied) {
+            // 订阅信息的权限取决于当前调用方，且可能在读取时被撤销。
+            return null;
+        } catch (RuntimeException unavailable) {
+            // 设备没有电话服务或订阅已失效。
             return null;
         }
     }

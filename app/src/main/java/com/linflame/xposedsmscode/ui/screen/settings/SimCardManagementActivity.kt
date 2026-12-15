@@ -77,10 +77,16 @@ class SimCardManagementActivity : StyledActivity() {
 @Composable
 fun SimCardManagementScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val strings = androidx.compose.ui.platform.LocalResources.current
     val prefs = remember {
         context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
     }
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(
+        prefs,
+        PrefConst.KEY_SIM_SLOT1_REMARK, PrefConst.KEY_SIM_SLOT2_REMARK,
+        PrefConst.KEY_SIM_SLOT1_PREFIX, PrefConst.KEY_SIM_SLOT2_PREFIX,
+        PrefConst.KEY_SIM_SLOT1_NUMBER, PrefConst.KEY_SIM_SLOT2_NUMBER,
+    )
     val scope = rememberCoroutineScope()
     var editingSlot by remember { mutableStateOf<Int?>(null) }
     var expandedSlot by remember { mutableStateOf<Int?>(null) }
@@ -179,7 +185,7 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
     fun saveNumbers() {
         scope.launch {
             val count = withContext(Dispatchers.IO) { applySystemNumbers() }
-            message = context.getString(
+            message = strings.getString(
                 if (count > 0) R.string.sim_number_found else R.string.sim_number_unavailable
             )
             refreshToken++
@@ -190,7 +196,7 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         if (grants.values.all { it }) saveNumbers()
-        else message = context.getString(R.string.sim_number_permission_denied)
+        else message = strings.getString(R.string.sim_number_permission_denied)
     }
 
     fun requestNumbers() {

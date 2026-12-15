@@ -28,7 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -36,7 +36,6 @@ import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.core.prefs.PreferenceRules
-import com.linflame.xposedsmscode.ui.component.bottombar.LocalMainPagerState
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
@@ -47,10 +46,14 @@ import com.linflame.xposedsmscode.ui.screen.common.AppChoiceDialog
 fun NotificationScreen(
     context: Context,
     prefs: SharedPreferences,
-    bottomInnerPadding: Dp,
+    onBack: () -> Unit,
+    onOpenHome: () -> Unit,
 ) {
-    val revision = rememberPreferenceRevision(prefs)
-    val mainPagerState = LocalMainPagerState.current
+    val revision = rememberPreferenceRevision(
+        prefs,
+        PrefConst.KEY_SHOW_CODE_NOTIFICATION, PrefConst.KEY_SHOW_TOAST, PrefConst.KEY_NOTIFY_FROM_APP,
+        PrefConst.KEY_AUTO_CANCEL_CODE_NOTIFICATION, PrefConst.KEY_NOTIFICATION_RETENTION_TIME,
+    )
     var showRetention by rememberSaveable { mutableStateOf(false) }
     var permissionGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
     var batteryOptimized by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
@@ -87,7 +90,7 @@ fun NotificationScreen(
         PrefSyncUtils.broadcastPreferences(context)
     }
 
-    val entries = buildList {
+    val alerts = buildList {
         add(
             SettingsEntry.Switch(
                 title = stringResource(R.string.notification_show_title),
@@ -106,6 +109,8 @@ fun NotificationScreen(
                 onCheckedChange = { setBoolean(PrefConst.KEY_SHOW_TOAST, it) },
             )
         )
+    }
+    val delivery = buildList {
         add(
             SettingsEntry.Switch(
                 title = stringResource(R.string.notification_from_app_title),
@@ -138,7 +143,7 @@ fun NotificationScreen(
                     title = stringResource(R.string.notification_system_app_title),
                     summary = stringResource(R.string.notification_system_app_summary),
                     icon = Icons.Rounded.Security,
-                    onClick = { mainPagerState.animateToPage(0) },
+                    onClick = onOpenHome,
                 )
             )
         }
@@ -152,6 +157,8 @@ fun NotificationScreen(
                 )
             )
         }
+    }
+    val expiry = buildList {
         add(
             SettingsEntry.Switch(
                 title = stringResource(R.string.notification_auto_cancel_title),
@@ -174,8 +181,13 @@ fun NotificationScreen(
 
     SettingsScaffold(
         title = stringResource(R.string.tab_notifications),
-        bottomInnerPadding = bottomInnerPadding,
-        groups = listOf(SettingsGroup(entries = entries)),
+        onBack = onBack,
+        bottomInnerPadding = 32.dp,
+        groups = listOf(
+            SettingsGroup(entries = alerts),
+            SettingsGroup(entries = delivery),
+            SettingsGroup(entries = expiry),
+        ),
     )
 
     if (showRetention) {
@@ -226,5 +238,3 @@ private fun requestBatteryOptimization(context: Context) {
 fun hasNotificationPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-
-

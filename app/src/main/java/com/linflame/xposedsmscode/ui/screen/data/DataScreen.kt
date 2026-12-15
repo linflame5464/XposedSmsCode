@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -26,8 +27,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,10 +46,15 @@ import com.linflame.xposedsmscode.feature.backup.AllDataBackup
 import com.linflame.xposedsmscode.feature.backup.BackupScope
 import com.linflame.xposedsmscode.feature.backup.CodeRecordsBackup
 import com.linflame.xposedsmscode.feature.backup.SettingsBackup
+import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsActionRow
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
+import com.linflame.xposedsmscode.ui.component.material.ExpressiveSwitch
+import com.linflame.xposedsmscode.ui.component.settings.PageAction
+import com.linflame.xposedsmscode.ui.record.compose.RecordCleanupActivity
+import androidx.compose.material.icons.rounded.AutoDelete
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
@@ -64,7 +74,7 @@ fun DataScreen(
     prefs: SharedPreferences,
     bottomInnerPadding: Dp,
 ) {
-    val revision = rememberPreferenceRevision(prefs)
+    val revision = rememberPreferenceRevision(prefs, PrefConst.KEY_ENABLE_CODE_RECORDS)
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
 
@@ -84,10 +94,12 @@ fun DataScreen(
         }
     }
 
-    var pendingScope by remember { mutableStateOf(BackupScope.ALL) }
-    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
-    var backupMenu by remember { mutableStateOf(false) }
-    var restoreMenu by remember { mutableStateOf(false) }
+    // Both the document picker and permission prompt can outlive this Activity.
+    // Keep their request state, not the running coroutine's busy flag.
+    var pendingScope by rememberSaveable { mutableStateOf(BackupScope.ALL) }
+    var pendingImportUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var menu by rememberSaveable { mutableStateOf<BackupMenu?>(null) }
+    var includeWebDav by rememberSaveable { mutableStateOf(false) }
 
     fun performImport(uri: Uri, permissionRequested: Boolean, notificationGranted: Boolean) {
         runBackup(
@@ -114,6 +126,8 @@ fun DataScreen(
                     applyLauncherIconVisibility(context)
                     AppIconRuleStore.applyToRecords(context)
                     SimCardDataBinder.bindExisting(context)
+                    // Imported WebDAV settings may enable or change scheduled sync.
+                    WebDavSyncScheduler.schedule(context, force = true)
                 }
                 success
             }
@@ -126,9 +140,9 @@ fun DataScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         runBackup({ context.getString(R.string.operation_success) }) {
             when (pendingScope) {
-                BackupScope.SETTINGS -> SettingsBackup.exportSettings(context, uri)
+                BackupScope.SETTINGS -> SettingsBackup.exportSettings(context, uri, includeWebDav)
                 BackupScope.RECORDS -> CodeRecordsBackup.exportRecords(context, uri)
-                BackupScope.ALL -> AllDataBackup.exportAll(context, uri)
+                BackupScope.ALL -> AllDataBackup.exportAll(context, uri, includeWebDav)
             }
         }
     }
@@ -162,7 +176,7 @@ fun DataScreen(
 
     fun startBackup(scope: BackupScope) {
         pendingScope = scope
-        backupMenu = false
+        menu = null
         val name = when (scope) {
             BackupScope.SETTINGS -> "xposedsmscode-settings.json"
             BackupScope.RECORDS -> "xposedsmscode-records.json"
@@ -173,12 +187,15 @@ fun DataScreen(
 
     fun startRestore(scope: BackupScope) {
         pendingScope = scope
-        restoreMenu = false
+        menu = null
         importLauncher.launch(arrayOf("application/json", "*/*"))
     }
 
     SettingsScaffold(
         title = stringResource(R.string.tab_data),
+        actions = {
+            PageAction(Icons.Rounded.History, R.string.records_history_title) { ComposeCodeRecordActivity.start(context) }
+        },
         bottomInnerPadding = bottomInnerPadding,
         header = if (busy) {
             {
@@ -209,6 +226,12 @@ fun DataScreen(
                         onClick = { ComposeCodeRecordActivity.start(context) },
                     ),
                     SettingsEntry.Link(
+                        title = stringResource(R.string.record_cleanup_title),
+                        summary = stringResource(R.string.record_cleanup_options_summary),
+                        icon = Icons.Rounded.AutoDelete,
+                        onClick = { RecordCleanupActivity.start(context) },
+                    ),
+                    SettingsEntry.Link(
                         title = stringResource(R.string.sim_management_title),
                         summary = stringResource(R.string.sim_management_summary),
                         icon = Icons.Rounded.Phone,
@@ -224,8 +247,10 @@ fun DataScreen(
                             title = stringResource(R.string.backup_data_title),
                             summary = stringResource(R.string.backup_data_summary),
                             onClick = {
-                                restoreMenu = false
-                                backupMenu = true
+                                if (!busy) {
+                                    includeWebDav = false
+                                    menu = BackupMenu.EXPORT
+                                }
                             },
                         )
                     },
@@ -234,10 +259,7 @@ fun DataScreen(
                             icon = Icons.Rounded.Restore,
                             title = stringResource(R.string.restore_data_title),
                             summary = stringResource(R.string.restore_data_summary),
-                            onClick = {
-                                backupMenu = false
-                                restoreMenu = true
-                            },
+                            onClick = { if (!busy) menu = BackupMenu.IMPORT },
                         )
                     },
                     SettingsEntry.Link(
@@ -251,23 +273,27 @@ fun DataScreen(
         )
     )
 
-    if (backupMenu) {
+    if (menu == BackupMenu.EXPORT) {
         BackupScopeDialog(
             title = stringResource(R.string.backup_data_title),
             description = stringResource(R.string.backup_data_summary),
-            onDismiss = { backupMenu = false },
+            onDismiss = { menu = null },
             onSelected = { startBackup(it) },
+            includeWebDav = includeWebDav,
+            onIncludeWebDavChange = { includeWebDav = it },
         )
     }
-    if (restoreMenu) {
+    if (menu == BackupMenu.IMPORT) {
         BackupScopeDialog(
             title = stringResource(R.string.restore_data_title),
             description = stringResource(R.string.restore_data_summary),
-            onDismiss = { restoreMenu = false },
+            onDismiss = { menu = null },
             onSelected = { startRestore(it) },
         )
     }
 }
+
+private enum class BackupMenu { EXPORT, IMPORT }
 
 @Composable
 private fun BackupScopeDialog(
@@ -275,10 +301,34 @@ private fun BackupScopeDialog(
     description: String,
     onDismiss: () -> Unit,
     onSelected: (BackupScope) -> Unit,
+    includeWebDav: Boolean = false,
+    onIncludeWebDavChange: ((Boolean) -> Unit)? = null,
 ) {
+    val webDavLabel = stringResource(R.string.backup_include_webdav)
     StyleDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, modifier = Modifier.weight(1f))
+                if (onIncludeWebDavChange != null) {
+                    Text(
+                        text = webDavLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                    ExpressiveSwitch(
+                        checked = includeWebDav,
+                        onCheckedChange = onIncludeWebDavChange,
+                        modifier = Modifier.semantics { contentDescription = webDavLabel },
+                    )
+                }
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -314,4 +364,3 @@ private fun BackupScopeDialog(
         },
     )
 }
-

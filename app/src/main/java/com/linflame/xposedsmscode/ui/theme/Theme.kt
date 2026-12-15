@@ -9,7 +9,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
-import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 
 /** 与 KernelSU 一致的颜色模式。 */
@@ -46,11 +45,25 @@ enum class ColorMode(val value: Int) {
     }
 }
 
+enum class PaletteStyle {
+    TonalSpot,
+    Neutral,
+    Vibrant,
+    Expressive,
+    Rainbow,
+    FruitSalad,
+    Monochrome,
+    Fidelity,
+    Content,
+    Cmf,
+}
+
 data class AppSettings(
     val colorMode: ColorMode,
     val keyColor: Int,
     val paletteStyle: PaletteStyle,
     val colorSpec: ColorSpec.SpecVersion,
+    val miuixPureBlack: Boolean = false,
 )
 
 val PaletteStyle.supportsSpec2025: Boolean
@@ -60,10 +73,11 @@ val PaletteStyle.supportsSpec2025: Boolean
             this == PaletteStyle.Expressive
 
 fun ColorSpec.SpecVersion.effectiveFor(style: PaletteStyle): ColorSpec.SpecVersion =
-    if (this == ColorSpec.SpecVersion.SPEC_2025 && !style.supportsSpec2025) {
-        ColorSpec.SpecVersion.SPEC_2021
-    } else {
-        this
+    when {
+        style == PaletteStyle.Cmf -> ColorSpec.SpecVersion.SPEC_2026
+        this == ColorSpec.SpecVersion.SPEC_2026 -> ColorSpec.SpecVersion.SPEC_2021
+        this == ColorSpec.SpecVersion.SPEC_2025 && !style.supportsSpec2025 -> ColorSpec.SpecVersion.SPEC_2021
+        else -> this
     }
 
 /** 读取 XposedSmsCode 的界面偏好；字段与 KernelSU 的 SettingsRepository 一致。 */
@@ -107,12 +121,9 @@ object ThemePreferences {
             ColorSpec.SpecVersion.SPEC_2025
         }
 
-        return AppSettings(colorMode, keyColor, paletteStyle, colorSpec)
+        val pureBlack = prefs.getBoolean(PrefConst.KEY_MIUIX_PURE_BLACK, false)
+        return AppSettings(colorMode, keyColor, paletteStyle, colorSpec, pureBlack)
     }
-}
-
-object ThemeController {
-    fun getAppSettings(prefs: SharedPreferences): AppSettings = ThemePreferences.getAppSettings(prefs)
 }
 
 @Composable
@@ -157,4 +168,3 @@ val LocalEnableFloatingBottomBar = staticCompositionLocalOf { false }
 val LocalEnableFloatingBottomBarBlur = staticCompositionLocalOf { false }
 
 val LocalBottomBarMode = staticCompositionLocalOf { PrefConst.BOTTOM_BAR_MODE_ICONS }
-

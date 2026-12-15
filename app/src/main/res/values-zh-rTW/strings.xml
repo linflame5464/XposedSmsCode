@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">XposedSmsCode</string>
+  <string name="nav_rail_expand">展開導覽列</string>
+  <string name="nav_rail_collapse">收合導覽列</string>
   <string name="xposed_description">擷取新簡訊中的驗證碼並複製到剪貼簿，也可自動輸入驗證碼</string>
   <string name="smscode_records">驗證碼記錄</string>
   <string name="edit_smscode_records">編輯驗證碼記錄</string>
@@ -40,6 +42,8 @@
   <string name="tab_recognition">主頁</string>
   <string name="tab_automation">處理</string>
   <string name="tab_notifications">通知</string>
+  <string name="notification_options_summary">設定驗證碼通知、Toast 提示和自動清除時間</string>
+  <string name="record_cleanup_options_summary">設定保留天數或手動清除舊記錄</string>
   <string name="tab_data">資料</string>
   <string name="tab_settings">設定</string>
 
@@ -110,14 +114,13 @@
   <string name="records_enable_summary">在本機保留驗證碼歷史</string>
   <string name="records_history_title">驗證碼歷史</string>
   <string name="records_history_summary">檢視、複製和管理已儲存的記錄</string>
-  <string name="log_title">模組執行記錄</string>
+  <string name="log_title">日誌</string>
   <string name="log_summary">點擊匯出，長按清空</string>
   <string name="log_clear_title">清空模組執行記錄</string>
   <string name="log_clear_message">將刪除目前及歷史記錄，無法復原。</string>
   <string name="log_clear_done">已清空模組執行記錄</string>
   <string name="log_empty">目前沒有可匯出的記錄</string>
   <string name="privacy_entry_title">隱私與權限</string>
-  <string name="privacy_entry_summary">檢視資料處理、權限用途與資料管理說明</string>
   <string name="operation_success">操作成功</string>
   <string name="operation_failed">操作失敗，請檢查檔案格式或存取權限</string>
 
@@ -136,7 +139,6 @@
   <string name="update_title">檢查更新</string>
   <string name="update_summary">目前版本 %1$s</string>
   <string name="source_title">原始碼</string>
-  <string name="source_summary">GitLab · linflame/XposedSmsCode</string>
 
   <string name="close">關閉</string>
   <string name="ok">好的</string>
@@ -205,7 +207,6 @@
 
   <string name="read_apps_failed">讀取應用程式失敗：%1$s</string>
   <string name="search_app">搜尋應用程式或套件名稱</string>
-    <string name="search_title">搜尋</string>
     <string name="clear">清除</string>
   <string name="only_disabled">僅顯示已停用（%1$d）</string>
   <string name="save_failed">儲存失敗：%1$s</string>
@@ -221,7 +222,6 @@
   <string name="settings_theme_mode_dark">深色</string>
   <string name="settings_theme_mode_amoled">純黑</string>
   <string name="settings_monet">啟用 Monet 顏色</string>
-  <string name="settings_monet_summary">在 MIUIX 風格下跟隨桌布取色</string>
   <string name="settings_key_color">強調色</string>
   <string name="settings_key_color_default">預設</string>
   <string name="settings_color_style">色彩風格</string>
@@ -229,7 +229,6 @@
   <string name="settings_enable_blur">模糊</string>
   <string name="settings_enable_blur_summary">啟用頂欄和底欄的模糊效果</string>
   <string name="settings_floating_bottom_bar">懸浮底欄</string>
-  <string name="settings_floating_bottom_bar_summary">使用 Apple 風格的懸浮底欄</string>
     <string name="bottom_bar_mode_title">底欄顯示模式</string>
     <string name="bottom_bar_mode_icons">僅圖示</string>
     <string name="bottom_bar_mode_labels">圖示和文字</string>
@@ -403,6 +402,5 @@
     <string name="settings_enable_predictive_back_summary">返回時預覽目標頁面（Android 14 及以上）</string>
     <string name="settings_enable_swipe_dismiss">橫移返回手勢</string>
     <string name="settings_enable_swipe_dismiss_summary">橫向滑動頁面返回上一級</string>
+  <string name="backup_include_webdav">包含 WebDAV 設定</string>
 </resources>
-
-

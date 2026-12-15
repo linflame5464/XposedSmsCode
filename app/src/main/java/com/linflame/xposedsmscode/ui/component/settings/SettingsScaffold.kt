@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,15 +14,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -37,16 +36,25 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.ui.LocalUiMode
+import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailCenterObstructionStart
+import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailTitleAlpha
+import com.linflame.xposedsmscode.ui.component.bottombar.miuixPageHorizontalInsets
+import com.linflame.xposedsmscode.ui.component.bottombar.miuixPageTopBarInsets
+import com.linflame.xposedsmscode.ui.component.bottombar.shouldShowSplitPane
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold
 import com.linflame.xposedsmscode.ui.component.material.SegmentedColumn
 import com.linflame.xposedsmscode.ui.component.material.SegmentedDropdownItem
@@ -54,26 +62,31 @@ import com.linflame.xposedsmscode.ui.component.material.SegmentedItemContainer
 import com.linflame.xposedsmscode.ui.component.material.SegmentedListItem
 import com.linflame.xposedsmscode.ui.component.material.SegmentedSwitchItem
 import com.linflame.xposedsmscode.ui.component.material.SnackBarHost
+import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
 import com.linflame.xposedsmscode.ui.component.material.expressiveTopAppBarColors
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
-import com.linflame.xposedsmscode.ui.util.BlurredBar
+import com.linflame.xposedsmscode.ui.navigation.LocalPageReady
+import com.linflame.xposedsmscode.ui.util.LocalPageBackdrop
+import com.linflame.xposedsmscode.ui.util.overScrollTopAppBar
 import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState as rememberMiuixPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /** 一条设置项，Material 与 MIUIX 两套页面共用同一份数据。 */
@@ -120,7 +133,7 @@ data class SettingsGroup(
 
 /**
  * KernelSU 风格的设置页骨架：
- * Material 3 使用 LargeFlexibleTopAppBar + SegmentedColumn，MIUIX 使用 TopAppBar + Card/Preference。
+ * Material 3 使用 LargeFlexibleTopAppBar + SegmentedColumn，MIUIX 使用 GlassTopAppBar + Card/Preference。
  */
 @Composable
 fun SettingsScaffold(
@@ -134,31 +147,35 @@ fun SettingsScaffold(
     onRefresh: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     listState: LazyListState? = null,
+    lazyContent: LazyListScope.() -> Unit = {},
 ) {
-    when (com.linflame.xposedsmscode.ui.LocalUiMode.current) {
-        com.linflame.xposedsmscode.ui.UiMode.Material -> SettingsScaffoldMaterial(
+    val ready = LocalPageReady.current
+    when (LocalUiMode.current) {
+        UiMode.Material -> SettingsScaffoldMaterial(
             title = title,
-            groups = groups,
+            groups = if (ready) groups else emptyList(),
             bottomInnerPadding = bottomInnerPadding,
-            header = header,
+            header = if (ready) header else null,
             actions = actions,
             onBack = onBack,
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
             snackbarHostState = snackbarHostState,
             listState = listState,
+            lazyContent = if (ready) lazyContent else ({}),
         )
 
-        com.linflame.xposedsmscode.ui.UiMode.Miuix -> SettingsScaffoldMiuix(
+        UiMode.Miuix -> SettingsScaffoldMiuix(
             title = title,
-            groups = groups,
+            groups = if (ready) groups else emptyList(),
             bottomInnerPadding = bottomInnerPadding,
-            header = header,
+            header = if (ready) header else null,
             actions = actions,
             onBack = onBack,
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
             listState = listState,
+            lazyContent = if (ready) lazyContent else ({}),
         )
     }
 }
@@ -176,16 +193,16 @@ private fun SettingsScaffoldMaterial(
     onRefresh: (() -> Unit)?,
     snackbarHostState: SnackbarHostState?,
     listState: LazyListState? = null,
+    lazyContent: LazyListScope.() -> Unit,
 ) {
-    val defaultListState = rememberLazyListState()
-    val lazyState = listState ?: defaultListState
+    val lazyState = listState ?: rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ExpressiveScaffold(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    onBack?.let { com.linflame.xposedsmscode.ui.component.material.TopBarBackButton(onClick = it) }
+                    if (onBack != null) TopBarBackButton(onClick = onBack, contentDescription = stringResource(R.string.record_action_back))
                 },
                 actions = actions,
                 colors = expressiveTopAppBarColors(),
@@ -201,7 +218,6 @@ private fun SettingsScaffoldMaterial(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         val haptic = LocalHapticFeedback.current
-        val pullState = rememberMaterialPullToRefreshState()
         val content: @Composable (Modifier) -> Unit = { contentModifier ->
             LazyColumn(
                 state = lazyState,
@@ -212,72 +228,19 @@ private fun SettingsScaffoldMaterial(
                     item(key = "header") { headerContent() }
                 }
                 groups.forEachIndexed { index, group ->
-                    group.title?.let { groupTitle ->
-                        item(key = "title_$index") {
-                            Text(
-                                text = groupTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
-                            )
-                        }
-                    }
                     item(key = "group_$index") {
-                        Spacer(Modifier.height(4.dp))
-                        val items: List<@Composable () -> Unit> = group.entries.map { entry ->
-                            @Composable {
-                                when (entry) {
-                                    is SettingsEntry.Switch -> SegmentedSwitchItem(
-                                        modifier = Modifier.padding(end = entry.endPadding),
-                                        icon = entry.icon,
-                                        leadingContent = entry.leadingContent,
-                                        title = entry.title,
-                                        summary = entry.summary,
-                                        checked = entry.checked,
-                                        enabled = entry.enabled,
-                                        onCheckedChange = entry.onCheckedChange,
-                                    )
-
-                                    is SettingsEntry.Link -> SegmentedListItem(
-                                        onClick = entry.onClick,
-                                        enabled = entry.enabled,
-                                        headlineContent = { Text(entry.title) },
-                                        supportingContent = entry.summary?.let { summary -> { Text(summary) } },
-                                        leadingContent = entry.icon?.let { icon -> { Icon(icon, entry.title) } },
-                                        trailingContent = {
-                                            if (entry.value != null) {
-                                                Text(entry.value, color = MaterialTheme.colorScheme.primary)
-                                            } else {
-                                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-                                            }
-                                        },
-                                    )
-
-                                    is SettingsEntry.Dropdown -> SegmentedDropdownItem(
-                                        icon = entry.icon,
-                                        title = entry.title,
-                                        summary = entry.summary,
-                                        items = entry.items,
-                                        selectedIndex = entry.selectedIndex,
-                                        enabled = entry.enabled,
-                                        onItemSelected = entry.onSelected,
-                                    )
-
-                                    is SettingsEntry.Custom -> SegmentedItemContainer {
-                                        entry.content()
-                                    }
-                                }
-                            }
-                        }
-                        SegmentedColumn(
+                        SettingsGroupMaterial(
+                            group = group,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
-                            content = items,
+                            title = group.title.orEmpty(),
                         )
                     }
                 }
+                lazyContent()
             }
         }
         if (onRefresh != null) {
+            val pullState = rememberMaterialPullToRefreshState()
             PullToRefreshBox(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 isRefreshing = isRefreshing,
@@ -313,178 +276,100 @@ private fun SettingsScaffoldMiuix(
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)?,
     listState: LazyListState? = null,
+    lazyContent: LazyListScope.() -> Unit,
 ) {
-    val defaultListState = rememberLazyListState()
-    val lazyState = listState ?: defaultListState
+    val lazyState = listState ?: rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
-    val barColor = if (backdrop != null) Color.Transparent else colorScheme.surface
-    val pullToRefreshState = rememberMiuixPullToRefreshState()
-    val refreshTexts = listOf(
-        stringResource(R.string.refresh_pulling),
-        stringResource(R.string.refresh_release),
-        stringResource(R.string.refresh_refreshing),
-        stringResource(R.string.refresh_complete),
-    )
 
     Scaffold(
         topBar = {
-            BlurredBar(backdrop) {
-                TopAppBar(
-                    color = barColor,
-                    title = title,
-                    navigationIcon = {
-                        onBack?.let { back ->
-                            top.yukonga.miuix.kmp.basic.IconButton(onClick = back) {
-                                val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-                                MiuixIcon(
-                                    modifier = Modifier.graphicsLayer {
-                                        if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) scaleX = -1f
-                                    },
-                                    imageVector = top.yukonga.miuix.kmp.icon.MiuixIcons.Back,
-                                    contentDescription = null,
-                                    tint = colorScheme.onBackground,
-                                )
-                            }
-                        }
-                    },
-                    actions = actions,
-                    scrollBehavior = scrollBehavior,
-                )
-            }
-        },
-        popupHost = { },
-        contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout)
-            .only(WindowInsetsSides.Horizontal),
-    ) { innerPadding ->
-        val content: @Composable () -> Unit = {
-            Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
-                LazyColumn(
-                state = lazyState,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .scrollEndHaptic()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .padding(horizontal = 12.dp),
-                contentPadding = innerPadding,
-                overscrollEffect = null,
-            ) {
-                header?.let { headerContent ->
-                    item(key = "header") { headerContent() }
-                }
-                groups.forEachIndexed { index, group ->
-                    group.title?.let { groupTitle ->
-                        item(key = "title_$index") {
-                            Text(
-                                text = groupTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
+            GlassTopAppBar(
+                title = title,
+                expandable = !shouldShowSplitPane(),
+                titleAlpha = LocalRailTitleAlpha.current,
+                centerObstructionStart = LocalRailCenterObstructionStart.current(),
+                contentModifier = Modifier.miuixPageTopBarInsets(),
+                defaultWindowInsetsPadding = false,
+                backdrop = backdrop,
+                progressiveBlur = true,
+                navigationIcon = {
+                    if (onBack != null) {
+                        GlassIconButton(onClick = onBack) {
+                            val direction = LocalLayoutDirection.current
+                            MiuixIcon(
+                                modifier = Modifier.size(28.dp).graphicsLayer {
+                                    if (direction == LayoutDirection.Rtl) scaleX = -1f
+                                },
+                                imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                                contentDescription = stringResource(R.string.record_action_back),
+                                tint = colorScheme.onBackground,
                             )
                         }
                     }
-                    item(key = "group_$index") {
-                        Card(
-                            modifier = Modifier
-                                .padding(top = 12.dp)
-                                .fillMaxWidth(),
-                        ) {
-                            Column {
-                                group.entries.forEach { entry ->
-                                    when (entry) {
-                                        is SettingsEntry.Switch -> SwitchPreference(
-                                            modifier = Modifier.padding(end = entry.endPadding),
-                                            title = entry.title,
-                                            summary = entry.summary,
-                                            startAction = entry.leadingContent ?: entry.icon?.let { icon ->
-                                                {
-                                                    MiuixIcon(
-                                                        imageVector = icon,
-                                                        contentDescription = entry.title,
-                                                        modifier = Modifier.padding(end = 6.dp),
-                                                        tint = colorScheme.onBackground,
-                                                    )
-                                                }
-                                            },
-                                            enabled = entry.enabled,
-                                            checked = entry.checked,
-                                            onCheckedChange = entry.onCheckedChange,
-                                        )
-
-                                        is SettingsEntry.Link -> {
-                                            val startAction: (@Composable () -> Unit)? = entry.icon?.let { icon ->
-                                                {
-                                                    MiuixIcon(
-                                                        imageVector = icon,
-                                                        contentDescription = entry.title,
-                                                        modifier = Modifier.padding(end = 6.dp),
-                                                        tint = colorScheme.onBackground,
-                                                    )
-                                                }
-                                            }
-                                            val endActions: @Composable RowScope.() -> Unit = {
-                                                entry.value?.let { value ->
-                                                    MiuixText(value, color = colorScheme.onSurfaceVariantActions)
-                                                }
-                                            }
-                                            ArrowPreference(
-                                                title = entry.title,
-                                                summary = entry.summary,
-                                                startAction = startAction,
-                                                endActions = endActions,
-                                                enabled = entry.enabled,
-                                                onClick = entry.onClick,
-                                            )
-                                        }
-
-                                        is SettingsEntry.Dropdown -> {
-                                            val startAction: (@Composable () -> Unit)? = entry.icon?.let { icon ->
-                                                {
-                                                    MiuixIcon(
-                                                        imageVector = icon,
-                                                        contentDescription = entry.title,
-                                                        modifier = Modifier.padding(end = 6.dp),
-                                                        tint = colorScheme.onBackground,
-                                                    )
-                                                }
-                                            }
-                                            OverlayDropdownPreference(
-                                                title = entry.title,
-                                                summary = entry.summary,
-                                                items = entry.items,
-                                                startAction = startAction,
-                                                enabled = entry.enabled,
-                                                selectedIndex = entry.selectedIndex.coerceIn(
-                                                0,
-                                                (entry.items.size - 1).coerceAtLeast(0)
-                                            ),
-                                            onSelectedIndexChange = entry.onSelected,
-                                            )
-                                        }
-
-                                        is SettingsEntry.Custom -> entry.content()
-                                    }
-                                }
-                            }
+                },
+                actions = actions,
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        popupHost = {},
+        contentWindowInsets = miuixPageHorizontalInsets(),
+    ) { innerPadding ->
+        val capture = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
+        // The indicator and the first row share the same inset below the glass header.
+        val listPadding = if (onRefresh == null) innerPadding else PaddingValues(
+            start = innerPadding.calculateLeftPadding(LayoutDirection.Ltr),
+            end = innerPadding.calculateRightPadding(LayoutDirection.Ltr),
+            top = innerPadding.calculateTopPadding() + 12.dp,
+            bottom = innerPadding.calculateBottomPadding(),
+        )
+        val content: @Composable () -> Unit = {
+            Box(modifier = if (onRefresh == null) capture else Modifier) {
+                LazyColumn(
+                    state = lazyState,
+                    modifier = Modifier
+                        .focusRestorer()
+                        .fillMaxHeight()
+                        .scrollEndHaptic()
+                        .overScrollTopAppBar(scrollBehavior)
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .padding(horizontal = 12.dp),
+                    contentPadding = listPadding,
+                    overscrollEffect = null,
+                ) {
+                    header?.let { headerContent ->
+                        item(key = "header") { headerContent() }
+                    }
+                    groups.forEachIndexed { index, group ->
+                        item(key = "group_$index") {
+                            group.title?.let { SmallTitle(text = it) }
+                            SettingsGroupMiuix(
+                                group = group,
+                                modifier = if (group.title == null) Modifier.padding(top = 12.dp) else Modifier,
+                            )
                         }
                     }
-                }
-                item(key = "bottom") {
-                    Spacer(Modifier.height(bottomInnerPadding + 12.dp))
+                    lazyContent()
+                    item(key = "bottom") {
+                        Spacer(Modifier.height(bottomInnerPadding + 12.dp))
+                    }
                 }
             }
-        }
         }
         if (onRefresh != null) {
             PullToRefresh(
                 isRefreshing = isRefreshing,
                 onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize(),
-                pullToRefreshState = pullToRefreshState,
-                contentPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
-                refreshTexts = refreshTexts,
+                modifier = Modifier.fillMaxSize().then(capture),
+                pullToRefreshState = rememberMiuixPullToRefreshState(),
+                contentPadding = listPadding,
+                refreshTexts = listOf(
+                    stringResource(R.string.refresh_pulling),
+                    stringResource(R.string.refresh_release),
+                    stringResource(R.string.refresh_refreshing),
+                    stringResource(R.string.refresh_complete),
+                ),
             ) {
                 content()
             }
@@ -494,7 +379,108 @@ private fun SettingsScaffoldMiuix(
     }
 }
 
+@Composable
+private fun SettingsGroupMaterial(group: SettingsGroup, modifier: Modifier, title: String) {
+    val items: List<@Composable () -> Unit> = group.entries.map { entry ->
+        @Composable {
+            when (entry) {
+                is SettingsEntry.Switch -> SegmentedSwitchItem(
+                    modifier = Modifier.padding(end = entry.endPadding),
+                    icon = entry.icon,
+                    leadingContent = entry.leadingContent,
+                    title = entry.title,
+                    summary = entry.summary,
+                    checked = entry.checked,
+                    enabled = entry.enabled,
+                    onCheckedChange = entry.onCheckedChange,
+                )
 
+                is SettingsEntry.Link -> SegmentedListItem(
+                    onClick = entry.onClick,
+                    enabled = entry.enabled,
+                    headlineContent = { Text(entry.title) },
+                    supportingContent = entry.summary?.let { summary -> { Text(summary) } },
+                    leadingContent = entry.icon?.let { icon -> { Icon(icon, entry.title) } },
+                    trailingContent = {
+                        if (entry.value != null) {
+                            Text(entry.value, color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                        }
+                    },
+                )
 
+                is SettingsEntry.Dropdown -> SegmentedDropdownItem(
+                    icon = entry.icon,
+                    title = entry.title,
+                    summary = entry.summary,
+                    items = entry.items,
+                    selectedIndex = entry.selectedIndex,
+                    enabled = entry.enabled,
+                    onItemSelected = entry.onSelected,
+                )
 
+                is SettingsEntry.Custom -> SegmentedItemContainer {
+                    entry.content()
+                }
+            }
+        }
+    }
+    SegmentedColumn(modifier = modifier, title = title, content = items)
+}
 
+@Composable
+private fun SettingsGroupMiuix(group: SettingsGroup, modifier: Modifier) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column {
+            group.entries.forEach { entry ->
+                when (entry) {
+                    is SettingsEntry.Switch -> SwitchPreference(
+                        modifier = Modifier.padding(end = entry.endPadding),
+                        title = entry.title,
+                        summary = entry.summary,
+                        startAction = entry.leadingContent ?: preferenceIcon(entry.icon),
+                        enabled = entry.enabled,
+                        checked = entry.checked,
+                        onCheckedChange = entry.onCheckedChange,
+                    )
+
+                    is SettingsEntry.Link -> ArrowPreference(
+                        title = entry.title,
+                        summary = entry.summary,
+                        startAction = preferenceIcon(entry.icon),
+                        endActions = {
+                            entry.value?.let { MiuixText(it, color = colorScheme.onSurfaceVariantActions) }
+                        },
+                        enabled = entry.enabled,
+                        onClick = entry.onClick,
+                    )
+
+                    is SettingsEntry.Dropdown -> GlassDropdownPreference(
+                        backdrop = LocalPageBackdrop.current,
+                        title = entry.title,
+                        summary = entry.summary,
+                        items = entry.items,
+                        startAction = preferenceIcon(entry.icon),
+                        enabled = entry.enabled && entry.items.isNotEmpty(),
+                        selectedIndex = entry.selectedIndex.coerceIn(0, entry.items.lastIndex.coerceAtLeast(0)),
+                        onSelectedIndexChange = entry.onSelected,
+                    )
+
+                    is SettingsEntry.Custom -> entry.content()
+                }
+            }
+        }
+    }
+}
+
+internal fun preferenceIcon(icon: ImageVector?): (@Composable () -> Unit)? = icon?.let {
+    @Composable {
+        MiuixIcon(
+            imageVector = it,
+            contentDescription = null,
+            modifier = Modifier.padding(end = 6.dp),
+            tint = colorScheme.onBackground,
+        )
+    }
+}

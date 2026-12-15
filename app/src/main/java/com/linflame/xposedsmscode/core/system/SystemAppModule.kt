@@ -220,6 +220,7 @@ object SystemAppModule {
         if (result.timedOut) {
             return Result.failure(IllegalStateException("timeout"))
         }
+        if (result.exitCode != 0) return Result.failure(IllegalStateException("reboot failed"))
         return Result.success(Unit)
     }
 
@@ -269,5 +270,4 @@ object SystemAppModule {
     private fun shellQuote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
 }
-
 

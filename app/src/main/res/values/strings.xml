@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">XposedSmsCode</string>
+  <string name="nav_rail_expand">Expand navigation rail</string>
+  <string name="nav_rail_collapse">Collapse navigation rail</string>
   <string name="xposed_description">Extract code from new SMS message and copy it to clipboard. It can also Auto-input SMS code</string>
   <string name="smscode_records">Code Records</string>
   <string name="edit_smscode_records">Edit Code Records</string>
@@ -41,6 +43,8 @@
   <string name="tab_recognition">Home</string>
   <string name="tab_automation">Actions</string>
   <string name="tab_notifications">Notifications</string>
+  <string name="notification_options_summary">Notifications, toasts and automatic dismissal</string>
+  <string name="record_cleanup_options_summary">Set a retention period or clear older records manually</string>
   <string name="tab_data">Data</string>
   <string name="tab_settings">Settings</string>
 
@@ -111,14 +115,14 @@
   <string name="records_enable_summary">Keep code history locally</string>
   <string name="records_history_title">Code history</string>
   <string name="records_history_summary">View, copy and manage saved records</string>
-  <string name="log_title">Module runtime log</string>
+  <string name="log_title">Logs</string>
+  <string name="about_release_version" translatable="false">Release %1$s</string>
   <string name="log_summary">Tap to export, long-press to clear</string>
   <string name="log_clear_title">Clear module runtime log</string>
   <string name="log_clear_message">Current and rotated logs will be deleted. This cannot be undone.</string>
   <string name="log_clear_done">Module runtime log cleared</string>
   <string name="log_empty">No log to export</string>
   <string name="privacy_entry_title">Privacy and permissions</string>
-  <string name="privacy_entry_summary">Data processing, permissions and data management</string>
   <string name="operation_success">Operation succeeded</string>
   <string name="operation_failed">Operation failed. Check the file format or access permission.</string>
 
@@ -137,7 +141,6 @@
   <string name="update_title">Check for updates</string>
   <string name="update_summary">Current version %1$s</string>
   <string name="source_title">Source code</string>
-  <string name="source_summary">GitLab · linflame/XposedSmsCode</string>
 
   <string name="close">Close</string>
   <string name="ok">OK</string>
@@ -206,7 +209,6 @@
 
   <string name="read_apps_failed">Failed to read apps: %1$s</string>
   <string name="search_app">Search apps or package names</string>
-    <string name="search_title">Search</string>
     <string name="clear">Clear</string>
   <string name="only_disabled">Show disabled only (%1$d)</string>
   <string name="save_failed">Save failed: %1$s</string>
@@ -222,7 +224,6 @@
   <string name="settings_theme_mode_dark">Dark</string>
   <string name="settings_theme_mode_amoled">AMOLED</string>
   <string name="settings_monet">Monet colors</string>
-  <string name="settings_monet_summary">Use wallpaper-based colors in MIUIX style</string>
   <string name="settings_key_color">Accent color</string>
   <string name="settings_key_color_default">Default</string>
   <string name="settings_color_style">Color style</string>
@@ -230,7 +231,6 @@
   <string name="settings_enable_blur">Blur</string>
   <string name="settings_enable_blur_summary">Blur the top and bottom bars</string>
   <string name="settings_floating_bottom_bar">Floating bottom bar</string>
-  <string name="settings_floating_bottom_bar_summary">Use an Apple-style floating navigation bar</string>
     <string name="bottom_bar_mode_title">Bottom bar display mode</string>
     <string name="bottom_bar_mode_icons">Icons only</string>
     <string name="bottom_bar_mode_labels">Icons and labels</string>
@@ -404,6 +404,5 @@
     <string name="settings_enable_predictive_back_summary">Preview the destination while swiping back (Android 14+)</string>
     <string name="settings_enable_swipe_dismiss">Swipe to go back</string>
     <string name="settings_enable_swipe_dismiss_summary">Swipe a page sideways to return</string>
+  <string name="backup_include_webdav">Include WebDAV settings</string>
 </resources>
-
-

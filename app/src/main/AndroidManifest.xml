@@ -53,12 +53,18 @@
         <activity
             android:name="com.linflame.xposedsmscode.ui.MainActivity"
             android:exported="true"
+            android:theme="@style/MainLaunchTheme"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ui.app.RestartActivity"
+            android:exported="false"
+            android:process=":restart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity-alias
             android:name=".HomeActivityAlias"
             android:enabled="true"
@@ -207,5 +213,3 @@
     </application>
 
 </manifest>
-
-

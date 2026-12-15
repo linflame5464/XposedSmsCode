@@ -11,11 +11,7 @@ import com.linflame.xposedsmscode.data.db.entity.SmsMsg
  */
 object SimCardDataBinder {
 
-    fun fullNumber(context: Context, slot: Int): String {
-        val prefix = SimSlotUtils.prefix(context, slot)
-        val number = SimSlotUtils.number(context, slot)
-        return if (number.isEmpty()) "" else prefix + number
-    }
+    fun fullNumber(context: Context, slot: Int): String = SimSlotUtils.fullNumber(context, slot)
 
     /**
      * 为已有卡槽的历史记录补全号码；不覆盖已经存在的号码。

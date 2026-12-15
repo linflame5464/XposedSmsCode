@@ -16,6 +16,7 @@ object WebDavSyncScheduler {
      * @param force true 时从当前时间重新计算下一次同步；普通启动只恢复已保存的时间，
      *              避免每次打开应用都把定时任务往后推 24 小时。
      */
+    @Synchronized
     fun schedule(context: Context, force: Boolean = false) {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return

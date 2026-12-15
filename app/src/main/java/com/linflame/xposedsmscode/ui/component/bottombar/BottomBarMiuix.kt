@@ -1,223 +1,110 @@
 package com.linflame.xposedsmscode.ui.component.bottombar
-import androidx.annotation.StringRes
+
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Sms
-import androidx.compose.material.icons.rounded.Cottage
-
-
-
-
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.ui.component.FloatingBottomBar
+import com.linflame.xposedsmscode.ui.component.CompactTabSize
 import com.linflame.xposedsmscode.ui.component.FloatingBottomBarItem
 import com.linflame.xposedsmscode.ui.component.LocalFloatingBottomBarTabWidthPx
-import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
 import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
+import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
-import com.linflame.xposedsmscode.ui.util.BlurredBar
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NavigationItem
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.LocalContentColor
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun glassNavigationItems() = BottomBarDestination.entries.map { item ->
+    GlassNavigationItem(icon = item.miuixIcon, label = stringResource(item.label))
+}
 
 @Composable
 fun BottomBarMiuix(
-    blurBackdrop: LayerBackdrop?,
-    backdrop: Backdrop,
+    backdrop: LayerBackdrop?,
     modifier: Modifier,
 ) {
     val mainState = LocalMainPagerState.current
-    val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
-    val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
-    val showLabels = LocalBottomBarMode.current == PrefConst.BOTTOM_BAR_MODE_LABELS
-
-    val items = BottomBarDestination.entries.mapIndexed { index, destination ->
-        NavigationItem(
-            label = stringResource(destination.label),
-            icon = if (mainState.selectedPage == index) destination.selectedIcon
-            else destination.unselectedIcon,
+    val guardedModifier = modifier
+        .windowInsetsPadding(miuixSafeInsets().only(WindowInsetsSides.Horizontal))
+        .pointerInput(Unit) { detectTapGestures { } }
+    if (!LocalEnableFloatingBottomBar.current) {
+        GlassNavigationBar(
+            items = glassNavigationItems(),
+            selectedIndex = mainState.selectedPage,
+            onSelect = { mainState.animateToPage(it) },
+            backdrop = backdrop,
+            modifier = guardedModifier.padding(horizontal = 24.dp).widthIn(max = 400.dp),
         )
+        return
     }
-    val labels = items.map { it.label }
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    var barWidthPx by remember { mutableIntStateOf(0) }
-    val normalLabelStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center)
-    val normalLabelWidthPx = with(density) {
-        if (barWidthPx > 0) {
-            ((barWidthPx.toDp() - 40.dp) / items.size.toFloat() - 4.dp).roundToPx()
-        } else {
-            0
-        }
-    }
-    val normalFontSize = remember(labels, normalLabelWidthPx, normalLabelStyle) {
-        uniformBottomBarFontSize(labels, normalLabelWidthPx, normalLabelStyle, measurer)
-    }
-    if (!enableFloatingBottomBar) {
-        BlurredBar(blurBackdrop) {
-            Column(
-                modifier.fillMaxWidth()
-                    // 参考 KernelSU：有模糊时用透明（背景由模糊层画），
-                    // 没有模糊（关闭毛玻璃 / ROM 不支持）时退回实色 surface，
-                    // 否则底栏完全没有背景，内容会从底下透出来。
-                    .background(
-                        if (blurBackdrop != null) Color.Transparent
-                        else MiuixTheme.colorScheme.surface
-                    )
-                    .onSizeChanged { barWidthPx = it.width }
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                    .navigationBarsPadding()
+
+    val items = BottomBarDestination.entries
+    val labels = items.map { stringResource(it.label) }
+    val showLabels = LocalBottomBarMode.current == PrefConst.BOTTOM_BAR_MODE_LABELS
+    val style = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
+    val tabModifier = if (showLabels) Modifier.defaultMinSize(minWidth = 76.dp) else Modifier.width(CompactTabSize)
+    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
+    FloatingBottomBar(
+        modifier = guardedModifier.padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+        selectedIndex = mainState.selectedPage,
+        onSelected = { mainState.animateToPage(it) },
+        backdrop = backdrop ?: rememberLayerBackdrop(),
+        tabsCount = items.size,
+        isBlurEnabled = LocalEnableFloatingBottomBarBlur.current && isRuntimeShaderSupported(),
+        compact = !showLabels,
+    ) { activateTab ->
+        val fontSize = if (showLabels) {
+            val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
+            val labelWidthPx = with(LocalDensity.current) { (tabWidthPx.toDp() - 6.dp).roundToPx().coerceAtLeast(0) }
+            val measurer = rememberTextMeasurer()
+            remember(labels, labelWidthPx, style, measurer) {
+                uniformBottomBarFontSize(labels, labelWidthPx, style, measurer)
+            }
+        } else null
+        items.forEachIndexed { index, item ->
+            FloatingBottomBarItem(
+                selected = mainState.selectedPage == index,
+                onClick = { activateTab(index) },
+                modifier = tabModifier.testTag("nav_$index"),
             ) {
-                // 参考 KernelSU/Miuix NavigationBar：顶部分割线（NavigationBar 默认 showDivider = true）
-                HorizontalDivider()
-                Row(
-                    Modifier.fillMaxWidth().height(64.dp)
-                        .padding(horizontal = 20.dp)
-                        .selectableGroup(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items.forEachIndexed { index, item ->
-                        val selected = mainState.selectedPage == index
-                        val itemColor = if (selected) MiuixTheme.colorScheme.onBackground
-                        else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        val interaction = remember { MutableInteractionSource() }
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight()
-                                .selectable(
-                                    selected = selected,
-                                    interactionSource = interaction,
-                                    indication = null,
-                                    role = Role.Tab,
-                                    onClick = { mainState.animateToPage(index) }
-                                )
-                                .testTag("nav_$index"),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label,
-                                modifier = Modifier.size(24.dp),
-                                tint = itemColor
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            AutoSizeBottomBarLabel(
-                                text = item.label,
-                                style = normalLabelStyle.copy(color = itemColor),
-                                modifier = Modifier.padding(horizontal = 2.dp),
-                                fontSizeOverride = normalFontSize,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
-        Box(
-            modifier = Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
-            contentAlignment = Alignment.Center,
-        ) {
-            FloatingBottomBar(
-                modifier = modifier
-                    .pointerInput(Unit) {
-                        detectTapGestures { }
-                    }
-                    .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
-                selectedIndex = mainState.selectedPage,
-                onSelected = { mainState.animateToPage(it) },
-                backdrop = backdrop,
-                tabsCount = items.size,
-                isBlurEnabled = enableFloatingBottomBarBlur,
-                compact = !showLabels,
-            ) { activateTab ->
-                items.forEachIndexed { index, item ->
-                FloatingBottomBarItem(
-                    selected = mainState.selectedPage == index,
-                    onClick = {
-                        activateTab(index)
-                    },
-                    modifier = Modifier.defaultMinSize(minWidth = if (showLabels) 64.dp else 48.dp)
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        modifier = Modifier.size(24.dp),
+                Icon(imageVector = item.miuixIcon, contentDescription = labels[index], modifier = Modifier.size(24.dp))
+                if (showLabels) {
+                    AutoSizeBottomBarLabel(
+                        text = labels[index],
+                        style = style.copy(color = LocalContentColor.current),
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                        fontSizeOverride = fontSize,
                     )
-                    if (showLabels) {
-                        val tabWidthPx = LocalFloatingBottomBarTabWidthPx.current
-                        val labelWidthPx = with(density) {
-                            if (tabWidthPx > 0f) {
-                                (tabWidthPx.toDp() - 6.dp).roundToPx()
-                            } else {
-                                0
-                            }
-                        }
-                        val labelFontSize = remember(labels, labelWidthPx, normalLabelStyle) {
-                            uniformBottomBarFontSize(labels, labelWidthPx, normalLabelStyle, measurer)
-                        }
-                        AutoSizeBottomBarLabel(
-                            text = item.label,
-                            style = normalLabelStyle.copy(color = LocalContentColor.current),
-                            modifier = Modifier.padding(horizontal = 2.dp),
-                            fontSizeOverride = labelFontSize,
-                        )
-                    }
                 }
             }
-        }
         }
     }
 }
-
-enum class BottomBarDestination(
-    @get:StringRes val label: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-) {
-    Recognition(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
-    Automation(R.string.tab_automation, Icons.Rounded.Sms, Icons.Rounded.Sms),
-    Notification(
-        R.string.tab_notifications,
-        Icons.Rounded.NotificationsActive,
-        Icons.Rounded.NotificationsActive,
-    ),
-    Data(R.string.tab_data, Icons.Rounded.Storage, Icons.Rounded.Storage),
-    Setting(R.string.tab_settings, Icons.Rounded.Settings, Icons.Rounded.Settings)
-}
-

@@ -58,11 +58,7 @@ public final class MmsCodeBridge {
                 }
             };
             IntentFilter filter = new IntentFilter(MmsConst.ACTION_CODE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                phoneContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                phoneContext.registerReceiver(receiver, filter);
-            }
+            phoneContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
             sRegistered = true;
             log.log(Log.INFO, "Registered mms code receiver in phone process");
         } catch (Throwable t) {

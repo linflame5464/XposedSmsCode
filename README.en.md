@@ -6,9 +6,10 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 
 ## Interface
 
-- Fully rewritten after KernelSU's implementation
-- Material 3 and MIUIX styles, with MIUIX as the default on first install
-- KernelSU-style floating liquid-glass bottom bar, segmented settings lists and collapsing large top app bars
+- Material 3 and MIUIX styles based on KernelSU Manager, with MIUIX as the default on first install
+- Glass app bars, search, menus and dialogs in MIUIX; segmented settings lists in Material 3
+- A collapsible navigation rail at 840 dp of available width or more, unless the MIUIX floating bar is enabled
+- Theme previews, pure black backgrounds, page scaling and swipe gesture settings
 
 ## Features
 
@@ -25,7 +26,7 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 
 - Android 13 or newer
 - LibXposed API 102
-- Root is used only for system-app persistence
+- Root is used only for system-app persistence and restarting the phone from the power menu
 
 ## Download
 

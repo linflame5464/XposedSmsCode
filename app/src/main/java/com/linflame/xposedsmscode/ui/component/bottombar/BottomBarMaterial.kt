@@ -10,16 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Cottage
-import androidx.compose.material.icons.rounded.Sms
-
-
-
-
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -39,27 +29,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.linflame.xposedsmscode.R
 
 @Composable
 fun BottomBarMaterial() {
     val mainPagerState = LocalMainPagerState.current
 
-    val items = listOf(
-        Triple(R.string.tab_recognition, Icons.Rounded.Cottage, Icons.Rounded.Cottage),
-        Triple(R.string.tab_automation, Icons.Rounded.Sms, Icons.Rounded.Sms),
-        Triple(R.string.tab_notifications, Icons.Rounded.NotificationsActive, Icons.Rounded.NotificationsActive),
-        Triple(R.string.tab_data, Icons.Rounded.Storage, Icons.Rounded.Storage),
-        Triple(R.string.tab_settings, Icons.Rounded.Settings, Icons.Rounded.Settings)
-    )
-    val labels = items.map { stringResource(it.first) }
+    val items = BottomBarDestination.entries
+    val labels = items.map { stringResource(it.label) }
     val labelStyle = MaterialTheme.typography.labelMedium.copy(textAlign = TextAlign.Center)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     var barWidthPx by remember { mutableIntStateOf(0) }
     val labelWidthPx = with(density) {
         if (barWidthPx > 0) {
-            ((barWidthPx.toDp() - 40.dp) / items.size.toFloat() - 4.dp).roundToPx()
+            (barWidthPx.toDp() / items.size.toFloat() - 4.dp).roundToPx()
         } else {
             0
         }
@@ -74,13 +57,12 @@ fun BottomBarMaterial() {
             .background(MaterialTheme.colorScheme.surfaceContainer)
     ) {
         ShortNavigationBar(
-            modifier = Modifier.padding(horizontal = 20.dp),
             containerColor = Color.Transparent,
             windowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
                 WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
             )
         ) {
-            items.forEachIndexed { index, (label, selectedIcon, unselectedIcon) ->
+            items.forEachIndexed { index, item ->
                 val selected = mainPagerState.selectedPage == index
                 ShortNavigationBarItem(
                     selected = selected,
@@ -92,8 +74,8 @@ fun BottomBarMaterial() {
                     modifier = Modifier.testTag("nav_$index"),
                     icon = {
                         Icon(
-                            imageVector = if (selected) selectedIcon else unselectedIcon,
-                            contentDescription = stringResource(label),
+                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                            contentDescription = labels[index],
                             modifier = Modifier.size(24.dp),
                         )
                     },

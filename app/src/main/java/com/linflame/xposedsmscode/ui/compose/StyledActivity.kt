@@ -27,26 +27,46 @@ import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.navigation.BackGestureSettings
 import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.component.miuix.GlassMenuHost
 import com.linflame.xposedsmscode.ui.theme.KernelSUTheme
 import com.linflame.xposedsmscode.ui.theme.LocalColorMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
 import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
-import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.linflame.xposedsmscode.ui.theme.ThemePreferences
+import com.linflame.xposedsmscode.ui.util.LocalPageBackdrop
+import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 
+/** Omit keys to observe the whole file. A null key denotes SharedPreferences.clear(). */
 @Composable
-fun rememberPreferenceRevision(prefs: SharedPreferences): Int {
+fun rememberPreferenceRevision(prefs: SharedPreferences, vararg keys: String): Int {
     var revision by remember { mutableIntStateOf(0) }
-    DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
+    DisposableEffect(prefs, *keys) {
+        val watched = keys.toSet()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || watched.isEmpty() || key in watched) revision++
+        }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     return revision
 }
+
+@Composable
+internal fun rememberAppearanceRevision(prefs: SharedPreferences, vararg extraKeys: String) =
+    rememberPreferenceRevision(
+        prefs,
+        PrefConst.KEY_UI_STYLE, PrefConst.KEY_THEME_MODE,
+        PrefConst.KEY_MIUIX_MONET, PrefConst.KEY_MIUIX_PURE_BLACK,
+        PrefConst.KEY_KEY_COLOR, PrefConst.KEY_COLOR_STYLE, PrefConst.KEY_COLOR_SPEC,
+        PrefConst.KEY_ENABLE_BLUR, PrefConst.KEY_PAGE_SCALE,
+        PrefConst.KEY_FLOATING_BOTTOM_BAR, PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR,
+        PrefConst.KEY_BOTTOM_BAR_MODE,
+        *extraKeys,
+    )
 
 abstract class StyledActivity : AppCompatActivity() {
     override fun onResume() {
@@ -98,7 +118,7 @@ abstract class StyledActivity : AppCompatActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         val prefs = getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         setContent {
-            val revision = rememberPreferenceRevision(prefs)
+            val revision = rememberAppearanceRevision(prefs)
             val uiMode = remember(revision) { ThemePreferences.uiMode(prefs) }
             val appSettings = remember(revision) { ThemePreferences.getAppSettings(prefs) }
             val darkMode = appSettings.colorMode.isDark ||
@@ -120,7 +140,7 @@ abstract class StyledActivity : AppCompatActivity() {
             }
 
             val enableBlur = remember(revision) {
-                prefs.getBoolean(PrefConst.KEY_ENABLE_BLUR, false)
+                prefs.getBoolean(PrefConst.KEY_ENABLE_BLUR, true)
             }
             val enableFloatingBottomBar = remember(revision) {
                 prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false)
@@ -151,17 +171,25 @@ abstract class StyledActivity : AppCompatActivity() {
             ) {
                 KernelSUTheme(appSettings = appSettings, uiMode = uiMode) {
                     if (uiMode == UiMode.Miuix) {
-                        // OverlayDialog registers with the outermost Miuix Scaffold's popup host.
-                        // Keep this host above page scrolling and backdrop capture in every activity.
+                        val pageBackdrop = rememberBlurBackdrop(enableBlur)
+                        // Capture the page, never the root Scaffold's own dialog overlay.
                         Scaffold(
                             modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
                             contentWindowInsets = WindowInsets(0, 0, 0, 0),
                             containerColor = MaterialTheme.colorScheme.background
                         ) {
-                            Surface(
-                                Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
-                                color = Color.Transparent
-                            ) { Content() }
+                            CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
+                                GlassModalFocusHost {
+                                    GlassMenuHost {
+                                        Surface(
+                                            Modifier.fillMaxSize().then(
+                                                if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier
+                                            ),
+                                            color = Color.Transparent
+                                        ) { Content() }
+                                    }
+                                }
+                            }
                         }
                     } else {
                         Surface(
@@ -177,5 +205,3 @@ abstract class StyledActivity : AppCompatActivity() {
     @Composable
     abstract fun Content()
 }
-
-

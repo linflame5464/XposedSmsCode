@@ -1,0 +1,9 @@
+<resources>
+    <string name="power_menu">电源菜单</string>
+    <string name="restart_module">重启模块</string>
+    <string name="restart_phone">重启手机</string>
+    <string name="restart_phone_confirmation">确定立即重启手机吗？未保存的内容将丢失。此操作需要 Root 权限。</string>
+    <string name="restart_phone_failed">重启手机失败，请检查 Root 授权。</string>
+    <string name="about_title">关于</string>
+    <string name="about_summary">应用版本、隐私与权限、源代码</string>
+</resources>

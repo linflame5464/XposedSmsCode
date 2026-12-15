@@ -56,7 +56,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.referentialEqualityPolicy
+import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.core.util.AppCatalog
 import com.linflame.xposedsmscode.core.util.AppIconRuleStore
@@ -68,6 +72,7 @@ import com.linflame.xposedsmscode.core.sms.SmsCodeUtils
 import com.linflame.xposedsmscode.core.log.XLog
 import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
+import com.linflame.xposedsmscode.ui.component.material.ListSearchField
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
@@ -76,7 +81,6 @@ import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -85,7 +89,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState as MiuixSnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult as MiuixSnackbarResult
 
 internal data class SimFilterOption(
-    /** 以号码为身份（num:号码）；老记录没有号码时退回卡槽（slot:N）。 */
+    /** 筛选项按展示名称分组，号码和卡槽映射保留在 RecordSnapshot 中。 */
     val key: String,
     val label: String,
 )
@@ -144,13 +148,18 @@ fun CodeRecordScreen(
     val m3Snackbar = remember { M3SnackbarHostState() }
     val miuixSnackbar = remember { MiuixSnackbarHostState() }
 
-    var records by remember { mutableStateOf<List<SmsMsg>>(emptyList()) }
+    val loader = rememberRecordLoader()
+    var snapshot by remember { mutableStateOf(RecordSnapshot()) }
+    var records by remember { mutableStateOf<List<SmsMsg>>(emptyList(), referentialEqualityPolicy()) }
     var isRefreshing by remember { mutableStateOf(true) }
     var editing by remember { mutableStateOf(false) }
-    LaunchedEffect(editing) { onEditingChange(editing) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(editing, searching, style) {
+        onEditingChange(editing || (style == UiMode.Miuix && searching))
+    }
     DisposableEffect(Unit) { onDispose { onEditingChange(false) } }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var detail by remember { mutableStateOf<SmsMsg?>(null) }
+    var detailId by remember { mutableStateOf<Long?>(null) }
     var refreshToken by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCompany by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,9 +174,13 @@ fun CodeRecordScreen(
     var draftIconPackage by remember { mutableStateOf<String?>(null) }
     var draftSimSlot by remember { mutableStateOf<Int?>(null) }
     val prefs = remember {
-        context.getSharedPreferences(com.linflame.xposedsmscode.core.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
     }
-    val preferenceRevision = rememberPreferenceRevision(prefs)
+    val preferenceRevision = rememberPreferenceRevision(
+        prefs, PrefConst.KEY_SIM_SLOT1_REMARK, PrefConst.KEY_SIM_SLOT2_REMARK,
+        PrefConst.KEY_SIM_SLOT1_NUMBER, PrefConst.KEY_SIM_SLOT2_NUMBER,
+        PrefConst.KEY_SIM_SLOT1_PREFIX, PrefConst.KEY_SIM_SLOT2_PREFIX,
+    )
 
     // 判断「非本机SIM卡」需要读当前卡槽号码，所以进页面时主动申请电话权限。
     var simPermissionGranted by remember {
@@ -189,39 +202,20 @@ fun CodeRecordScreen(
         }
     }
 
-    val simOptions = remember(records, preferenceRevision, simPermissionGranted) {
-        // 按显示名分组：本机卡显示备注名，不在本机的记录统一归到「非本机SIM卡」
-        records.map { SimSlotUtils.labelForRecord(context, it) }
-            .distinct()
-            .sorted()
-            .map { label -> SimFilterOption(label, label) }
-    }
-    val appOptions = remember(records) {
-        records.map { it.senderLabel() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sorted()
-    }
-    val visibleRecords = remember(records, searchQuery, selectedCompany, selectedSimKey, favoritesOnly, simPermissionGranted) {
-        val tokens = searchQuery.trim()
-            .split(Regex("\\s+"))
-            .filter { it.isNotEmpty() }
+    val visibleRecords = remember(snapshot, records, searchQuery, selectedCompany, selectedSimKey, favoritesOnly) {
+        val tokens = searchQuery.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (tokens.isEmpty() && !favoritesOnly && selectedCompany == null && selectedSimKey == null) {
+            return@remember records
+        }
         records.filter { record ->
-            val matchesFavorite = !favoritesOnly || record.isFavorite()
-            val matchesCompany = selectedCompany == null || record.senderLabel() == selectedCompany
-            val matchesSim = selectedSimKey == null ||
-                SimSlotUtils.labelForRecord(context, record) == selectedSimKey
-            val searchableText = listOf(
-                record.senderLabel(),
-                record.company.orEmpty(),
-                record.sender.orEmpty(),
-                record.smsCode.orEmpty(),
-                record.body.orEmpty(),
-            ).joinToString("\n")
-            val matchesQuery = tokens.all { token ->
-                searchableText.contains(token, ignoreCase = true)
-            }
-            matchesFavorite && matchesCompany && matchesSim && matchesQuery
+            (!favoritesOnly || record.isFavorite()) &&
+                (selectedCompany == null || record.senderLabel() == selectedCompany) &&
+                (selectedSimKey == null || snapshot.simLabel(record) == selectedSimKey) &&
+                tokens.all { token ->
+                    record.senderLabel().contains(token, true) || record.company.orEmpty().contains(token, true) ||
+                        record.sender.orEmpty().contains(token, true) || record.smsCode.orEmpty().contains(token, true) ||
+                        record.body.orEmpty().contains(token, true)
+                }
         }
     }
 
@@ -244,7 +238,6 @@ fun CodeRecordScreen(
         isRefreshing = true
         refreshToken++
     }
-    LaunchedEffect(isActive) { if (isActive) refresh() }
 
     fun exitEdit() {
         editing = false
@@ -291,12 +284,15 @@ fun CodeRecordScreen(
         record.setFavorite(target)
         records = records.map { if (it.id == record.id) record else it }
         scope.launch {
-            val success = runCatching {
+            try {
                 withContext(Dispatchers.IO) { DBManager.get(context).updateSmsMsg(record) }
-            }.isSuccess
-            if (!success) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 record.setFavorite(!target)
                 records = records.map { if (it.id == record.id) record else it }
+                refresh()
+                notify(context.getString(R.string.operation_failed))
+                return@launch
             }
             refresh()
             notify(
@@ -307,23 +303,32 @@ fun CodeRecordScreen(
         }
     }
 
-    fun deleteSingle(record: SmsMsg) {
-        records = records.filterNot { it.id == record.id }
+    fun deleteItems(items: List<SmsMsg>, protectedCount: Int = 0) {
+        val ids = items.mapNotNullTo(HashSet()) { it.id }
+        records = records.filterNot { it.id in ids }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { DBManager.get(context).removeSmsMsgList(listOf(record)) }
+                withContext(Dispatchers.IO) { DBManager.get(context).removeSmsMsgList(items) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                records = (records + record).sortedByDescending { it.date }
+                records = (records + items).distinctBy { it.id }.sortedByDescending { it.date }
+                refresh()
                 notify(context.getString(R.string.delete_failed))
                 return@launch
             }
+            refreshToken++
+            if (protectedCount > 0) notify(context.getString(R.string.favorite_protected))
             val undo = notify(
-                context.getString(R.string.some_items_removed, 1),
+                context.getString(R.string.some_items_removed, items.size),
                 context.getString(R.string.revoke),
             )
             if (undo) {
-                withContext(Dispatchers.IO) { DBManager.get(context).addSmsMsgList(listOf(record)) }
+                try {
+                    withContext(Dispatchers.IO) { DBManager.get(context).addSmsMsgList(items) }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    notify(context.getString(R.string.operation_failed))
+                }
                 refresh()
             }
         }
@@ -350,61 +355,30 @@ fun CodeRecordScreen(
             exitEdit()
             return
         }
-        val protectedCount = selected.count { it.isFavorite() }
-        records = records.filterNot { item ->
-            item.id?.let(ids::contains) == true && !item.isFavorite()
-        }
-        editing = false
-        selectedIds = emptySet()
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) { DBManager.get(context).removeSmsMsgList(items) }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                records = (records + items).distinctBy { it.id }.sortedByDescending { it.date }
-                notify(context.getString(R.string.delete_failed))
-                return@launch
-            }
-            if (protectedCount > 0) {
-                notify(context.getString(R.string.favorite_protected))
-            }
-            val undo = notify(
-                context.getString(R.string.some_items_removed, items.size),
-                context.getString(R.string.revoke)
-            )
-            if (undo) {
-                withContext(Dispatchers.IO) {
-                    DBManager.get(context).addSmsMsgList(items)
-                }
-                records = (records + items).sortedByDescending { it.date }
-            }
-        }
+        exitEdit()
+        deleteItems(items, selected.size - items.size)
     }
 
-    androidx.compose.runtime.LaunchedEffect(refreshToken) {
-        isRefreshing = true
-        records = try {
-            withContext(Dispatchers.IO) {
-                // 恢复设置/云端后把已保存的自定义图标规则重新应用到历史记录。
-                AppIconRuleStore.applyToRecords(context)
-                // 用户之前已经设置过卡槽号码时，打开历史记录补全旧记录。
-                SimCardDataBinder.bindExisting(context)
-                com.linflame.xposedsmscode.feature.record.RecordCleaner.cleanupScheduled(context)
-                DBManager.get(context).queryAllSmsMsg()
-            }.also {
-                delay(500)
-            }
-        } catch (t: Throwable) {
+    // A single effect owns route activation, activity resume and explicit refreshes.
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val visible = isActive && lifecycle.isAtLeast(Lifecycle.State.RESUMED) &&
+        com.linflame.xposedsmscode.ui.navigation.LocalPageReady.current
+    LaunchedEffect(visible, refreshToken, preferenceRevision, simPermissionGranted) {
+        if (!visible) return@LaunchedEffect
+        try {
+            val result = loader.load(context)
+            snapshot = result
+            records = result.rows
+            if (selectedIds.isNotEmpty()) selectedIds = selectedIds.intersect(records.mapNotNull { it.id }.toSet())
+            if (detailId != null && records.none { it.id == detailId }) detailId = null
+            if (selectedCompany !in result.companies) selectedCompany = null
+            if (result.sims.none { it.key == selectedSimKey }) selectedSimKey = null
+        } catch (t: Exception) {
             if (t is CancellationException) throw t
             XLog.e("Failed to load SMS code records", t)
-            emptyList()
         } finally {
             isRefreshing = false
         }
-    }
-
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        refresh()
     }
 
     BackHandler(enabled = editing) {
@@ -413,8 +387,8 @@ fun CodeRecordScreen(
 
     val state = CodeRecordUiState(
         records = visibleRecords,
-        appOptions = appOptions,
-        simOptions = simOptions,
+        appOptions = snapshot.companies,
+        simOptions = snapshot.sims,
         searchQuery = searchQuery,
         selectedCompany = selectedCompany,
         selectedSimKey = selectedSimKey,
@@ -422,7 +396,7 @@ fun CodeRecordScreen(
         editing = editing,
         selectedIds = selectedIds,
         isRefreshing = isRefreshing,
-        detail = detail
+        detail = detailId?.let { id -> records.firstOrNull { it.id == id } }
     )
     val actions = CodeRecordActions(
         onBack = { if (editing) exitEdit() else onBack() },
@@ -433,8 +407,8 @@ fun CodeRecordScreen(
         onDelete = { deleteSelected() },
         onItemClick = { onItemClick(it) },
         onItemLongClick = { onItemLongClick(it) },
-        onShowDetails = { detail = it },
-        onDismissDetails = { detail = null },
+        onShowDetails = { detailId = it.id },
+        onDismissDetails = { detailId = null },
         onCopyCode = { copyCode(it) },
         onCopySms = { copySms(it) },
         onSearchChange = { searchQuery = it },
@@ -445,18 +419,32 @@ fun CodeRecordScreen(
         onToggleFavoritesView = { favoritesOnly = !favoritesOnly },
     )
 
-    when (style) {
-        UiMode.Material -> Material3CodeRecordScaffold(
-            state = state,
-            actions = actions,
-            snackbarHostState = m3Snackbar
-        )
+    CompositionLocalProvider(LocalRecordSimLabels provides snapshot.labels) {
+        when (style) {
+            UiMode.Material -> Material3CodeRecordScaffold(
+                state = state,
+                actions = actions,
+                snackbarHostState = m3Snackbar
+            )
 
-        UiMode.Miuix -> MiuixCodeRecordScaffold(
-            state = state,
-            actions = actions,
-            snackbarHostState = miuixSnackbar
-        )
+            UiMode.Miuix -> MiuixCodeRecordScaffold(
+                state = state,
+                actions = actions,
+                searching = searching,
+                onSearchingChange = { searching = it },
+                snackbarHostState = miuixSnackbar
+            )
+        }
+    }
+
+    fun assignSelected(slot: Int?) {
+        val targets = visibleRecords.filter { it.id != null && selectedIds.contains(it.id) }
+        assignDialog = false
+        exitEdit()
+        scope.launch {
+            withContext(Dispatchers.IO) { SimCardDataBinder.assign(context, targets, slot) }
+            refresh()
+        }
     }
 
     if (assignDialog) {
@@ -468,30 +456,14 @@ fun CodeRecordScreen(
                     listOf(0, 1).forEach { slot ->
                         val label = SimSlotUtils.label(context, slot)
                         StyleTextButton(
-                            onClick = {
-                                val targets = visibleRecords.filter {
-                                    it.id != null && selectedIds.contains(it.id)
-                                }
-                                SimCardDataBinder.assign(context, targets, slot)
-                                assignDialog = false
-                                refresh()
-                                exitEdit()
-                            },
+                            onClick = { assignSelected(slot) },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(label)
                         }
                     }
                     StyleTextButton(
-                        onClick = {
-                            val targets = visibleRecords.filter {
-                                it.id != null && selectedIds.contains(it.id)
-                            }
-                            SimCardDataBinder.assign(context, targets, null)
-                            assignDialog = false
-                            refresh()
-                            exitEdit()
-                        },
+                        onClick = { assignSelected(null) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.record_assign_clear))
@@ -515,7 +487,7 @@ fun CodeRecordScreen(
                     StyleTextButton(
                         onClick = {
                             actionRecord = null
-                            deleteSingle(record)
+                            deleteItems(listOf(record))
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -627,15 +599,9 @@ fun CodeRecordScreen(
                     // 归类依据是短信原文解析出的应用名，而不是发送号码。
                     val sourceName = SmsCodeUtils.parseCompany(target.body).trim()
                         .ifBlank { target.company.orEmpty().trim() }
-                    val targets = if (sourceName.isEmpty()) {
-                        listOf(target)
-                    } else {
-                        records.filter { record ->
-                            val parsed = SmsCodeUtils.parseCompany(record.body).trim()
-                                .ifBlank { record.company.orEmpty().trim() }
-                            parsed == sourceName
-                        }.ifEmpty { listOf(target) }
-                    }
+                    val company = draftCompany
+                    val icon = draftIconPackage
+                    val slot = draftSimSlot
                     if (draftIconPackage != null ||
                         (!draftCompany.isNullOrBlank() && draftCompany != sourceName)
                     ) {
@@ -649,22 +615,23 @@ fun CodeRecordScreen(
                         AppIconRuleStore.remove(prefs, sourceName)
                     }
                     PrefSyncUtils.broadcastPreferences(context)
-                    targets.forEach {
-                        it.company = draftCompany
-                        it.iconPackage = draftIconPackage
-                    }
                     scope.launch {
                         withContext(Dispatchers.IO) {
-                            // 同一应用可能由不同 SIM 卡接收，电话归属只改当前记录。
-                            SimCardDataBinder.assign(context, listOf(target), draftSimSlot)
                             val db = DBManager.get(context)
+                            // Use live DAO entities, not detached UI copies, for the identity cache.
+                            val live = db.queryAllSmsMsg()
+                            val current = live.firstOrNull { it.id == target.id } ?: return@withContext
+                            val targets = if (sourceName.isEmpty()) listOf(current) else live.filter { record ->
+                                SmsCodeUtils.parseCompany(record.body).trim()
+                                    .ifBlank { record.company.orEmpty().trim() } == sourceName
+                            }.ifEmpty { listOf(current) }
+                            // 同一应用可能由不同 SIM 卡接收，电话归属只改当前记录。
+                            SimCardDataBinder.assign(context, listOf(current), slot)
                             targets.forEach { record ->
                                 record.id?.let { id ->
-                                    db.updateSmsMsgAppearance(
-                                        id,
-                                        draftCompany,
-                                        draftIconPackage,
-                                    )
+                                    db.updateSmsMsgAppearance(id, company, icon)
+                                    record.company = company
+                                    record.iconPackage = icon
                                 }
                             }
                         }
@@ -722,13 +689,7 @@ internal fun CodeRecordFilterBar(
             .fillMaxWidth()
             .padding(vertical = 8.dp),
     ) {
-        StyleTextField(
-            value = state.searchQuery,
-            onValueChange = actions.onSearchChange,
-            label = { Text(stringResource(R.string.record_search_label)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
+        ListSearchField(state.searchQuery, actions.onSearchChange, stringResource(R.string.record_search_label))
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1109,6 +1070,3 @@ internal fun SmsMsg.senderLabel(): String {
 internal fun SmsMsg.codeLabel(): String = smsCode?.takeIf { it.isNotBlank() } ?: "—"
 
 internal fun SmsMsg.hasBody(): Boolean = !body.isNullOrBlank()
-
-
-

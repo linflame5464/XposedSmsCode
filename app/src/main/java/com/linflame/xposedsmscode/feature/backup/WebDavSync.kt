@@ -67,7 +67,7 @@ object WebDavSync {
                 stripWebDavSettings(cloudJson)
                 if (scope.includesRecords && !overwriteCloud) {
                     // 先合并云端记录到本机数据库，再上传，保证旧记录不会在合并前被丢弃。
-                    if (cloudJson.has(BackupConst.KEY_RULES)) {
+                    if (scope.includesSettings && cloudJson.has(BackupConst.KEY_RULES)) {
                         RuleImporter(cloudFile).use { it.doImport(context, true) }
                     }
                     imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
@@ -93,7 +93,7 @@ object WebDavSync {
                     listOf(BackupConst.KEY_RECORDS),
                 )
             }
-            if (trimEnabled) {
+            if (scope.includesRecords && trimEnabled) {
                 val before = uploadJson.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0
                 uploadJson = trimRecords(uploadJson, cutoff)
                 trimmed = before - (uploadJson.optJSONArray(BackupConst.KEY_RECORDS)?.length() ?: 0)
@@ -115,7 +115,7 @@ object WebDavSync {
 
     /**
      * 用 [source] 里 [keys] 指定的部分覆盖 [base]，其余保持云端原内容。
-     * [base] 为空（云端还没有文件）时以 source 为基础。
+     * [base] 为空（云端还没有文件）时只写入选中的部分和版本号。
      */
     private fun mergeSections(base: JSONObject?, source: JSONObject, keys: List<String>): JSONObject {
         val out = if (base == null) JSONObject() else JSONObject(base.toString())
@@ -209,6 +209,5 @@ object WebDavSync {
 
     private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 }
-
 
 

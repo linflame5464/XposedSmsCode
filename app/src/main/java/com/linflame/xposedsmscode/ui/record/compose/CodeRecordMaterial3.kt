@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,15 +24,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -57,10 +61,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,21 +70,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.core.sim.SimSlotUtils
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveDialog
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold
 import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
 import com.linflame.xposedsmscode.ui.component.material.expressiveTopAppBarColors
 import com.linflame.xposedsmscode.ui.theme.LocalColorMode
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Messages
-import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -144,7 +141,7 @@ internal fun Material3CodeRecordScaffold(
                             enabled = state.records.isNotEmpty(),
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.SelectAll,
+                                imageVector = Icons.Rounded.SelectAll,
                                 contentDescription = stringResource(
                                     if (state.allSelected) R.string.record_action_deselect_all
                                     else R.string.action_select_all
@@ -178,7 +175,7 @@ internal fun Material3CodeRecordScaffold(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.record_action_delete_selected)) },
                                     leadingIcon = {
-                                        Icon(MiuixIcons.Delete, contentDescription = null)
+                                        Icon(Icons.Rounded.Delete, contentDescription = null)
                                     },
                                     enabled = state.selectedIds.isNotEmpty(),
                                     onClick = {
@@ -189,7 +186,7 @@ internal fun Material3CodeRecordScaffold(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.record_action_exit_edit)) },
                                     leadingIcon = {
-                                        Icon(MiuixIcons.Close, contentDescription = null)
+                                        Icon(Icons.Rounded.Close, contentDescription = null)
                                     },
                                     onClick = {
                                         overflowExpanded = false
@@ -224,7 +221,7 @@ internal fun Material3CodeRecordScaffold(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.record_action_batch_select)) },
                                     leadingIcon = {
-                                        Icon(MiuixIcons.SelectAll, contentDescription = null)
+                                        Icon(Icons.Rounded.SelectAll, contentDescription = null)
                                     },
                                     enabled = state.records.isNotEmpty(),
                                     onClick = {
@@ -339,7 +336,7 @@ private fun Material3RecordCard(
         else -> MaterialTheme.colorScheme.surfaceBright
     }
     val simLabel = if (record.simSlot != null) {
-        SimSlotUtils.labelForRecord(LocalContext.current, record)
+        rememberRecordSimLabel(record)
     } else {
         ""
     }
@@ -461,7 +458,7 @@ private fun Material3EmptyState() {
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = MiuixIcons.Messages,
+            imageVector = Icons.Rounded.Sms,
             contentDescription = null,
             modifier = Modifier.size(56.dp),
             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
@@ -528,7 +525,7 @@ private fun Material3RecordDetailsDialog(
                 }
                 // 第二行：卡名顶左边、号码顶右边
                 val simRemark = if (record.simSlot != null) {
-                    SimSlotUtils.labelForRecord(LocalContext.current, record)
+                    rememberRecordSimLabel(record)
                 } else {
                     ""
                 }
@@ -603,4 +600,3 @@ private fun Material3RecordDetailsDialog(
         textContentColor = MaterialTheme.colorScheme.onSurface
     )
 }
-
