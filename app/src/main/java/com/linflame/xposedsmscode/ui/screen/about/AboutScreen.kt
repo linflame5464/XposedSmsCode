@@ -43,12 +43,11 @@ fun AboutScreen(onBack: () -> Unit) {
         versionName = stringResource(R.string.about_release_version, BuildConfig.VERSION_NAME),
         links = listOf(
             AboutEntry(stringResource(R.string.privacy_entry_title)) { showPrivacy = true },
-            AboutEntry(stringResource(R.string.source_title)) {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ApiConst.GITLAB_PROJECT_URL)))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, ApiConst.GITLAB_PROJECT_URL, Toast.LENGTH_LONG).show()
-                }
+            AboutEntry(stringResource(R.string.source_github_title)) {
+                openUrl(context, ApiConst.GITHUB_PROJECT_URL)
+            },
+            AboutEntry(stringResource(R.string.source_gitlab_title)) {
+                openUrl(context, ApiConst.GITLAB_PROJECT_URL)
             },
         ),
     )
@@ -57,6 +56,14 @@ fun AboutScreen(onBack: () -> Unit) {
         UiMode.Material -> AboutScreenMaterial(state, onBack)
     }
     if (showPrivacy) PrivacyNoticeDialog(context) { showPrivacy = false }
+}
+
+private fun openUrl(context: android.content.Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, url, Toast.LENGTH_LONG).show()
+    }
 }
 
 /** Compose the same two vector layers as the launcher, accounting for adaptive icon insets. */

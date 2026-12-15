@@ -13,6 +13,10 @@ public class ApiConst {
     /** 公开项目主页，也用于源码入口。 */
     public static final String GITLAB_PROJECT_URL = "https://gitlab.com/" + GITLAB_PROJECT_PATH;
 
+    /** GitHub 镜像仓库主页，也用于源码入口。 */
+    public static final String GITHUB_PROJECT_PATH = "linflame5464/XposedSmsCode";
+    public static final String GITHUB_PROJECT_URL = "https://github.com/" + GITHUB_PROJECT_PATH;
+
     /** Release 列表页面。 */
     public static final String GITLAB_RELEASES_URL = GITLAB_PROJECT_URL + "/-/releases";
 

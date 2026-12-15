@@ -140,7 +140,6 @@
 
   <string name="update_title">Check for updates</string>
   <string name="update_summary">Current version %1$s</string>
-  <string name="source_title">Source code</string>
 
   <string name="close">Close</string>
   <string name="ok">OK</string>
@@ -405,4 +404,6 @@
     <string name="settings_enable_swipe_dismiss">Swipe to go back</string>
     <string name="settings_enable_swipe_dismiss_summary">Swipe a page sideways to return</string>
   <string name="backup_include_webdav">Include WebDAV settings</string>
+  <string name="source_github_title">GitHub source code</string>
+  <string name="source_gitlab_title">GitLab source code</string>
 </resources>
