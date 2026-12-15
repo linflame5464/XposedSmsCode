@@ -4,8 +4,7 @@
 
 ## 4.6
 
-- 同步仓库到 GitHub，关于页面拆分 GitHub / GitLab 两个源码入口
-- 新增更新通道选择：可在 GitLab 与 GitHub 之间切换检查更新，默认 GitLab，并随配置导出/导入
+- 同步仓库到 github，并增加更新通道选择
 
 ## 4.5
 

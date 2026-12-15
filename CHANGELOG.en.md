@@ -4,8 +4,7 @@
 
 ## 4.6
 
-- Synced the repository to GitHub; the About page now has separate GitHub and GitLab source entries
-- Added an update channel selector: choose GitLab or GitHub for update checks, GitLab by default, included in settings export/import
+- Synced the repository to GitHub and added an update channel selector
 
 ## 4.5
 
