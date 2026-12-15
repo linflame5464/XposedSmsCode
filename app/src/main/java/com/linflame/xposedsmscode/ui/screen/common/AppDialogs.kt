@@ -42,6 +42,7 @@ data class UpdateCheckResult(
     val hasUpdate: Boolean,
     val error: String? = null,
     val downloadUrl: String = "",
+    val releasePageUrl: String = "",
 )
 
 @Composable
@@ -177,7 +178,7 @@ fun AppUpdateDialog(context: Context, state: UpdateCheckResult, onDismiss: () ->
         onDismiss()
         runCatching {
             context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(ApiConst.GITLAB_LATEST_RELEASE_URL))
+                Intent(Intent.ACTION_VIEW, Uri.parse(state.releasePageUrl.ifBlank { ApiConst.GITLAB_LATEST_RELEASE_URL }))
             )
         }
     }

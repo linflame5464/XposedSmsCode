@@ -226,7 +226,7 @@ fun DataScreen(
                         onClick = { ComposeCodeRecordActivity.start(context) },
                     ),
                     SettingsEntry.Link(
-                        title = stringResource(R.string.record_cleanup_title),
+                        title = stringResource(R.string.record_clear_codes_title),
                         summary = stringResource(R.string.record_cleanup_options_summary),
                         icon = Icons.Rounded.AutoDelete,
                         onClick = { RecordCleanupActivity.start(context) },

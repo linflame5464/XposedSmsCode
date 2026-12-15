@@ -404,4 +404,7 @@
   <string name="backup_include_webdav">包含 WebDAV 設定</string>
   <string name="source_github_title">GitHub 原始碼</string>
   <string name="source_gitlab_title">GitLab 原始碼</string>
+  <string name="record_clear_codes_title">清除驗證碼</string>
+  <string name="update_channel_title">更新通道</string>
+  <string name="update_channel_summary">檢查更新時使用的倉庫</string>
 </resources>

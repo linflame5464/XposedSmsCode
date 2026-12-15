@@ -298,7 +298,7 @@ private fun MainScreen(
         val app = context.applicationContext
         launch(Dispatchers.IO) { runCatching { AppCatalog.load(app) } }
         val latest = withContext(Dispatchers.IO) {
-            runCatching { DataRepository.getLatestVersion().blockingFirst() }.getOrNull()
+            runCatching { DataRepository.getLatestVersion(context).blockingFirst() }.getOrNull()
         } ?: return@LaunchedEffect
         val ignored = prefs.getString(PrefConst.KEY_IGNORED_UPDATE_VERSION, "").orEmpty()
         if (latest.versionName == ignored) return@LaunchedEffect
@@ -310,6 +310,7 @@ private fun MainScreen(
                 plainReleaseNotes(localizedReleaseNotes(context, latest.versionInfo)),
                 true,
                 downloadUrl = latest.downloadUrl,
+                releasePageUrl = DataRepository.getLatestReleasePageUrl(context),
             )
         }
     }

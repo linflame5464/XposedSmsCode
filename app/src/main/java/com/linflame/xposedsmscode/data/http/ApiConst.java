@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.data.http;
 
+import com.linflame.xposedsmscode.core.constant.PrefConst;
+
 public class ApiConst {
 
     public static final String GITLAB_BASE_URL = "https://gitlab.com/";
@@ -22,5 +24,16 @@ public class ApiConst {
 
     /** 最新 Release 的网页永久链接，启动更新弹窗的“前往下载”直接打开它。 */
     public static final String GITLAB_LATEST_RELEASE_URL = GITLAB_RELEASES_URL + "/permalink/latest";
+
+    /** GitHub 镜像仓库的 API 与 Release 页面。 */
+    public static final String GITHUB_API_BASE_URL = "https://api.github.com/";
+    public static final String GITHUB_RELEASES_URL = GITHUB_PROJECT_URL + "/releases";
+    public static final String GITHUB_LATEST_RELEASE_URL = GITHUB_RELEASES_URL + "/latest";
+
+    /** 按更新通道返回对应的 Release 页面地址。 */
+    public static String latestReleasePageUrl(String channel) {
+        return PrefConst.UPDATE_CHANNEL_GITHUB.equalsIgnoreCase(channel)
+                ? GITHUB_LATEST_RELEASE_URL : GITLAB_LATEST_RELEASE_URL;
+    }
 
 }

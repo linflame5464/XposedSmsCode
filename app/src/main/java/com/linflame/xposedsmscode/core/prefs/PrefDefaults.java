@@ -21,6 +21,7 @@ public final class PrefDefaults {
         bundle.putBoolean(PrefConst.KEY_HIDE_LAUNCHER_ICON, false);
         bundle.putBoolean(PrefConst.KEY_VERBOSE_LOG_MODE, false);
         bundle.putString(PrefConst.KEY_IGNORED_UPDATE_VERSION, "");
+        bundle.putString(PrefConst.KEY_UPDATE_CHANNEL, PrefConst.UPDATE_CHANNEL_DEFAULT);
         bundle.putBoolean(PrefConst.KEY_ENABLE, true);
         bundle.putBoolean(PrefConst.KEY_COPY_TO_CLIPBOARD, false);
         bundle.putBoolean(PrefConst.KEY_SHOW_TOAST, true);

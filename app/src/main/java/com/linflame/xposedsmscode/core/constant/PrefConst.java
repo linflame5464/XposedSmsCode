@@ -73,6 +73,10 @@ public interface PrefConst {
     // About
     String KEY_VERSION = "pref_version";
     String KEY_IGNORED_UPDATE_VERSION = "pref_ignored_update_version";
+    String KEY_UPDATE_CHANNEL = "pref_update_channel";
+    String UPDATE_CHANNEL_GITLAB = "gitlab";
+    String UPDATE_CHANNEL_GITHUB = "github";
+    String UPDATE_CHANNEL_DEFAULT = UPDATE_CHANNEL_GITLAB;
 
     // 从最近任务列表隐藏
     String KEY_HIDE_FROM_RECENTS = "pref_hide_from_recents";

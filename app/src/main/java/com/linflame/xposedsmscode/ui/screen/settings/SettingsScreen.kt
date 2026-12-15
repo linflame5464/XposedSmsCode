@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -69,7 +70,7 @@ fun SettingsScreen(
     bottomInnerPadding: Dp,
     onAbout: () -> Unit,
 ) {
-    val revision = rememberPreferenceRevision(prefs, PrefConst.KEY_UI_STYLE)
+    val revision = rememberPreferenceRevision(prefs, PrefConst.KEY_UI_STYLE, PrefConst.KEY_UPDATE_CHANNEL)
     var showLanguage by rememberSaveable { mutableStateOf(false) }
     var updateState by remember { mutableStateOf<UpdateCheckResult?>(null) }
     val scope = rememberCoroutineScope()
@@ -151,6 +152,10 @@ fun SettingsScreen(
 
     val uiMode = remember(revision) { ThemePreferences.uiMode(prefs) }
     val currentLanguage = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+    val updateChannel = remember(revision) {
+        prefs.getString(PrefConst.KEY_UPDATE_CHANNEL, PrefConst.UPDATE_CHANNEL_DEFAULT)
+            ?: PrefConst.UPDATE_CHANNEL_DEFAULT
+    }
 
     // KernelSU 的 MIUIX 设置页用纯文字偏好项，Material 分段列表显示前置图标。
     fun materialIcon(icon: ImageVector) = icon.takeIf { uiMode == UiMode.Material }
@@ -199,7 +204,7 @@ fun SettingsScreen(
                         onClick = {
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
-                                    runCatching { DataRepository.getLatestVersion().blockingFirst() }
+                                    runCatching { DataRepository.getLatestVersion(context).blockingFirst() }
                                 }
                                 updateState = result.fold(
                                     { latest ->
@@ -210,6 +215,7 @@ fun SettingsScreen(
                                             plainReleaseNotes(localizedReleaseNotes(context, latest.versionInfo)),
                                             hasUpdate,
                                             downloadUrl = latest.downloadUrl,
+                                            releasePageUrl = DataRepository.getLatestReleasePageUrl(context),
                                         )
                                     },
                                     {
@@ -224,10 +230,30 @@ fun SettingsScreen(
                             }
                         },
                     ),
+                    SettingsEntry.Dropdown(
+                        title = stringResource(R.string.update_channel_title),
+                        summary = stringResource(R.string.update_channel_summary),
+                        icon = materialIcon(Icons.Filled.SwapHoriz),
+                        items = listOf("GitLab", "GitHub"),
+                        selectedIndex = if (updateChannel == PrefConst.UPDATE_CHANNEL_GITHUB) 1 else 0,
+                        onSelected = { index ->
+                            prefs.edit().putString(
+                                PrefConst.KEY_UPDATE_CHANNEL,
+                                if (index == 1) PrefConst.UPDATE_CHANNEL_GITHUB
+                                else PrefConst.UPDATE_CHANNEL_GITLAB,
+                            ).apply()
+                        },
+                    ),
                 )
             ),
             SettingsGroup(
                 entries = listOf(
+                    SettingsEntry.Link(
+                        title = stringResource(R.string.donation_title),
+                        summary = stringResource(R.string.donation_summary),
+                        icon = materialIcon(Icons.Filled.Favorite),
+                        onClick = { SponsorActivity.start(context) },
+                    ),
                     SettingsEntry.Custom {
                         SettingsActionRow(
                             icon = materialIcon(Icons.Filled.BugReport),
@@ -242,12 +268,6 @@ fun SettingsScreen(
                         summary = stringResource(R.string.about_summary),
                         icon = materialIcon(Icons.Filled.Info),
                         onClick = onAbout,
-                    ),
-                    SettingsEntry.Link(
-                        title = stringResource(R.string.donation_title),
-                        summary = stringResource(R.string.donation_summary),
-                        icon = materialIcon(Icons.Filled.Favorite),
-                        onClick = { SponsorActivity.start(context) },
                     ),
                 )
             ),
