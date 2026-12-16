@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,7 +33,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState as rememberMaterialPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
@@ -196,13 +195,7 @@ private fun SettingsScaffoldMaterial(
     listState: LazyListState? = null,
     lazyContent: LazyListScope.() -> Unit,
 ) {
-    val lazyState = listState ?: rememberLazyListState()
-    // 转场结束后内容一次性挂载时，LazyColumn 会以占位项（底部 Spacer）为锚点而停在底部；
-    // 每次进入页面都回到顶部，避免直接显示“完整同步记录”等底部内容。
-    val ready = LocalPageReady.current
-    LaunchedEffect(ready) {
-        if (ready) lazyState.requestScrollToItem(0)
-    }
+    val lazyState = listState ?: remember { LazyListState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ExpressiveScaffold(
         topBar = {
@@ -285,11 +278,8 @@ private fun SettingsScaffoldMiuix(
     listState: LazyListState? = null,
     lazyContent: LazyListScope.() -> Unit,
 ) {
-    val lazyState = listState ?: rememberLazyListState()
+    val lazyState = listState ?: remember { LazyListState() }
     val ready = LocalPageReady.current
-    LaunchedEffect(ready) {
-        if (ready) lazyState.requestScrollToItem(0)
-    }
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
@@ -362,8 +352,12 @@ private fun SettingsScaffoldMiuix(
                         }
                     }
                     lazyContent()
-                    item(key = "bottom") {
-                        Spacer(Modifier.height(bottomInnerPadding + 12.dp))
+                    // 内容尚未就绪时不放底部占位项，否则转场后插入内容时 LazyColumn 会把
+                    // 这个占位项当作锚点而直接停在底部；就绪后一次性插入，自然从顶部开始。
+                    if (ready) {
+                        item(key = "bottom") {
+                            Spacer(Modifier.height(bottomInnerPadding + 12.dp))
+                        }
                     }
                 }
             }
