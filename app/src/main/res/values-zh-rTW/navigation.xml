@@ -6,7 +6,7 @@
     <string name="restart_phone_failed">無法重新啟動手機，請檢查 Root 授權。</string>
     <string name="about_title">關於</string>
     <string name="about_summary">應用程式版本、隱私權與權限、原始碼</string>
-  <string name="restart_phone_process">重啟電話程序</string>
-  <string name="restart_phone_process_done">電話程序已重新啟動</string>
-  <string name="restart_phone_process_failed">重啟電話程序失敗，請檢查 Root 權限</string>
+  <string name="restart_scope">重啟作用域</string>
+  <string name="restart_scope_done">作用域已重新啟動</string>
+  <string name="restart_scope_failed">重啟作用域失敗，請檢查 Root 權限</string>
 </resources>

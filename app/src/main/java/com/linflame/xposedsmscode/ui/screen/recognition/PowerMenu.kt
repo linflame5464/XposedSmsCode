@@ -16,7 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.linflame.xposedsmscode.R
-import com.linflame.xposedsmscode.core.system.PhoneProcess
+import com.linflame.xposedsmscode.core.system.ScopeRestart
 import com.linflame.xposedsmscode.core.system.SystemAppModule
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
@@ -41,19 +41,19 @@ internal fun PowerMenu() {
     var confirm by remember { mutableStateOf(false) }
     var rebooting by remember { mutableStateOf(false) }
     val restart = stringResource(R.string.restart_module)
-    val restartPhoneProcess = stringResource(R.string.restart_phone_process)
+    val restartScope = stringResource(R.string.restart_scope)
     val reboot = stringResource(R.string.restart_phone)
 
-    fun restartPhoneProcess() {
+    fun restartScope() {
         if (rebooting) return
         rebooting = true
         scope.launch {
-            val result = withContext(Dispatchers.IO) { PhoneProcess.restart() }
+            val result = withContext(Dispatchers.IO) { ScopeRestart.restart() }
             rebooting = false
             Toast.makeText(
                 context,
-                if (result.isSuccess) R.string.restart_phone_process_done
-                else R.string.restart_phone_process_failed,
+                if (result.isSuccess) R.string.restart_scope_done
+                else R.string.restart_scope_failed,
                 Toast.LENGTH_SHORT,
             ).show()
         }
@@ -64,13 +64,13 @@ internal fun PowerMenu() {
             contentDescription = stringResource(R.string.power_menu),
             tint = MiuixTheme.colorScheme.onBackground,
         ) { dismiss ->
+            GlassPopupItem(text = restartScope, enabled = !rebooting, onClick = {
+                dismiss()
+                restartScope()
+            })
             GlassPopupItem(text = restart, enabled = !rebooting, onClick = {
                 dismiss()
                 RestartActivity.restart(context)
-            })
-            GlassPopupItem(text = restartPhoneProcess, enabled = !rebooting, onClick = {
-                dismiss()
-                restartPhoneProcess()
             })
             GlassPopupItem(text = reboot, enabled = !rebooting, onClick = {
                 dismiss()
@@ -82,13 +82,13 @@ internal fun PowerMenu() {
         Box {
             PageAction(Icons.Rounded.PowerSettingsNew, R.string.power_menu) { open = true }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenuItem(text = { Text(restartScope) }, enabled = !rebooting, onClick = {
+                    open = false
+                    restartScope()
+                })
                 DropdownMenuItem(text = { Text(restart) }, enabled = !rebooting, onClick = {
                     open = false
                     RestartActivity.restart(context)
-                })
-                DropdownMenuItem(text = { Text(restartPhoneProcess) }, enabled = !rebooting, onClick = {
-                    open = false
-                    restartPhoneProcess()
                 })
                 DropdownMenuItem(text = { Text(reboot) }, enabled = !rebooting, onClick = {
                     open = false

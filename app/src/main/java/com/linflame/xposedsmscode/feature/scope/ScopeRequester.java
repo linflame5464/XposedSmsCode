@@ -37,7 +37,16 @@ public final class ScopeRequester {
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
+    /** LSPosed 服务返回的当前作用域；未绑定时回退到 REQUIRED。 */
+    private static volatile List<String> sCachedScope;
+
     private ScopeRequester() {
+    }
+
+    /** 当前模块作用域（含系统框架伪包 system，调用方自行过滤）。 */
+    public static List<String> currentScope() {
+        List<String> cached = sCachedScope;
+        return cached == null || cached.isEmpty() ? REQUIRED : new ArrayList<>(cached);
     }
 
     public static void register(Context context) {
@@ -63,6 +72,9 @@ public final class ScopeRequester {
     private static void requestMissing(Context context, XposedService service) {
         try {
             List<String> current = service.getScope();
+            if (current != null && !current.isEmpty()) {
+                sCachedScope = new ArrayList<>(current);
+            }
             List<String> missing = new ArrayList<>();
             for (String pkg : REQUIRED) {
                 if (!current.contains(pkg)) {
@@ -77,6 +89,14 @@ public final class ScopeRequester {
                 @Override
                 public void onScopeRequestApproved(@NonNull List<String> approved) {
                     Log.i(TAG, "Scope request approved: " + approved);
+                    List<String> merged = new ArrayList<>();
+                    if (current != null) merged.addAll(current);
+                    if (approved != null) {
+                        for (String pkg : approved) {
+                            if (!merged.contains(pkg)) merged.add(pkg);
+                        }
+                    }
+                    if (!merged.isEmpty()) sCachedScope = merged;
                 }
 
                 @Override

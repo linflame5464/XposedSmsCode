@@ -6,7 +6,7 @@
     <string name="restart_phone_failed">重启手机失败，请检查 Root 授权。</string>
     <string name="about_title">关于</string>
     <string name="about_summary">应用版本、隐私与权限、源代码</string>
-  <string name="restart_phone_process">重启电话进程</string>
-  <string name="restart_phone_process_done">电话进程已重启</string>
-  <string name="restart_phone_process_failed">重启电话进程失败，请检查 Root 权限</string>
+  <string name="restart_scope">重启作用域</string>
+  <string name="restart_scope_done">作用域已重启</string>
+  <string name="restart_scope_failed">重启作用域失败，请检查 Root 权限</string>
 </resources>
