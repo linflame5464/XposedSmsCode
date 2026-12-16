@@ -30,6 +30,19 @@ public class ApiConst {
     public static final String GITHUB_RELEASES_URL = GITHUB_PROJECT_URL + "/releases";
     public static final String GITHUB_LATEST_RELEASE_URL = GITHUB_RELEASES_URL + "/latest";
 
+    /** 最新版本的更新说明固定存放在仓库根目录的这个文件中（每次发布重写）。 */
+    public static final String RELEASE_NOTES_FILE = "RELEASE_NOTES.md";
+    public static final String GITLAB_RAW_RELEASE_NOTES_URL =
+            GITLAB_PROJECT_URL + "/-/raw/main/" + RELEASE_NOTES_FILE;
+    public static final String GITHUB_RAW_RELEASE_NOTES_URL =
+            "https://raw.githubusercontent.com/" + GITHUB_PROJECT_PATH + "/main/" + RELEASE_NOTES_FILE;
+
+    /** 按更新通道返回更新说明文件的原始地址。 */
+    public static String latestReleaseNotesUrl(String channel) {
+        return PrefConst.UPDATE_CHANNEL_GITHUB.equalsIgnoreCase(channel)
+                ? GITHUB_RAW_RELEASE_NOTES_URL : GITLAB_RAW_RELEASE_NOTES_URL;
+    }
+
     /** 按更新通道返回对应的 Release 页面地址。 */
     public static String latestReleasePageUrl(String channel) {
         return PrefConst.UPDATE_CHANNEL_GITHUB.equalsIgnoreCase(channel)
