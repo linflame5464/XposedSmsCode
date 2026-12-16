@@ -34,6 +34,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState as rememberMaterialPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
@@ -196,6 +197,12 @@ private fun SettingsScaffoldMaterial(
     lazyContent: LazyListScope.() -> Unit,
 ) {
     val lazyState = listState ?: rememberLazyListState()
+    // 转场结束后内容一次性挂载时，LazyColumn 会以占位项（底部 Spacer）为锚点而停在底部；
+    // 每次进入页面都回到顶部，避免直接显示“完整同步记录”等底部内容。
+    val ready = LocalPageReady.current
+    LaunchedEffect(ready) {
+        if (ready) lazyState.requestScrollToItem(0)
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ExpressiveScaffold(
         topBar = {
@@ -279,6 +286,10 @@ private fun SettingsScaffoldMiuix(
     lazyContent: LazyListScope.() -> Unit,
 ) {
     val lazyState = listState ?: rememberLazyListState()
+    val ready = LocalPageReady.current
+    LaunchedEffect(ready) {
+        if (ready) lazyState.requestScrollToItem(0)
+    }
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
