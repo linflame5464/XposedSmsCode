@@ -12,16 +12,24 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "4.6"
-def VERSION_CODE = 46
+def VERSION_NAME = "4.7"
+def VERSION_CODE = 47
 
 // Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
 def hookSignature = {
     def digest = java.security.MessageDigest.getInstance("SHA-256")
-    fileTree(dir: "src/main/java", include: [
-            "com/linflame/xposedsmscode/xp/**",
-            "com/linflame/xposedsmscode/core/system/ModuleUtils.java"
-    ]).files.sort { it.absolutePath }.each { f -> digest.update(f.bytes) }
+    // 覆盖挂钩实际使用的共享逻辑，不因 Compose 样式或 WebDAV 页面改动提示重启。
+    def root = file('src/main/java/com/linflame/xposedsmscode')
+    fileTree(dir: root, include: [
+            'xp/**', 'core/constant/**', 'core/log/**', 'core/prefs/**', 'core/sim/**',
+            'core/sms/**', 'core/system/ModuleUtils.java', 'core/util/**',
+            'data/db/**', 'feature/store/**', 'ui/record/CodeRecordRestoreManager.*'
+    ]).files.sort { it.absolutePath }.each { source ->
+        digest.update(root.toPath().relativize(source.toPath()).toString().replace('\\', '/').getBytes('UTF-8'))
+        digest.update((byte) 0)
+        digest.update(source.getText('UTF-8').replace('\r\n', '\n').getBytes('UTF-8'))
+        digest.update((byte) 0)
+    }
     digest.digest().encodeHex().toString().substring(0, 12)
 }()
 

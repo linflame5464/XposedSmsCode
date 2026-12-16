@@ -23,7 +23,11 @@ class WebDavSyncReceiver : BroadcastReceiver() {
                     val scope = BackupScope.fromValue(
                         prefs.getString(PrefConst.KEY_WEBDAV_SCHEDULE_SCOPE, null)
                     )
-                    val result = WebDavSync.sync(context, scope, forceMerge = true)
+                    val result = WebDavSync.syncScheduled(context, scope)
+                    if (result == null) {
+                        XLog.i("WebDAV scheduled sync skipped: another transfer is active")
+                        return@execute
+                    }
                     prefs.edit()
                         .putLong(PrefConst.KEY_WEBDAV_LAST_SYNC, System.currentTimeMillis())
                         .putString(PrefConst.KEY_WEBDAV_LAST_RESULT, "")
@@ -56,4 +60,3 @@ class WebDavSyncReceiver : BroadcastReceiver() {
         }
     }
 }
-

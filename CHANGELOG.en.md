@@ -2,6 +2,18 @@
 
 [中文](CHANGELOG.md)
 
+## 4.7
+
+- Added a power menu option to restart apps in the module scope without restarting the system framework
+- Added a WebDAV connection test before saving and prevented backups, restores and scheduled syncs from overlapping
+- Expanded the Hook fingerprint coverage to improve module activation detection
+- Read localized release notes from the repository for the selected update channel
+- Restricted cross-process access to code records and preferences and updated the privacy notice
+- Removed the gray background behind verification codes in Miuix and added a four-pointed star to the notification icon
+- Fixed lists jumping when opening certain screens
+
+**We recommend restarting your phone after updating.**
+
 ## 4.6
 
 - Synced the repository to GitHub and added an update channel selector

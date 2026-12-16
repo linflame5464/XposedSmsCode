@@ -31,11 +31,13 @@ object WebDavSync {
      * 2. 用本机当前数据生成完整备份；
      * 3. 按范围把对应部分写回云端文件后整体上传。
      */
-    fun sync(
-        context: Context,
-        scope: BackupScope = BackupScope.ALL,
-        forceMerge: Boolean = false,
-    ): Result {
+    fun sync(context: Context, scope: BackupScope = BackupScope.ALL): Result =
+        WebDavTransfers.manual { syncLocked(context, scope, forceMerge = false) }
+
+    fun syncScheduled(context: Context, scope: BackupScope): Result? =
+        WebDavTransfers.scheduled { syncLocked(context, scope, forceMerge = true) }
+
+    private fun syncLocked(context: Context, scope: BackupScope, forceMerge: Boolean): Result {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
         require(url.isNotEmpty()) { "WebDAV URL is empty" }
@@ -132,7 +134,10 @@ object WebDavSync {
      * 从云端恢复：按 [scope] 只导入对应部分，不上传。
      * 设置范围是覆盖本机；记录范围是合并，避免覆盖本机已有历史。
      */
-    fun restore(context: Context, scope: BackupScope = BackupScope.ALL): RestoreResult {
+    fun restore(context: Context, scope: BackupScope = BackupScope.ALL): RestoreResult =
+        WebDavTransfers.manual { restoreLocked(context, scope) }
+
+    private fun restoreLocked(context: Context, scope: BackupScope): RestoreResult {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
         require(url.isNotEmpty()) { "WebDAV URL is empty" }
@@ -213,5 +218,4 @@ object WebDavSync {
 
     private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 }
-
 

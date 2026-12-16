@@ -4,10 +4,14 @@ import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.UriMatcher;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Bundle;
+import android.os.Process;
 
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
@@ -63,6 +67,34 @@ public class DBProvider extends ContentProvider {
     private SQLiteDatabase mDatabase;
     private Context mContext;
 
+    // Hook 以宿主进程的 UID 调用。只信任本用户的系统电话和短信应用，不能信任 extras 中的包名。
+    private enum Access { LOCAL, PHONE, PREFERENCES }
+
+    private void enforceCaller(Access access) {
+        int uid = Binder.getCallingUid();
+        if (uid == Process.myUid()) return;
+        if (access != Access.LOCAL) {
+            long token = Binder.clearCallingIdentity();
+            try {
+                if (isSystemHost(uid, "com.android.phone")) return;
+                if (access == Access.PREFERENCES && isSystemHost(uid, "com.android.mms")) return;
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+        throw new SecurityException("Unauthorized module provider caller");
+    }
+
+    private boolean isSystemHost(int uid, String host) {
+        try {
+            ApplicationInfo app = mContext.getPackageManager().getApplicationInfo(host,
+                    PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY));
+            return app.uid == uid && (app.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return false;
+        }
+    }
+
     @Override
     public boolean onCreate() {
         mContext = getContext();
@@ -79,6 +111,7 @@ public class DBProvider extends ContentProvider {
     @Nullable
     @Override
     public Uri insert(@NonNull Uri uri, @Nullable ContentValues values) {
+        enforceCaller(Access.PHONE);
         recordActivation();
         int uriType = sUriMatcher.match(uri);
         long id;
@@ -100,8 +133,9 @@ public class DBProvider extends ContentProvider {
     @Nullable
     @Override
     public Cursor query(@NonNull Uri uri, @Nullable String[] projection, @Nullable String selection, @Nullable String[] selectionArgs, @Nullable String sortOrder) {
-        recordActivation();
         int uriType = sUriMatcher.match(uri);
+        enforceCaller(uriType == SMS_CODE_RULE_DIR || uriType == APP_INFO_DIR ? Access.PHONE : Access.LOCAL);
+        recordActivation();
         String tableName;
         switch (uriType) {
             case SMS_CODE_RULE_DIR:
@@ -121,6 +155,7 @@ public class DBProvider extends ContentProvider {
 
     @Override
     public int delete(@NonNull Uri uri, @Nullable String selection, @Nullable String[] selectionArgs) {
+        enforceCaller(Access.LOCAL);
         int uriType = sUriMatcher.match(uri);
         int rowsDeleted;
         switch (uriType) {
@@ -138,6 +173,7 @@ public class DBProvider extends ContentProvider {
 
     @Override
     public int update(@NonNull Uri uri, @Nullable ContentValues values, @Nullable String selection, @Nullable String[] selectionArgs) {
+        enforceCaller(Access.LOCAL);
         return 0;
     }
 
@@ -165,6 +201,11 @@ public class DBProvider extends ContentProvider {
     @Nullable
     @Override
     public Bundle call(@NonNull String method, @Nullable String arg, @Nullable Bundle extras) {
+        enforceCaller(switch (method) {
+            case "get_preferences" -> Access.PREFERENCES;
+            case "heartbeat", "notify_code" -> Access.PHONE;
+            default -> Access.LOCAL;
+        });
         if ("get_preferences".equals(method)) {
             Context ctx = getContext();
             if (ctx != null) {
