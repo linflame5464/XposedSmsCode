@@ -170,14 +170,18 @@ object WebDavSync {
     /** 用当前配置做一次轻量连通性检查。 */
     fun checkConnection(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
-        val url = prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty().trim()
-        if (url.isEmpty()) return false
-        val client = WebDavClient(
-            baseUrl = url,
-            userName = prefs.getString(PrefConst.KEY_WEBDAV_USER, "").orEmpty(),
-            password = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty(),
+        return checkConnection(
+            prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty(),
+            prefs.getString(PrefConst.KEY_WEBDAV_USER, "").orEmpty(),
+            prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty(),
         )
-        return client.checkConnection()
+    }
+
+    /** 用指定配置（无需先保存）做一次轻量连通性检查。 */
+    fun checkConnection(baseUrl: String, userName: String, password: String): Boolean {
+        val url = baseUrl.trim()
+        if (url.isEmpty()) return false
+        return WebDavClient(url, userName, password).checkConnection()
     }
 
     fun hasConfig(context: Context): Boolean {

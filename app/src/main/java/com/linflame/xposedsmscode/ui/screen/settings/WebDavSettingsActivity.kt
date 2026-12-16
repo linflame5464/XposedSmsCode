@@ -4,10 +4,13 @@ import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -15,8 +18,10 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,6 +45,8 @@ import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.feature.backup.BackupScope
 import com.linflame.xposedsmscode.feature.backup.WebDavSync
 import com.linflame.xposedsmscode.feature.backup.WebDavSyncScheduler
+import com.linflame.xposedsmscode.ui.LocalUiMode
+import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
@@ -48,6 +56,7 @@ import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,6 +102,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var backupScopeDialog by remember { mutableStateOf(false) }
     var restoreScopeDialog by remember { mutableStateOf(false) }
+    var testingConnection by remember { mutableStateOf(false) }
 
     val url = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_URL, "").orEmpty() }
     val user = remember(revision) { prefs.getString(PrefConst.KEY_WEBDAV_USER, "").orEmpty() }
@@ -126,6 +136,30 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
         userDraft = user
         passwordDraft = prefs.getString(PrefConst.KEY_WEBDAV_PASSWORD, "").orEmpty()
         serverDialog = true
+    }
+
+    /** 用弹窗里当前填写的内容测试连通性，不需要先保存。 */
+    fun testConnection() {
+        if (testingConnection) return
+        if (urlDraft.isBlank()) {
+            Toast.makeText(context, R.string.webdav_invalid_url, Toast.LENGTH_SHORT).show()
+            return
+        }
+        testingConnection = true
+        val testUrl = urlDraft.trim()
+        val testUser = userDraft
+        val testPassword = passwordDraft
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { WebDavSync.checkConnection(testUrl, testUser, testPassword) }.getOrDefault(false)
+            }
+            testingConnection = false
+            Toast.makeText(
+                context,
+                if (ok) R.string.webdav_test_success else R.string.webdav_test_failed,
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
     }
 
     fun saveServer() {
@@ -405,7 +439,34 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
     if (serverDialog) {
         StyleDialog(
             onDismissRequest = { serverDialog = false },
-            title = { Text(stringResource(R.string.webdav_server)) },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.webdav_server))
+                    val testButton: @Composable () -> Unit = {
+                        if (testingConnection) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.NetworkCheck,
+                                contentDescription = stringResource(R.string.webdav_test_connection),
+                            )
+                        }
+                    }
+                    if (LocalUiMode.current == UiMode.Miuix) {
+                        // MIUIX：无背景的普通图标按钮，直接融入玻璃弹窗
+                        MiuixIconButton(onClick = { testConnection() }) { testButton() }
+                    } else {
+                        StyleIconButton(onClick = { testConnection() }) { testButton() }
+                    }
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     StyleTextField(

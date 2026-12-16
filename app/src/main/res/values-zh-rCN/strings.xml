@@ -407,4 +407,7 @@
   <string name="record_clear_codes_title">清除验证码</string>
   <string name="update_channel_title">更新通道</string>
   <string name="update_channel_summary">检查更新时使用的仓库</string>
+  <string name="webdav_test_connection">测试连通性</string>
+  <string name="webdav_test_success">连接成功</string>
+  <string name="webdav_test_failed">连接失败</string>
 </resources>

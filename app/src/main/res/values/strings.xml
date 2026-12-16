@@ -409,4 +409,7 @@
   <string name="record_clear_codes_title">Clear codes</string>
   <string name="update_channel_title">Update channel</string>
   <string name="update_channel_summary">Source used to check for updates</string>
+  <string name="webdav_test_connection">Test connection</string>
+  <string name="webdav_test_success">Connection successful</string>
+  <string name="webdav_test_failed">Connection failed</string>
 </resources>
