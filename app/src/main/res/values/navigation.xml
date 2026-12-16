@@ -6,4 +6,7 @@
     <string name="restart_phone_failed">Could not restart the phone. Check root access.</string>
     <string name="about_title">About</string>
     <string name="about_summary">App version, privacy, permissions and source code</string>
+  <string name="restart_phone_process">Restart phone process</string>
+  <string name="restart_phone_process_done">Phone process restarted</string>
+  <string name="restart_phone_process_failed">Could not restart the phone process. Check root access.</string>
 </resources>
