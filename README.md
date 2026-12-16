@@ -2,7 +2,7 @@
 
 在设备上识别短信验证码，按需自动输入、复制、通知、记录或拦截。
 
-[English](README.en.md) · [下载](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
+[English](README.en.md) · [下载（GitLab）](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest) · [下载（GitHub）](https://github.com/linflame5464/XposedSmsCode/releases/latest)
 
 ## 界面
 
@@ -26,12 +26,14 @@
 
 - Android 13 及以上
 - LibXposed api 102
-- root 仅用于系统应用固化，以及电源菜单中的重启手机
+- root 仅用于系统应用固化，以及电源菜单中的重启作用域和重启手机
 
 ## 下载
 
-- [最新 Release](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
+- [GitLab Releases](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
+- [GitHub Releases](https://github.com/linflame5464/XposedSmsCode/releases/latest)
 - APK 与系统应用模块均可在 Release 页面下载
+- 应用内「设置 → 更新通道」可选择从 GitLab（默认）或 GitHub 检查更新
 
 ## 引用
 

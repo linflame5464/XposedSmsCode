@@ -2,7 +2,7 @@
 
 An on-device SMS verification-code module with optional auto-input, clipboard copying, notifications, history and interception.
 
-[中文](README.md) · [Download](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
+[中文](README.md) · [Download (GitLab)](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest) · [Download (GitHub)](https://github.com/linflame5464/XposedSmsCode/releases/latest)
 
 ## Interface
 
@@ -26,12 +26,14 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 
 - Android 13 or newer
 - LibXposed API 102
-- Root is used only for system-app persistence and restarting the phone from the power menu
+- Root is used only for system-app persistence and for restarting the scope or the phone from the power menu
 
 ## Download
 
-- [Latest release](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
+- [GitLab Releases](https://gitlab.com/linflame/xposedsmscode/-/releases/permalink/latest)
+- [GitHub Releases](https://github.com/linflame5464/XposedSmsCode/releases/latest)
 - The APK and system-app module are available on the release page
+- In the app, use Settings → Update channel to choose GitLab (default) or GitHub
 
 ## Credits
 
