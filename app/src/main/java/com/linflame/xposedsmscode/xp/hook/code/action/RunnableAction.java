@@ -2,15 +2,18 @@ package com.linflame.xposedsmscode.xp.hook.code.action;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 
-import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.log.SmsTrace;
+import com.linflame.xposedsmscode.core.log.SmsTrace.Result;
+import com.linflame.xposedsmscode.core.log.SmsTrace.Step;
+import com.linflame.xposedsmscode.core.prefs.PrefBridge;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 
 /**
- * 在后台线程执行的副作用任务：失败只记日志，绝不影响短信投递。
+ * 异步副作用任务。调度时和实际执行时都必须允许该操作。
  */
-public abstract class RunnableAction implements Runnable {
+public abstract class RunnableAction {
 
     protected final Context mPluginContext;
     protected final Context mPhoneContext;
@@ -25,14 +28,22 @@ public abstract class RunnableAction implements Runnable {
         this.xsp = xsp;
     }
 
-    public abstract Bundle action();
+    protected abstract Result action(SharedPreferences current);
 
-    @Override
-    public void run() {
-        try {
-            action();
-        } catch (Throwable t) {
-            XLog.e("Error in action %s", getClass().getSimpleName(), t);
-        }
+    /** Bind before submission: a UI task can finish before dispatch returns. */
+    public final Runnable traced(SmsTrace trace, Step step) {
+        trace.mark(step, Result.PENDING);
+        return () -> {
+            Result outcome;
+            try {
+                SharedPreferences current = PrefBridge.latest(xsp);
+                outcome = XSPUtils.isEnabled(current) ? action(current) : Result.DISABLED;
+            } catch (SecurityException denied) {
+                outcome = Result.DENIED;
+            } catch (Throwable failure) {
+                outcome = Result.FAILED;
+            }
+            trace.mark(step, outcome);
+        };
     }
 }

@@ -54,6 +54,7 @@ import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
+import com.linflame.xposedsmscode.ui.navigation.LocalPageEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,16 +95,19 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
     var numberDraft by remember { mutableStateOf("") }
     var remarkDraft by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
-    // 只有插着卡的槽位才显示；未插卡的槽位直接隐藏
-    var activeSlots by remember { mutableStateOf(emptyList<Int>()) }
+    // null 表示还未读取；空列表才表示已读取但没有插卡。
+    var slots by remember { mutableStateOf<List<Int>?>(null) }
+    val activeSlots = slots.orEmpty()
     var permissionGranted by remember { mutableStateOf(SimCardReader.hasPermission(context)) }
     var refreshing by remember { mutableStateOf(false) }
     // 每次刷新自增，用来让行内的号码缓存重新读取
     var refreshToken by remember { mutableIntStateOf(0) }
 
-    fun refreshSlots() {
+    suspend fun refreshSlots() {
         permissionGranted = SimCardReader.hasPermission(context)
-        activeSlots = SimCardReader.read(context).map { it.slot }.distinct().sorted()
+        slots = if (permissionGranted) withContext(Dispatchers.IO) {
+            SimCardReader.read(context).map { it.slot }.distinct().sorted()
+        } else null
     }
 
     /**
@@ -146,7 +150,7 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
                 refreshToken++
                 com.linflame.xposedsmscode.core.log.XLog.i(
                     "SIM refresh: system numbers=%d, active slots=%s",
-                    count, activeSlots,
+                    count, slots.orEmpty(),
                 )
                 delay(500)
             } finally {
@@ -159,10 +163,13 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
     val autoPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        refreshSlots()
+        scope.launch { refreshSlots() }
     }
 
-    LaunchedEffect(Unit) {
+    // A system dialog can pause the activity mid-transition. Only defer the prompt, not an allowed read.
+    val canStart = permissionGranted || LocalPageEntry.current.contentReady
+    LaunchedEffect(canStart) {
+        if (!canStart) return@LaunchedEffect
         if (!SimCardReader.hasPermission(context)) {
             autoPermissionLauncher.launch(
                 arrayOf(
@@ -184,6 +191,7 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
 
     fun saveNumbers() {
         scope.launch {
+            if (!permissionGranted) refreshSlots()
             val count = withContext(Dispatchers.IO) { applySystemNumbers() }
             message = strings.getString(
                 if (count > 0) R.string.sim_number_found else R.string.sim_number_unavailable
@@ -218,6 +226,7 @@ fun SimCardManagementScreen(onBack: () -> Unit) {
         title = stringResource(R.string.sim_management_title),
         onBack = onBack,
         bottomInnerPadding = 32.dp,
+        isLoading = permissionGranted && slots == null,
         isRefreshing = refreshing,
         onRefresh = { refresh() },
         actions = {

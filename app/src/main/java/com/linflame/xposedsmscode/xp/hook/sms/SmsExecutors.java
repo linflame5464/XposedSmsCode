@@ -1,34 +1,48 @@
 package com.linflame.xposedsmscode.xp.hook.sms;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * 短信处理共享线程池。
- *
- * <p>旧实现每条短信都 {@code newSingleThreadScheduledExecutor()} 且从不 shutdown，
- * 会在电话进程里累积线程。这里改成全进程共享、守护线程，避免泄漏。</p>
- */
+/** Keep slow actions, housekeeping and callers waiting on parsing out of the parsing pool. */
 public final class SmsExecutors {
+    private SmsExecutors() {}
 
-    private static final ScheduledExecutorService EXECUTOR =
-            Executors.newScheduledThreadPool(2, new ThreadFactory() {
-                private final AtomicInteger index = new AtomicInteger();
+    static final ThreadPoolExecutor PARSERS = bounded("parse", 2, 4);
+    static final ScheduledThreadPoolExecutor ACTIONS = scheduled("action", 2);
+    private static final ThreadPoolExecutor BRIDGE = bounded("bridge", 1, 8);
+    private static final ScheduledThreadPoolExecutor MAINTENANCE = scheduled("maintenance", 1);
 
-                @Override
-                public Thread newThread(Runnable r) {
-                    Thread t = new Thread(r, "xsmscode-sms-" + index.incrementAndGet());
-                    t.setDaemon(true);
-                    return t;
-                }
-            });
-
-    private SmsExecutors() {
+    public static void bridge(Runnable task) {
+        BRIDGE.execute(task);
     }
 
-    public static ScheduledExecutorService get() {
-        return EXECUTOR;
+    public static void maintenance(Runnable task, long delayMs) {
+        MAINTENANCE.schedule(task, delayMs, TimeUnit.MILLISECONDS);
+    }
+
+    private static ThreadPoolExecutor bounded(String name, int threads, int capacity) {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(capacity), factory(name), new ThreadPoolExecutor.AbortPolicy());
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
+    private static ScheduledThreadPoolExecutor scheduled(String name, int threads) {
+        ScheduledThreadPoolExecutor pool = new ScheduledThreadPoolExecutor(threads, factory(name));
+        pool.setRemoveOnCancelPolicy(true);
+        return pool;
+    }
+
+    private static ThreadFactory factory(String name) {
+        AtomicInteger count = new AtomicInteger();
+        return task -> {
+            Thread thread = new Thread(task, "xsmscode-" + name + "-" + count.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
     }
 }

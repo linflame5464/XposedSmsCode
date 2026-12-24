@@ -1,6 +1,5 @@
 package com.linflame.xposedsmscode.ui.component.settings
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -50,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.component.PageBody
+import com.linflame.xposedsmscode.ui.component.pageTopBar
 import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailCenterObstructionStart
 import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailTitleAlpha
 import com.linflame.xposedsmscode.ui.component.bottombar.miuixPageHorizontalInsets
@@ -65,7 +66,6 @@ import com.linflame.xposedsmscode.ui.component.material.SnackBarHost
 import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
 import com.linflame.xposedsmscode.ui.component.material.expressiveTopAppBarColors
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
-import com.linflame.xposedsmscode.ui.navigation.LocalPageReady
 import com.linflame.xposedsmscode.ui.util.LocalPageBackdrop
 import com.linflame.xposedsmscode.ui.util.overScrollTopAppBar
 import com.linflame.xposedsmscode.ui.util.rememberBlurBackdrop
@@ -143,39 +143,44 @@ fun SettingsScaffold(
     header: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     onBack: (() -> Unit)? = null,
+    isLoading: Boolean = false,
+    isBusy: Boolean = false,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     listState: LazyListState? = null,
     lazyContent: LazyListScope.() -> Unit = {},
 ) {
-    val ready = LocalPageReady.current
     when (LocalUiMode.current) {
         UiMode.Material -> SettingsScaffoldMaterial(
             title = title,
-            groups = if (ready) groups else emptyList(),
+            groups = groups,
             bottomInnerPadding = bottomInnerPadding,
-            header = if (ready) header else null,
+            header = header,
             actions = actions,
             onBack = onBack,
+            loading = isLoading,
+            busy = isBusy,
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
             snackbarHostState = snackbarHostState,
             listState = listState,
-            lazyContent = if (ready) lazyContent else ({}),
+            lazyContent = lazyContent,
         )
 
         UiMode.Miuix -> SettingsScaffoldMiuix(
             title = title,
-            groups = if (ready) groups else emptyList(),
+            groups = groups,
             bottomInnerPadding = bottomInnerPadding,
-            header = if (ready) header else null,
+            header = header,
             actions = actions,
             onBack = onBack,
+            loading = isLoading,
+            busy = isBusy,
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
             listState = listState,
-            lazyContent = if (ready) lazyContent else ({}),
+            lazyContent = lazyContent,
         )
     }
 }
@@ -189,6 +194,8 @@ private fun SettingsScaffoldMaterial(
     header: (@Composable () -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
     onBack: (() -> Unit)?,
+    loading: Boolean,
+    busy: Boolean,
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)?,
     snackbarHostState: SnackbarHostState?,
@@ -198,7 +205,7 @@ private fun SettingsScaffoldMaterial(
     val lazyState = listState ?: remember { LazyListState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ExpressiveScaffold(
-        topBar = {
+        topBar = pageTopBar(busy = loading || busy, enabled = onBack != null) {
             LargeFlexibleTopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
@@ -218,10 +225,10 @@ private fun SettingsScaffoldMaterial(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         val haptic = LocalHapticFeedback.current
-        val content: @Composable (Modifier) -> Unit = { contentModifier ->
+        val content: @Composable () -> Unit = {
             LazyColumn(
                 state = lazyState,
-                modifier = contentModifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(bottom = 8.dp + bottomInnerPadding),
             ) {
                 header?.let { headerContent ->
@@ -239,28 +246,26 @@ private fun SettingsScaffoldMaterial(
                 lazyContent()
             }
         }
-        if (onRefresh != null) {
-            val pullState = rememberMaterialPullToRefreshState()
-            PullToRefreshBox(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                isRefreshing = isRefreshing,
-                onRefresh = {
-                    haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                    onRefresh.invoke()
-                },
-                state = pullState,
-                indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        isRefreshing = isRefreshing,
-                        state = pullState,
-                    )
-                },
-            ) {
-                content(Modifier.fillMaxSize())
-            }
-        } else {
-            content(Modifier.padding(padding).fillMaxSize())
+        PageBody(loading, Modifier.padding(padding)) {
+            if (onRefresh != null) {
+                val pullState = rememberMaterialPullToRefreshState()
+                PullToRefreshBox(
+                    modifier = Modifier.fillMaxSize(),
+                    isRefreshing = isRefreshing,
+                    onRefresh = {
+                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                        onRefresh.invoke()
+                    },
+                    state = pullState,
+                    indicator = {
+                        PullToRefreshDefaults.LoadingIndicator(
+                            modifier = Modifier.align(Alignment.TopCenter),
+                            isRefreshing = isRefreshing,
+                            state = pullState,
+                        )
+                    },
+                ) { content() }
+            } else content()
         }
     }
 }
@@ -273,19 +278,20 @@ private fun SettingsScaffoldMiuix(
     header: (@Composable () -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
     onBack: (() -> Unit)?,
+    loading: Boolean,
+    busy: Boolean,
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)?,
     listState: LazyListState? = null,
     lazyContent: LazyListScope.() -> Unit,
 ) {
     val lazyState = listState ?: remember { LazyListState() }
-    val ready = LocalPageReady.current
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
 
     Scaffold(
-        topBar = {
+        topBar = pageTopBar(busy = loading || busy, enabled = onBack != null) {
             GlassTopAppBar(
                 title = title,
                 expandable = !shouldShowSplitPane(),
@@ -318,15 +324,15 @@ private fun SettingsScaffoldMiuix(
         contentWindowInsets = miuixPageHorizontalInsets(),
     ) { innerPadding ->
         val capture = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
-        // The indicator and the first row share the same inset below the glass header.
+        // Pull-to-refresh and the first row share the same inset below the glass header.
         val listPadding = if (onRefresh == null) innerPadding else PaddingValues(
             start = innerPadding.calculateLeftPadding(LayoutDirection.Ltr),
             end = innerPadding.calculateRightPadding(LayoutDirection.Ltr),
             top = innerPadding.calculateTopPadding() + 12.dp,
             bottom = innerPadding.calculateBottomPadding(),
         )
-        val content: @Composable () -> Unit = {
-            Box(modifier = if (onRefresh == null) capture else Modifier) {
+        PageBody(loading, modifier = capture) {
+            val content: @Composable () -> Unit = {
                 LazyColumn(
                     state = lazyState,
                     modifier = Modifier
@@ -352,34 +358,26 @@ private fun SettingsScaffoldMiuix(
                         }
                     }
                     lazyContent()
-                    // 内容尚未就绪时不放底部占位项，否则转场后插入内容时 LazyColumn 会把
-                    // 这个占位项当作锚点而直接停在底部；就绪后一次性插入，自然从顶部开始。
-                    if (ready) {
-                        item(key = "bottom") {
-                            Spacer(Modifier.height(bottomInnerPadding + 12.dp))
-                        }
+                    item(key = "bottom") {
+                        Spacer(Modifier.height(bottomInnerPadding + 12.dp))
                     }
                 }
             }
-        }
-        if (onRefresh != null) {
-            PullToRefresh(
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize().then(capture),
-                pullToRefreshState = rememberMiuixPullToRefreshState(),
-                contentPadding = listPadding,
-                refreshTexts = listOf(
-                    stringResource(R.string.refresh_pulling),
-                    stringResource(R.string.refresh_release),
-                    stringResource(R.string.refresh_refreshing),
-                    stringResource(R.string.refresh_complete),
-                ),
-            ) {
-                content()
-            }
-        } else {
-            content()
+            if (onRefresh != null) {
+                PullToRefresh(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.fillMaxSize(),
+                    pullToRefreshState = rememberMiuixPullToRefreshState(),
+                    contentPadding = listPadding,
+                    refreshTexts = listOf(
+                        stringResource(R.string.refresh_pulling),
+                        stringResource(R.string.refresh_release),
+                        stringResource(R.string.refresh_refreshing),
+                        stringResource(R.string.refresh_complete),
+                    ),
+                ) { content() }
+            } else content()
         }
     }
 }

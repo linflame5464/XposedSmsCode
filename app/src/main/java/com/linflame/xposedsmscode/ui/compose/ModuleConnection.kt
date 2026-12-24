@@ -1,39 +1,50 @@
 package com.linflame.xposedsmscode.ui.compose
 
-import android.content.*
+import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.linflame.xposedsmscode.BuildConfig
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
+import com.linflame.xposedsmscode.core.system.ModuleActivation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val PONG = "com.linflame.xposedsmscode.ACTION_PONG_ACTIVATION"
+private const val PROBE_TIMEOUT_MS = 5_000L
 
 @Composable
 fun ModuleConnection(context: Context) {
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == "com.linflame.xposedsmscode.ACTION_REQUEST_PREF_SYNC") {
-                    PrefSyncUtils.broadcastPreferences(context)
-                } else {
-                    context.getSharedPreferences("module_status", Context.MODE_PRIVATE).edit()
-                        .putBoolean("is_activated", true)
-                        .putInt("api_version", intent.getIntExtra("apiVersion", 102))
-                        .putInt("module_version", intent.getIntExtra("moduleVersion", BuildConfig.MODULE_VERSION))
-                        .putString("hook_signature", intent.getStringExtra("hookSignature").orEmpty())
-                        .putLong("last_heartbeat", System.currentTimeMillis()).apply()
+                when (intent.action) {
+                    PrefSyncUtils.ACTION_REQUEST_PREF_SYNC -> PrefSyncUtils.broadcastPreferences(context)
+                    PONG -> intent.extras?.let { ModuleActivation.recordPong(context, it) }
                 }
             }
         }
-        val filter = IntentFilter("com.linflame.xposedsmscode.ACTION_PONG_ACTIVATION")
-        filter.addAction("com.linflame.xposedsmscode.ACTION_REQUEST_PREF_SYNC")
-        context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        val filter = IntentFilter(PONG)
+        filter.addAction(PrefSyncUtils.ACTION_REQUEST_PREF_SYNC)
+        // 限制发送方；不能把广播自报的 fromPackage 当作身份验证。
+        context.registerReceiver(receiver, filter, Manifest.permission.MODIFY_PHONE_STATE, null, Context.RECEIVER_EXPORTED)
         onDispose { context.unregisterReceiver(receiver) }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(context) {
         PrefSyncUtils.broadcastPreferences(context)
-        listOf(null, "com.android.phone", "android").forEach {
+        val probeStart = System.currentTimeMillis()
+        listOf("com.android.phone", "android").forEach {
             context.sendBroadcast(Intent("com.linflame.xposedsmscode.ACTION_PING_ACTIVATION").setPackage(it))
         }
+        val timeout = scope.launch {
+            delay(PROBE_TIMEOUT_MS)
+            ModuleActivation.expireUnanswered(context, probeStart)
+        }
+        onPauseOrDispose { timeout.cancel() }
     }
 }

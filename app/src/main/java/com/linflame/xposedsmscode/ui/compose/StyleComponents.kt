@@ -30,10 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -76,7 +73,6 @@ fun StyleDialog(
             initialFocus = firstAction,
             firstFocus = firstControl,
             lastFocus = lastAction,
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
             onDismissRequest = onDismissRequest
         ) {
             // The root overlay may have its own composition. Keep both palettes for mixed slots.
@@ -119,7 +115,6 @@ fun StyleDialog(
     } else {
         ExpressiveDialog(
             onDismissRequest = onDismissRequest,
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = title,
             text = text,
             confirmButton = confirmButton,
@@ -252,10 +247,9 @@ fun StyleTextField(
 }
 
 @Composable
-fun SelectionRow(label: String, selected: Boolean, tag: String = "", onClick: () -> Unit) {
+fun SelectionRow(label: String, selected: Boolean, onClick: () -> Unit) {
     if (LocalUiMode.current == UiMode.Miuix) {
         CheckboxPreference(
-            modifier = Modifier.testTag(tag),
             title = label,
             insideMargin = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
             checkboxLocation = CheckboxLocation.End,
@@ -268,7 +262,7 @@ fun SelectionRow(label: String, selected: Boolean, tag: String = "", onClick: ()
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).clip(shape)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
             .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh, shape)
             .border(
                 if (selected) 1.dp else 0.dp,

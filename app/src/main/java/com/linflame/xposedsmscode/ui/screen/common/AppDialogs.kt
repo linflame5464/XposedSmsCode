@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.BuildConfig
@@ -75,7 +74,7 @@ fun AppTextInputDialog(
                     else MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                     ),
-                    modifier = Modifier.testTag(if (keyboardNumber) "delay_editor" else "keywords_editor")
+                    modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = if (keyboardNumber) 64.dp else 160.dp, max = 280.dp),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -120,11 +119,11 @@ fun AppChoiceDialog(
         title = { Text(title) },
         text = {
             Column(
-                Modifier.fillMaxWidth().testTag("choice_options"),
+                Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 options.forEach { (label, value) ->
-                    SelectionRow(label, value == current, "choice_$value") { onSelect(value) }
+                    SelectionRow(label, value == current) { onSelect(value) }
                 }
             }
         },
@@ -150,7 +149,6 @@ fun AppParserTestDialog(
                     value = content,
                     onValueChange = { content = it },
                     label = { Text(stringResource(R.string.sms_content)) },
-                    modifier = Modifier.testTag("parser_editor"),
                     minLines = 3
                 )
                 if (result != null) {

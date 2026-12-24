@@ -27,3 +27,26 @@ HPLcom/linflame/xposedsmscode/ui/screen/theme/ThemeUiState;->**(**)**
 HPLcom/linflame/xposedsmscode/ui/screen/theme/ThemeActions;->**(**)**
 HPLcom/linflame/xposedsmscode/ui/theme/ThemeExtKt;->**(**)**
 HPLcom/linflame/xposedsmscode/ui/theme/ColorMode;->**(**)**
+
+# Post-startup: first route push and first screenful. Don't put these in the cold-start layout.
+HPLtop/yukonga/miuix/kmp/nav/core/NavDisplayKt*;->**(**)**
+HPLtop/yukonga/miuix/kmp/nav/core/LiveNavTransitionScope;->**(**)**
+HPLtop/yukonga/miuix/kmp/nav/transition/NavTransitions;->**(**)**
+HPLtop/yukonga/miuix/kmp/glass/GlassTopAppBarKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/navigation/DeferredContentKt*;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/component/PageBodyKt*;->**(**)**
+HPLandroidx/compose/material3/ProgressIndicatorKt;->LinearProgressIndicator*(**)**
+HPLtop/yukonga/miuix/kmp/basic/ProgressIndicatorKt;->LinearProgressIndicator*(**)**
+HPLcom/linflame/xposedsmscode/ui/block/AppBlockActivityKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/rule/CodeRulesActivityKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/record/compose/CodeRecordScreenKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/record/compose/CodeRecordMaterial3Kt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/record/compose/CodeRecordMiuixKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/settings/SimCardManagementActivityKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/settings/WebDavSettingsActivityKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/notification/NotificationScreenKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/record/compose/RecordCleanupActivityKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/settings/SponsorActivityKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/about/AboutScreenKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/about/AboutMiuixKt;->**(**)**
+HPLcom/linflame/xposedsmscode/ui/screen/about/AboutMaterialKt;->**(**)**

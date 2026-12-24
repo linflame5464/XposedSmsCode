@@ -1,6 +1,8 @@
 package com.linflame.xposedsmscode.core.system
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import com.linflame.xposedsmscode.BuildConfig
@@ -24,7 +26,7 @@ enum class ModuleRestartReason {
     /** 版本号没变但 Hook 源码变了，旧进程还在跑旧 Hook。 */
     HOOK_CHANGED,
 
-    /** 首次安装/启用，还没有任何心跳。 */
+    /** 首次安装/启用，或只有系统、旧版匿名心跳，尚未确认电话进程已运行。 */
     FIRST_INSTALL,
 }
 
@@ -35,98 +37,89 @@ data class ModuleActivationStatus(
     val restartReason: ModuleRestartReason? = null,
 )
 
-/**
- * 根据 Hook 进程上报的心跳判断模块激活状态。
- *
- * 心跳有两个来源：电话进程和 system_server。每次写入都带运行中的模块版本号、
- * Hook 源码指纹与时间戳，因此可以区分：
- * - 当前版本与当前 Hook 已生效（绿色）
- * - 应用更新或 Hook 代码变化后仍是旧代码（黄色，需要重启）
- * - 本次开机后完全没有心跳（红色，未激活）
- */
+/** 旧版无前缀偏好和 Settings.Global 混有普通 IPC、系统和电话状态，不能迁移成电话心跳。 */
 object ModuleActivation {
 
     const val STATUS_PREFS = "module_status"
-
-    private const val KEY_ACTIVATED = "is_activated"
-    private const val KEY_API = "api_version"
-    private const val KEY_VERSION = "module_version"
-    private const val KEY_SIGNATURE = "hook_signature"
-    private const val KEY_TIME = "last_heartbeat"
-
-    private const val GLOBAL_API = "xsmscode_active_api"
-    private const val GLOBAL_VERSION = "xsmscode_active_version"
-    private const val GLOBAL_SIGNATURE = "xsmscode_active_sig"
-    private const val GLOBAL_TIME = "xsmscode_active_time"
+    private const val LAST_PROBE = "last_completed_probe_start"
 
     /** 刚安装/更新后还没有心跳时的宽限期，此期间提示“需重启”。 */
     private const val FIRST_INSTALL_GRACE_MS = 30L * 60L * 1000L
-
-    /** 开机时间判断的容差。 */
-    private const val BOOT_TOLERANCE_MS = 5_000L
-
     private const val LSPOSED_PACKAGE = "org.lsposed.manager"
 
-    fun status(context: Context): ModuleActivationStatus {
-        var api = -1
-        var version = -1
-        var time = 0L
-        var signature = ""
-        try {
-            val resolver = context.contentResolver
-            api = Settings.Global.getInt(resolver, GLOBAL_API, -1)
-            version = Settings.Global.getInt(resolver, GLOBAL_VERSION, -1)
-            signature = Settings.Global.getString(resolver, GLOBAL_SIGNATURE).orEmpty()
-            time = Settings.Global.getLong(resolver, GLOBAL_TIME, 0L)
-        } catch (_: Throwable) {
+    private fun preferences(context: Context) = context.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
+
+    private fun bootCount(context: Context): Int = try {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    } catch (_: RuntimeException) {
+        -1 // 部分 ROM 不开放 BOOT_COUNT，仍检查时间是否落在本次开机之后。
+    }
+
+    private fun snapshot(prefs: SharedPreferences, now: Long, boot: Int): ActivationHeartbeats {
+        // 同一份快照读取所有字段，不拼接两次并发心跳的时间、版本或签名。
+        val values = prefs.all
+        val stored = HeartbeatSource.entries.associateWith { source ->
+            val key = source.key
+            HookHeartbeat(
+                values["$key.api"] as? Int ?: -1,
+                values["$key.version"] as? Int ?: -1,
+                values["$key.signature"] as? String ?: "",
+                values["$key.time"] as? Long ?: 0L,
+                values["$key.boot"] as? Int ?: -1,
+            )
         }
-
-        val prefs = context.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_ACTIVATED, false)) {
-            // 电话进程的心跳才是短信 Hook 是否生效的依据，优先使用它。
-            val prefVersion = prefs.getInt(KEY_VERSION, -1)
-            if (prefVersion > 0) {
-                api = prefs.getInt(KEY_API, -1)
-                version = prefVersion
-                signature = prefs.getString(KEY_SIGNATURE, "").orEmpty()
-                time = prefs.getLong(KEY_TIME, 0L)
-            }
-        }
-
-        val bootTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
-        val activeThisBoot = time > 0 && time >= bootTime - BOOT_TOLERANCE_MS
-
-        var state = ModuleActivationState.INACTIVE
-        var reason: ModuleRestartReason? = null
-        if (api <= 0 && version <= 0) {
-            if (withinInstallGrace(context) && isLsposedInstalled(context)) {
-                state = ModuleActivationState.RESTART_REQUIRED
-                reason = ModuleRestartReason.FIRST_INSTALL
-            }
-        } else if (!activeThisBoot) {
-            // 本次开机后没有任何心跳：模块没有在运行
-            state = ModuleActivationState.INACTIVE
-        } else if (version != BuildConfig.MODULE_VERSION) {
-            // 心跳版本落后于当前安装的版本
-            state = ModuleActivationState.RESTART_REQUIRED
-            reason = ModuleRestartReason.MODULE_UPDATED
-        } else if (signature != BuildConfig.HOOK_SIGNATURE) {
-            // 版本号没变但 Hook 源码变了（或旧版本没有上报指纹）
-            state = ModuleActivationState.RESTART_REQUIRED
-            reason = ModuleRestartReason.HOOK_CHANGED
-        } else if (api < 100) {
-            // 传统 Xposed 无法加载 Modern API
-            state = ModuleActivationState.INACTIVE
-        } else {
-            state = ModuleActivationState.ACTIVE
-        }
-
-        return ModuleActivationStatus(
-            state = state,
-            apiVersion = api,
-            runningVersion = version,
-            restartReason = reason,
+        return ActivationHeartbeats(
+            stored, now, now - SystemClock.elapsedRealtime(), boot, values[LAST_PROBE] as? Long ?: 0L,
         )
+    }
+
+    /** 只供已经通过 Access.PHONE 校验的 Provider 心跳使用。 */
+    @JvmStatic
+    fun recordPhoneHeartbeat(context: Context, extras: Bundle): Boolean =
+        record(context, extras, viaPhoneProvider = true)
+
+    internal fun recordPong(context: Context, extras: Bundle) =
+        record(context, extras, viaPhoneProvider = false)
+
+    @Synchronized
+    private fun record(context: Context, extras: Bundle, viaPhoneProvider: Boolean): Boolean {
+        val source = HeartbeatSource.resolve(extras.getString("fromPackage"), viaPhoneProvider) ?: return false
+        val now = System.currentTimeMillis()
+        val boot = bootCount(context)
+        val beat = HookHeartbeat(
+            extras.getInt("apiVersion", -1),
+            extras.getInt("moduleVersion", -1),
+            extras.getString("hookSignature").orEmpty(),
+            extras.getLong("timestamp", if (viaPhoneProvider || source == HeartbeatSource.LEGACY) now else 0L),
+            boot,
+        )
+        val prefs = preferences(context)
+        if (!snapshot(prefs, now, boot).accepts(source, beat)) return false
+        val key = source.key
+        prefs.edit()
+            .putInt("$key.api", beat.api)
+            .putInt("$key.version", beat.version)
+            .putString("$key.signature", beat.signature)
+            .putLong("$key.time", beat.timestamp)
+            .putInt("$key.boot", beat.bootCount)
+            .apply()
+        return true
+    }
+
+    /** 只有前台探测超时才过期，避免刚打开页面时先清空再点亮或空闲时误判。 */
+    @Synchronized
+    internal fun expireUnanswered(context: Context, probeStart: Long) {
+        val prefs = preferences(context)
+        val now = System.currentTimeMillis()
+        if (probeStart > now || prefs.getLong(LAST_PROBE, 0L) in probeStart..now) return
+        prefs.edit().putLong(LAST_PROBE, probeStart).apply()
+    }
+
+    fun status(context: Context): ModuleActivationStatus {
+        val beats = snapshot(preferences(context), System.currentTimeMillis(), bootCount(context))
+        return beats.status(BuildConfig.MODULE_VERSION, BuildConfig.HOOK_SIGNATURE) {
+            withinInstallGrace(context) && isLsposedInstalled(context)
+        }
     }
 
     /** 安装或更新后的短时间内视为“首次激活/更新后待重启”。 */

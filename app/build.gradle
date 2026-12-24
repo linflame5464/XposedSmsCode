@@ -12,8 +12,8 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "4.7"
-def VERSION_CODE = 47
+def VERSION_NAME = "4.8"
+def VERSION_CODE = 48
 
 // Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
 def hookSignature = {
@@ -23,7 +23,9 @@ def hookSignature = {
     fileTree(dir: root, include: [
             'xp/**', 'core/constant/**', 'core/log/**', 'core/prefs/**', 'core/sim/**',
             'core/sms/**', 'core/system/ModuleUtils.java', 'core/util/**',
-            'data/db/**', 'feature/store/**', 'ui/record/CodeRecordRestoreManager.*'
+            'data/db/**', 'feature/store/**', 'ui/record/CodeRecordRestoreManager.*',
+            'ui/record/RecordRecoveryFiles.*', 'core/system/ActivationHeartbeats.kt',
+            'core/system/ModuleActivation.kt'
     ]).files.sort { it.absolutePath }.each { source ->
         digest.update(root.toPath().relativize(source.toPath()).toString().replace('\\', '/').getBytes('UTF-8'))
         digest.update((byte) 0)
@@ -62,7 +64,6 @@ android {
         buildConfigField("int", "MODULE_VERSION", "" + VERSION_CODE)
         buildConfigField("String", "HOOK_SIGNATURE", "\"" + hookSignature + "\"")
         resConfigs 'en', 'zh-rCN', 'zh-rTW'
-
     }
 
     signingConfigs {
@@ -77,7 +78,6 @@ android {
     buildTypes {
         debug {
             buildConfigField("int", "LOG_LEVEL", "2")
-            buildConfigField("boolean", "LOG_TO_XPOSED", "true")
 
             if (keyFile.exists()) {
                 signingConfig signingConfigs.release
@@ -90,7 +90,6 @@ android {
             zipAlignEnabled true
 
             buildConfigField("int", "LOG_LEVEL", "4")
-            buildConfigField("boolean", "LOG_TO_XPOSED", "true")
             if (keyFile.exists()) {
                 signingConfig signingConfigs.release
             } else {
@@ -103,14 +102,10 @@ android {
                 disable 'MissingTranslation'
                 checkReleaseBuilds false
             }
-
         }
     }
 
     androidComponents {
-        beforeVariants(selector().withBuildType('release')) { variant ->
-            variant.hostTests.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE).enable = true
-        }
         onVariants(selector().all()) { variant ->
             variant.outputs.forEach { output ->
                 output.outputFileName.set("XposedSmsCode.apk")
@@ -132,18 +127,12 @@ android {
 }
 
 ext {
-
-    greenDaoVersion = "3.3.0" // green dao
-    greenDaoHelperVersion = "v2.1.0" // green dao helper
-
-    gsonVersion = "2.9.0" // gson
-
-
-    rxJavaVersion = "2.2.17" // RxJava 2
-
-    okHttpVersion = "4.4.0" // OkHttp
-    retrofitVersion = "2.9.0" // retrofit
-
+    greenDaoVersion = "3.3.0"
+    greenDaoHelperVersion = "v2.1.0"
+    gsonVersion = "2.9.0"
+    rxJavaVersion = "2.2.17"
+    okHttpVersion = "4.4.0"
+    retrofitVersion = "2.9.0"
 }
 
 dependencies {
@@ -166,44 +155,24 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
     implementation 'com.materialkolor:material-color-utilities:6.1.0'
-    debugImplementation 'androidx.compose.ui:ui-tooling'
     implementation "androidx.appcompat:appcompat:1.6.1"
     implementation "com.google.android.material:material:1.10.0" // material design support
 
     // Xposed
     compileOnly 'io.github.libxposed:api:102.0.0'
     implementation 'io.github.libxposed:service:102.0.0'
-    // 旧版 API 82 入口已删除（2026-11-19），但 system_server 里的权限授予
-    // （PermissionManagerServiceHook*）与 XSharedPreferences 兜底仍调用 de.robv 的
-    // XposedBridge/XposedHelpers（LSPosed 兼容层），所以这份依赖不能去掉。
+    // 不再使用旧版入口及共享偏好；InputHelper 和权限兼容代码仍依赖旧版辅助类。
     compileOnly 'de.robv.android.xposed:api:82'
 
-
-    // GreenDao
+    // Database and network
     implementation "org.greenrobot:greendao:$greenDaoVersion"
-    // GreenDao Upgrade Helper
     implementation "com.github.yuweiguocn:GreenDaoUpgradeHelper:$greenDaoHelperVersion"
-
-    // Gson
     implementation "com.google.code.gson:gson:$gsonVersion"
-
-
-    // RxJava 2
     implementation "io.reactivex.rxjava2:rxjava:$rxJavaVersion"
-
-    // OkHttp
     implementation "com.squareup.okhttp3:okhttp:$okHttpVersion"
-
-    // Retrofit
     implementation "com.squareup.retrofit2:retrofit:$retrofitVersion"
-    // Retrofit Gson converter
     implementation "com.squareup.retrofit2:converter-gson:$retrofitVersion"
-    // Retrofit RxJava Adapter
     implementation "com.squareup.retrofit2:adapter-rxjava2:$retrofitVersion"
-
-    // Unit tests
-    testImplementation "junit:junit:4.13.2"
-
 }
 
 tasks.withType(JavaCompile).configureEach {

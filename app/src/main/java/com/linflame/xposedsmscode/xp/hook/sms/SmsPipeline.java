@@ -1,82 +1,140 @@
 package com.linflame.xposedsmscode.xp.hook.sms;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
 
-import com.linflame.xposedsmscode.core.sms.SmsRoutingUtils;
+import com.linflame.xposedsmscode.BuildConfig;
+import com.linflame.xposedsmscode.core.log.SmsTrace;
+import com.linflame.xposedsmscode.core.log.SmsTrace.Result;
+import com.linflame.xposedsmscode.core.log.SmsTrace.Step;
 import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.PrefBridge;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
+import com.linflame.xposedsmscode.core.sms.SmsRoutingUtils;
+import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
+import com.linflame.xposedsmscode.xp.hook.code.ProcessedSmsStore;
 import com.linflame.xposedsmscode.xp.hook.code.SmsRawTableCleaner;
 
 import java.lang.reflect.Method;
+import java.util.EnumMap;
+import java.util.concurrent.TimeoutException;
 
-/**
- * 短信处理链：来源归一 → 快速路由 → 清理 → 解析 → 投递副作用/拦截。
- *
- * <p>契约：任何异常都必须返回 false（放行消息），绝不因为模块处理失败丢短信。</p>
- */
+/** One admission, timeout, commit and failure policy for all existing sources. */
 public final class SmsPipeline {
-
-    private SmsPipeline() {
+    private static final long PARSE_TIMEOUT_MS = 3_000L;
+    private static final SmsReceiptWindow RECENT = new SmsReceiptWindow();
+    private static final EnumMap<SmsEnvelope.Source, SmsCircuit> CIRCUITS = new EnumMap<>(SmsEnvelope.Source.class);
+    static {
+        for (SmsEnvelope.Source source : SmsEnvelope.Source.values()) CIRCUITS.put(source, new SmsCircuit());
     }
 
-    /**
-     * @return true 表示已拦截（调用方不要再 proceed），false 表示放行
-     */
-    public static boolean process(Context pluginContext, Context phoneContext, Intent intent,
-                                  Object inboundSmsHandler, Object receiver,
-                                  SharedPreferences sp, int broadcastCompleteEvent) {
-        try {
-            SmsEnvelope envelope = SmsEnvelope.fromIntent(intent);
-            if (!SmsRouter.shouldProcess(envelope, sp)) {
-                return false;
-            }
+    private SmsPipeline() {}
 
-            try {
-                SmsRawTableCleaner.purgeOldRawRows(phoneContext);
-                SmsRawTableCleaner.purgeStaleRawRows(phoneContext);
-            } catch (Throwable t) {
-                XLog.e("Raw purge failed (continue parsing)", t);
-            }
+    public record Delivery(Object handler, Object receiver, int completeEvent) {}
 
-            SmsRoutingUtils.enrichFromHandler(intent, inboundSmsHandler);
-            XLog.i("SMS_DELIVER received, parsing");
-
-            SmsParseWorker worker = new SmsParseWorker(pluginContext, phoneContext, intent, sp);
-            ParseResult parseResult = worker.parse();
-            XLog.i("SmsParseWorker result: " + (parseResult == null ? "no code" : "code parsed"));
-
-            if (parseResult != null && parseResult.isBlockSms()) {
-                deleteRawTableAndSendMessage(phoneContext, inboundSmsHandler, receiver, intent,
-                        broadcastCompleteEvent);
-                XLog.i("SMS message blocked by XposedSmsCode (dispatchIntent)");
-                return true;
-            }
-        } catch (Throwable t) {
-            // fail-open：解析/拦截链路出错时放行
-            XLog.e("SmsPipeline failed (message will be delivered)", t);
+    public static ParseResult process(Context plugin, Context phone, SmsEnvelope input,
+                                      SharedPreferences prefs, Delivery delivery) {
+        if (phone == null || input == null) return ParseResult.SKIPPED;
+        SmsCircuit circuit = CIRCUITS.get(input.getSource());
+        SmsTrace trace = new SmsTrace(switch (input.getSource()) {
+            case INTENT -> SmsTrace.Source.SMS;
+            case PARTS -> SmsTrace.Source.PROVIDER;
+            case MMS -> SmsTrace.Source.SERVICE;
+        }, task -> SmsExecutors.maintenance(task, 0));
+        if (!circuit.allows(SystemClock.elapsedRealtime())) {
+            trace.mark(Step.CIRCUIT, Result.COOLDOWN);
+            trace.publish();
+            return ParseResult.SKIPPED;
         }
-        return false;
+        ParseResult result;
+        try {
+            if (!SmsRouter.shouldProcess(input, prefs)) return ParseResult.SKIPPED;
+            if (input.getSource() == SmsEnvelope.Source.INTENT) {
+                if (delivery == null) return ParseResult.SKIPPED;
+                SmsRoutingUtils.enrichFromHandler(input.getIntent(), delivery.handler());
+            }
+            XLog.setLogLevel(XSPUtils.isVerboseLogMode(prefs) ? Log.VERBOSE : BuildConfig.LOG_LEVEL);
+            SmsParser.Parsed parsed = SmsParseWorker.await(SmsExecutors.PARSERS,
+                    () -> SmsParser.parse(phone, input, prefs), PARSE_TIMEOUT_MS);
+            trace.mark(Step.PARSE, parsed == null ? Result.NO_MATCH : Result.MATCH);
+            if (parsed == null) {
+                if (input.getSource() != SmsEnvelope.Source.MMS) trace.mark(Step.DELIVERY, Result.PASS);
+                result = ParseResult.NO_CODE;
+            } else {
+                result = commit(plugin, phone, input.getSource(), prefs, parsed, delivery, trace);
+            }
+        } catch (Throwable error) {
+            if (error instanceof TimeoutException) trace.mark(Step.PARSE, Result.TIMEOUT);
+            trace.mark(Step.DELIVERY, Result.FAIL_OPEN);
+            XLog.d("SMS processing failed; delivering normally (%s)", error.getClass().getSimpleName());
+            result = ParseResult.FAILED;
+        }
+        if (circuit.record(result, SystemClock.elapsedRealtime())) {
+            trace.mark(Step.CIRCUIT, Result.BYPASS);
+        }
+        trace.publish();
+        return result;
     }
 
-    private static void deleteRawTableAndSendMessage(Context phoneContext, Object inboundSmsHandler,
-                                                     Object receiver, Intent intent,
-                                                     int broadcastCompleteEvent) {
-        try {
-            int rows = SmsRawTableCleaner.purgeBlockedSms(phoneContext, receiver, intent);
-            XLog.i("Blocked code SMS, %d row(s) purged from SMS database", rows);
-        } catch (Throwable e) {
-            XLog.e("Error when purging the blocked SMS", e);
+    private static ParseResult commit(Context plugin, Context phone, SmsEnvelope.Source source,
+                                      SharedPreferences prefs, SmsParser.Parsed parsed, Delivery delivery,
+                                      SmsTrace trace)
+            throws ReflectiveOperationException {
+        SmsMsg message = parsed.message();
+        if (PrefBridge.latest(prefs) != prefs) {
+            trace.mark(Step.DELIVERY, Result.CHANGED);
+            return ParseResult.SKIPPED;
         }
-
-        try {
-            Method sendMessageMethod =
-                    inboundSmsHandler.getClass().getMethod("sendMessage", int.class);
-            sendMessageMethod.invoke(inboundSmsHandler, broadcastCompleteEvent);
-            XLog.d("Sent EVENT_BROADCAST_COMPLETE");
-        } catch (Throwable t) {
-            XLog.e("Failed to send EVENT_BROADCAST_COMPLETE", t);
+        boolean block = source != SmsEnvelope.Source.MMS && XSPUtils.blockSmsEnabled(prefs);
+        Integer sub = message.getSubId();
+        Integer slot = message.getSimSlot();
+        int route = sub != null && sub >= 0 && sub != Integer.MAX_VALUE ? sub
+                : slot != null && slot >= 0 && slot < 16 ? -2 - slot : -1;
+        String fingerprint = ProcessedSmsStore.fingerprint(message.getSender(), parsed.originalTime(),
+                message.getBody(), message.getSmsCode(), route);
+        // Never retry blocking on a second channel after an earlier normal delivery.
+        synchronized (RECENT) {
+            if (ProcessedSmsStore.contains(phone, fingerprint)) {
+                trace.mark(Step.DEDUP, Result.REPLAY);
+                return ParseResult.HANDLED;
+            }
+            SmsReceiptWindow.Result receipt = RECENT.admit(SystemClock.elapsedRealtime(), source, sub, slot,
+                    message.getSender(), message.getBody(), message.getSmsCode(), XSPUtils.deduplicateSms(prefs),
+                    () -> MessageSink.dispatch(plugin, phone, message, prefs, SmsExecutors.ACTIONS,
+                            new Handler(Looper.getMainLooper()), source == SmsEnvelope.Source.INTENT, trace));
+            if (receipt == SmsReceiptWindow.Result.REJECTED) {
+                trace.mark(Step.DELIVERY, Result.REJECTED);
+                return ParseResult.FAILED;
+            }
+            if (receipt == SmsReceiptWindow.Result.DUPLICATE) {
+                trace.mark(Step.DEDUP, Result.RECENT);
+                return ParseResult.HANDLED;
+            }
+            ProcessedSmsStore.remember(fingerprint);
         }
+        if (!block) {
+            trace.mark(Step.DELIVERY, source == SmsEnvelope.Source.MMS ? Result.FORWARDED : Result.PASS);
+            return ParseResult.HANDLED;
+        }
+        if (source == SmsEnvelope.Source.INTENT) {
+            // A missing receiver or ambiguous selector must leave the system delivery intact.
+            if (delivery == null || delivery.receiver() == null) {
+                trace.mark(Step.DELIVERY, Result.UNCONFIRMED);
+                return ParseResult.HANDLED;
+            }
+            Method complete = delivery.handler().getClass().getMethod("sendMessage", int.class);
+            if (!SmsRawTableCleaner.purgeBlockedSms(phone, delivery.receiver())) {
+                trace.mark(Step.DELIVERY, Result.UNCONFIRMED);
+                return ParseResult.HANDLED;
+            }
+            complete.invoke(delivery.handler(), delivery.completeEvent());
+        }
+        trace.mark(Step.DELIVERY, Result.BLOCK);
+        return ParseResult.BLOCK;
     }
 }

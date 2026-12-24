@@ -14,7 +14,7 @@ public class XSPUtils {
      * 总开关是否打开
      */
     public static boolean isEnabled(SharedPreferences preferences) {
-        return preferences != null ? preferences.getBoolean(PrefConst.KEY_ENABLE, true) : true;
+        return preferences != null && preferences.getBoolean(PrefConst.KEY_ENABLE, true);
     }
 
     /**
@@ -76,9 +76,7 @@ public class XSPUtils {
     }
 
     /**
-     * 标记已读：仅对 OPPO/一加信息（com.android.mms）生效——直接改它的 bugle_db
-     * 并清掉对应会话的通知。删除开启时没有意义（消息本来就会删掉）。
-     * 拦截开启时普通短信进不来，但服务号消息仍会落在对方 App 里，所以依然可用。
+     * 标记已读与删除独立；仅处理能确定为本次收到的单条消息。
      */
     public static boolean markAsReadEnabled(SharedPreferences preferences) {
         return preferences != null && preferences.getBoolean(PrefConst.KEY_MARK_AS_READ, false);

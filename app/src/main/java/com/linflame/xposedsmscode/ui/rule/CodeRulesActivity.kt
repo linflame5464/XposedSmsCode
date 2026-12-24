@@ -10,6 +10,7 @@ import com.linflame.xposedsmscode.ui.component.material.ListSearchField
 import com.linflame.xposedsmscode.ui.component.miuix.GlassScreenSearch
 import com.linflame.xposedsmscode.ui.component.miuix.GlassSearchButton
 import com.linflame.xposedsmscode.ui.component.miuix.searchPage
+import com.linflame.xposedsmscode.ui.navigation.LocalPageEntry
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
@@ -150,9 +150,12 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val owner = LocalActivity.current as ComponentActivity
     val model = remember(owner) { ViewModelProvider(owner)[RuleListModel::class.java] }
-    val snapshot by model.snapshot.collectAsStateWithLifecycle()
+    // Cached rules aren't a pending load. Defer building rows, not observing the query result.
+    val available by model.snapshot.collectAsStateWithLifecycle()
+    val snapshot = if (LocalPageEntry.current.contentReady) available else null
     val rules = snapshot?.rows.orEmpty()
-    var loading by remember { mutableStateOf(snapshot == null) }
+    var readFailed by remember { mutableStateOf(false) }
+    val loading = available == null && !readFailed
     var refreshing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -182,11 +185,7 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
             try {
                 val updated = withContext(Dispatchers.IO) {
                     action()
-                    db.queryAllSmsCodeRules().also {
-                        com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
-                            com.linflame.xposedsmscode.feature.store.EntityType.CODE_RULES, it
-                        )
-                    }
+                    db.queryAllSmsCodeRules()
                 }
                 model.snapshot.value = RuleSnapshot(updated)
                 PrefSyncUtils.broadcastPreferences(activity)
@@ -198,7 +197,6 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                 message = e.localizedMessage ?: activity.getString(R.string.operation_failed)
             } finally {
                 busy = false
-                loading = false
             }
         }
     }
@@ -213,13 +211,13 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
+            readFailed = true
             message = activity.getString(R.string.rules_read_failed, e.localizedMessage)
         }
     }
 
     LaunchedEffect(Unit) {
         reloadRules()
-        loading = false
         if (!importHandled && context is CodeRulesActivity && context.intent.action == Intent.ACTION_VIEW) {
             pendingImport = context.intent.data
             importHandled = true
@@ -423,11 +421,6 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
         )
     } else {
         buildList {
-            if (loading || busy) {
-                add(SettingsGroup(entries = listOf(SettingsEntry.Custom {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-                })))
-            }
             if (pageRules.isEmpty() && !loading) {
                 add(SettingsGroup(entries = listOf(SettingsEntry.Custom {
                     Text(
@@ -466,6 +459,8 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
             groups = groups,
             bottomInnerPadding = 32.dp,
             onBack = { if (editing) editing = false else onBack() },
+            isLoading = loading && !editing,
+            isBusy = busy,
             isRefreshing = refreshing,
             onRefresh = {
                 if (!loading && !busy && !refreshing) {
@@ -508,6 +503,7 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                 onQueryChange = { search = it },
                 onDismiss = { searching = false },
                 label = stringResource(R.string.search_rules),
+                isLoading = loading,
             ) { state, padding ->
                 LazyColumn(state = state, contentPadding = padding, modifier = Modifier.fillMaxSize()) {
                     if (visibleRules.isEmpty() && !loading) {
@@ -532,7 +528,7 @@ fun RulesScreen(onBack: () -> Unit, onEditingChange: (Boolean) -> Unit = {}) {
                     runOperation {
                         val stream = context.contentResolver.openInputStream(uri)
                             ?: error(activity.getString(R.string.cannot_read_file))
-                        RuleImporter(stream).use { it.doImport(activity, true) }
+                        RuleImporter(stream).use { it.doImport(activity) }
                     }
                 }) { Text(stringResource(R.string.merge_import)) }
             },

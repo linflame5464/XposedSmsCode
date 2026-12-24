@@ -5,6 +5,7 @@
   <string name="nav_rail_collapse">Collapse navigation rail</string>
   <string name="xposed_description">Extract code from new SMS message and copy it to clipboard. It can also Auto-input SMS code</string>
   <string name="smscode_records">Code Records</string>
+  <string name="record_load_failed">Could not load records. Pull down to retry.</string>
   <string name="edit_smscode_records">Edit Code Records</string>
   <string name="prompt_sms_code_copied">SMS Code copied: %s</string>
   <string name="action_delete">Delete</string>
@@ -25,9 +26,9 @@
   <string name="record_empty_summary">Verification codes you receive will be kept here.</string>
   <string name="current_sms_code">Current SMS code is %s</string>
   <string name="pref_mark_as_read_title">Mark as read</string>
-  <string name="pref_mark_as_read_summary">Mark the code message as read in the SMS app and clear its notification. Due to limited test devices, only some devices are supported</string>
+  <string name="pref_mark_as_read_summary">Mark only the matching message as read. Some messaging apps may still show a notification.</string>
   <string name="pref_delete_sms_title">Delete SMS</string>
-  <string name="pref_delete_sms_summary">Warning! Code SMS will be deleted if extract succeed</string>
+  <string name="pref_delete_sms_summary">Delete only a uniquely matched message. This cannot be undone.</string>
   <string name="pref_kill_me_title">Kill process</string>
   <string name="pref_kill_me_summary">Kill this module app if extract succeed</string>
     <string name="pref_kill_me_disabled_summary">Disabled while notifications are sent by this app</string>
@@ -85,7 +86,7 @@
   <string name="blocklist_title">Input blocklist</string>
   <string name="blocklist_summary">Choose apps that should not receive auto input</string>
     <string name="intercept_title">Intercept messages</string>
-    <string name="intercept_summary">After successful interception, codes will not reach the Messages app</string>
+    <string name="intercept_summary">Keep recognized SMS out of the inbox. If the message cannot be confirmed, deliver it normally without changing the inbox.</string>
 
   <string name="notification_show_title">Show notification</string>
   <string name="notification_show_summary">Show a notification after recognition</string>
@@ -252,6 +253,7 @@
   <string name="color_brown">Brown</string>
   <string name="color_blue_grey">Blue grey</string>
   <string name="color_sakura">Sakura</string>
+  <string name="page_loading">Loading…</string>
   <string name="refresh_pulling">Pull down to refresh</string>
   <string name="refresh_release">Release to refresh</string>
   <string name="refresh_refreshing">Refreshing…</string>

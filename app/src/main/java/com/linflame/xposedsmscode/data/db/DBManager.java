@@ -11,7 +11,6 @@ import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsgDao;
 
 import org.greenrobot.greendao.AbstractDao;
-import org.greenrobot.greendao.query.QueryBuilder;
 
 import java.util.List;
 
@@ -79,17 +78,8 @@ public class DBManager {
         abstractDao.deleteInTx(entities);
     }
 
-    public <T> void deleteAll(Class<T> entityClass) {
-        AbstractDao abstractDao = getAbstractDao(entityClass);
-        abstractDao.deleteAll();
-    }
-
-    private <T> QueryBuilder<T> getQueryBuilder(Class<T> entityClass) {
-        return mDaoSession.queryBuilder(entityClass);
-    }
-
-    public <T> List<T> queryAll(Class<T> entityClass) {
-        return getQueryBuilder(entityClass).list();
+    private <T> List<T> queryAll(Class<T> entityClass) {
+        return mDaoSession.queryBuilder(entityClass).list();
     }
 
     public long addSmsCodeRule(SmsCodeRule smsCodeRule) {
@@ -106,10 +96,6 @@ public class DBManager {
 
     public void removeSmsCodeRule(SmsCodeRule smsCodeRule) {
         delete(SmsCodeRule.class, smsCodeRule);
-    }
-
-    public void removeAllSmsCodeRules() {
-        deleteAll(SmsCodeRule.class);
     }
 
     public void addSmsMsgList(List<SmsMsg> smsMsgList) {

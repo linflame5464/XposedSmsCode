@@ -21,15 +21,16 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * SmsCode rule importer
  */
-public class RuleImporter implements Closeable{
+public class RuleImporter implements Closeable {
 
-    private InputStream mJsonStream;
+    private final InputStream mJsonStream;
 
     public RuleImporter(InputStream in) {
         mJsonStream = in;
@@ -39,16 +40,12 @@ public class RuleImporter implements Closeable{
         this(new FileInputStream(file));
     }
 
-    /**
-     * perform import data from backup file.
-     * @param context context
-     * @param retain whether it retains current rules or not.
-     */
-    public void doImport(Context context, boolean retain) throws BackupInvalidException {
-        JsonReader jsonReader = new JsonReader(new InputStreamReader(mJsonStream));
+    /** Merge the backup into the local rules without clearing existing entries. */
+    public void doImport(Context context) throws BackupInvalidException {
+        JsonReader jsonReader = new JsonReader(new InputStreamReader(mJsonStream, StandardCharsets.UTF_8));
 
         try {
-            JsonElement jsonElement = new JsonParser().parse(jsonReader);
+            JsonElement jsonElement = JsonParser.parseReader(jsonReader);
             if(!jsonElement.isJsonObject()) {
                 throw new BackupInvalidException();
             }
@@ -57,7 +54,7 @@ public class RuleImporter implements Closeable{
             if(jsonObject.has(BackupConst.KEY_VERSION)) {
                 int version = jsonObject.get(BackupConst.KEY_VERSION).getAsInt();
                 if (version == 1) {
-                    doImportVersion1(context, jsonObject, retain);
+                    doImportVersion1(context, jsonObject);
                 } else {
                     throw new VersionInvalidException("Invalid backup version");
                 }
@@ -71,28 +68,21 @@ public class RuleImporter implements Closeable{
 
     }
 
-    private void doImportVersion1(Context context, JsonObject jsonObject, boolean retain) throws BackupInvalidException {
-        JsonArray ruleArray = jsonObject.get(BackupConst.KEY_RULES).getAsJsonArray();
-        if (ruleArray == null) {
-            return;
-        }
-        List<SmsCodeRule> ruleList = readRuleList(ruleArray);
-        if (ruleList != null && !ruleList.isEmpty()) {
-            writeRuleListToDB(context, ruleList, retain);
-        }
-    }
-
-    private List<SmsCodeRule> readRuleList(JsonArray ruleArray) throws BackupInvalidException {
-        List<SmsCodeRule> ruleList = new ArrayList<>();
-        for(JsonElement ruleJson : ruleArray) {
+    private void doImportVersion1(Context context, JsonObject jsonObject) throws BackupInvalidException {
+        JsonElement rules = jsonObject.get(BackupConst.KEY_RULES);
+        if (rules == null || !rules.isJsonArray()) throw new BackupInvalidException();
+        JsonArray ruleArray = rules.getAsJsonArray();
+        List<SmsCodeRule> ruleList = new ArrayList<>(ruleArray.size());
+        for (JsonElement ruleJson : ruleArray) {
+            if (!ruleJson.isJsonObject()) throw new BackupInvalidException();
             ruleList.add(readRule(ruleJson.getAsJsonObject()));
         }
-        return ruleList;
+        if (!ruleList.isEmpty()) DBManager.get(context).addSmsCodeRules(ruleList);
     }
 
     private SmsCodeRule readRule(JsonObject ruleObject) throws BackupInvalidException {
         try {
-            com.google.gson.JsonElement companyElement = ruleObject.get(BackupConst.KEY_COMPANY);
+            JsonElement companyElement = ruleObject.get(BackupConst.KEY_COMPANY);
             String company = companyElement == null || companyElement.isJsonNull()
                     ? "" : companyElement.getAsString();
             String codeKeyword = ruleObject.get(BackupConst.KEY_CODE_KEYWORD).getAsString();
@@ -104,23 +94,8 @@ public class RuleImporter implements Closeable{
         }
     }
 
-    private void writeRuleListToDB(Context context, List<SmsCodeRule> ruleList, boolean retain) {
-        DBManager dbManager = DBManager.get(context);
-        if (!retain) {
-            dbManager.removeAllSmsCodeRules();
-        }
-        dbManager.addSmsCodeRules(ruleList);
-    }
-
     @Override
-    public void close() {
-        if (mJsonStream != null) {
-            try {
-                mJsonStream.close();
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
+    public void close() throws IOException {
+        mJsonStream.close();
     }
 }
-

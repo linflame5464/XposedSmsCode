@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
@@ -41,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
+import com.linflame.xposedsmscode.ui.component.PageBody
+import com.linflame.xposedsmscode.ui.component.pageTopBar
 import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailCenterObstructionStart
 import com.linflame.xposedsmscode.ui.component.bottombar.LocalRailTitleAlpha
 import com.linflame.xposedsmscode.ui.component.bottombar.miuixPageHorizontalInsets
@@ -68,7 +69,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -113,11 +113,7 @@ internal fun MiuixCodeRecordScaffold(
     } else {
         stringResource(R.string.smscode_records)
     }
-    val subtitle = if (state.editing) {
-        stringResource(R.string.edit_smscode_records)
-    } else {
-        pluralStringResource(R.plurals.record_count, state.records.size, state.records.size)
-    }
+    val subtitle = state.recordSubtitle()
 
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
@@ -136,7 +132,7 @@ internal fun MiuixCodeRecordScaffold(
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.searchPage(showSearch),
-            topBar = {
+            topBar = pageTopBar(busy = state.isLoading) {
                 val overlap = rememberTopBarOverlap(listState, scrollBehavior)
                 GlassTopAppBar(
                     title = title,
@@ -183,33 +179,36 @@ internal fun MiuixCodeRecordScaffold(
             contentWindowInsets = miuixPageHorizontalInsets(),
             snackbarHost = { if (!showSearch) SnackbarHost(snackbarHostState) },
         ) { padding ->
-            val contentPadding = PaddingValues(
-                top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + 28.dp,
-            )
-            PullToRefresh(
-                isRefreshing = state.isRefreshing,
-                onRefresh = actions.onRefresh,
-                pullToRefreshState = rememberPullToRefreshState(),
-                refreshTexts = refreshTexts,
-                contentPadding = contentPadding,
-                modifier = Modifier.fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .windowInsetsPadding(miuixPageHorizontalInsets()),
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize()
-                        .scrollEndHaptic()
-                        .overScrollTopAppBar(scrollBehavior)
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .padding(horizontal = 14.dp),
+            val contentModifier = Modifier.fillMaxSize()
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .windowInsetsPadding(miuixPageHorizontalInsets())
+            PageBody(state.isLoading, modifier = contentModifier) {
+                val contentPadding = PaddingValues(
+                    top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 28.dp,
+                )
+                PullToRefresh(
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = actions.onRefresh,
+                    pullToRefreshState = rememberPullToRefreshState(),
+                    refreshTexts = refreshTexts,
                     contentPadding = contentPadding,
-                    overscrollEffect = null,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    item(key = "record_filter_bar") { RecordFilters(state, actions) }
-                    recordItems(state, actions, listFormat)
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize()
+                            .scrollEndHaptic()
+                            .overScrollTopAppBar(scrollBehavior)
+                            .nestedScroll(scrollBehavior.nestedScrollConnection)
+                            .padding(horizontal = 14.dp),
+                        contentPadding = contentPadding,
+                        overscrollEffect = null,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        item(key = "record_filter_bar") { RecordFilters(state, actions) }
+                        recordItems(state, actions, listFormat)
+                    }
                 }
             }
         }
@@ -219,6 +218,7 @@ internal fun MiuixCodeRecordScaffold(
             onQueryChange = actions.onSearchChange,
             onDismiss = { onSearchingChange(false) },
             label = searchLabel,
+            isLoading = state.isLoading,
         ) { results, padding ->
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(
@@ -333,11 +333,7 @@ private fun LazyListScope.recordItems(state: CodeRecordUiState, actions: CodeRec
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (state.isRefreshing) {
-                    CircularProgressIndicator(modifier = Modifier.size(36.dp))
-                } else {
-                    MiuixEmptyState()
-                }
+                MiuixEmptyState()
             }
         }
     } else {

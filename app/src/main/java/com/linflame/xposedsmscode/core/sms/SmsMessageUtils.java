@@ -1,42 +1,35 @@
 package com.linflame.xposedsmscode.core.sms;
 
+import android.content.Context;
 import android.content.Intent;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 
-public class SmsMessageUtils {
+import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 
-    private static final int SMS_CHARACTER_LIMIT = 160;
+public final class SmsMessageUtils {
 
     private SmsMessageUtils() {
     }
 
-    public static SmsMessage[] fromIntent(Intent intent) {
-        return Telephony.Sms.Intents.getMessagesFromIntent(intent);
-    }
-
-    public static long getTimestampMillis(Intent intent) {
-        try {
-            SmsMessage[] parts = fromIntent(intent);
-            if (parts != null && parts.length > 0 && parts[0] != null) {
-                long timestamp = parts[0].getTimestampMillis();
-                if (timestamp > 0) return timestamp;
-            }
-        } catch (Throwable ignored) {
+    /** Decode PDUs once. The initial date is the carrier timestamp, not the local record time. */
+    public static SmsMsg decode(Context context, Intent intent) {
+        SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
+        if (parts == null || parts.length == 0 || parts[0] == null) return null;
+        String sender = parts[0].getDisplayOriginatingAddress();
+        if (sender == null || sender.isEmpty()) return null;
+        StringBuilder body = new StringBuilder();
+        for (SmsMessage part : parts) {
+            if (part == null || !sender.equals(part.getDisplayOriginatingAddress())) return null;
+            String text = part.getDisplayMessageBody();
+            if (text == null) return null;
+            body.append(text);
         }
-        return System.currentTimeMillis();
-    }
-
-    public static String getMessageBody(SmsMessage[] messageParts) {
-        if (messageParts.length == 1) {
-            return messageParts[0].getDisplayMessageBody();
-        } else {
-            StringBuilder sb = new StringBuilder(SMS_CHARACTER_LIMIT * messageParts.length);
-            for (SmsMessage messagePart : messageParts) {
-                sb.append(messagePart.getDisplayMessageBody());
-            }
-            return sb.toString();
-        }
+        int sub = SmsRoutingUtils.readSubId(intent);
+        int slot = SmsRoutingUtils.resolveSlot(context, sub, intent);
+        SmsMsg decoded = SmsMsg.fromParts(sender, body.toString(), sub >= 0 ? sub : null, slot >= 0 ? slot : null);
+        decoded.setDate(parts[0].getTimestampMillis());
+        return decoded;
     }
 
 }

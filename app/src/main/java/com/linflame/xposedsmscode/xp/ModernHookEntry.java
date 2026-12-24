@@ -20,14 +20,17 @@ import androidx.annotation.NonNull;
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
 import com.linflame.xposedsmscode.core.constant.NotificationConst;
-import com.linflame.xposedsmscode.core.system.ModuleUtils;
 import com.linflame.xposedsmscode.core.util.NotificationUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.prefs.PrefBridge;
+import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
-import com.linflame.xposedsmscode.xp.hook.sms.SmsParseWorker;
+import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
+import com.linflame.xposedsmscode.xp.hook.code.ProcessedSmsStore;
+import com.linflame.xposedsmscode.xp.hook.sms.DispatchGuard;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsEnvelope;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsExecutors;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
-import com.linflame.xposedsmscode.xp.hook.code.ParseResult;
-import com.linflame.xposedsmscode.xp.hook.code.SmsRawTableCleaner;
 import com.linflame.xposedsmscode.xp.hook.sms.SmsPipeline;
 
 import java.lang.reflect.Constructor;
@@ -48,14 +51,17 @@ public class ModernHookEntry extends XposedModule {
     private static final String MMS_LOG_ACTION = "com.linflame.xposedsmscode.ACTION_MMS_LOG";
     private static final String SYSTEM_SERVER_PACKAGE = "android";
     private static final String SMSCODE_PACKAGE = BuildConfig.APPLICATION_ID;
+    private static final String REQUEST_PERMISSION = SMSCODE_PACKAGE + ".permission.MODULE_REQUEST";
     private static final String SMS_HANDLER_CLASS = "com.android.internal.telephony.InboundSmsHandler";
     private static final int EVENT_BROADCAST_COMPLETE = 3;
 
-    private Context mPhoneContext;
-    private Context mPluginContext;
-    private final ThreadLocal<Boolean> mInDispatch = new ThreadLocal<>();
+    private volatile Context mPhoneContext;
+    private volatile Context mPluginContext;
+    private volatile boolean mDeliveryHookReady;
+    private final DispatchGuard mDispatch = new DispatchGuard();
+    private final DispatchGuard mNotificationDispatch = new DispatchGuard();
+    private final ActivationHeartbeat mHeartbeat = new ActivationHeartbeat();
     private final java.util.concurrent.atomic.AtomicBoolean mProviderHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
-    private final java.util.concurrent.atomic.AtomicInteger mProviderBlockedCount = new java.util.concurrent.atomic.AtomicInteger(0);
     private BroadcastReceiver mLogExportReceiver;
     private final com.linflame.xposedsmscode.xp.hook.mms.MmsNotificationHandler mMmsNotificationHandler =
             new com.linflame.xposedsmscode.xp.hook.mms.MmsNotificationHandler(this::mmsLog);
@@ -100,7 +106,7 @@ public class ModernHookEntry extends XposedModule {
 
             log(Log.INFO, TAG, "Hooked ModuleUtils: reported module version " + BuildConfig.MODULE_VERSION + ", API 102");
         } catch (Throwable t) {
-            log(Log.ERROR, TAG, "Failed to hook ModuleUtils in own package", t);
+            log(Log.ERROR, TAG, "Failed to hook ModuleUtils in own package: " + t.getClass().getSimpleName());
         }
     }
 
@@ -129,7 +135,7 @@ public class ModernHookEntry extends XposedModule {
                                     initPhoneContext((Context) args.get(0));
                                 }
                             } catch (Throwable t) {
-                                log(Log.WARN, TAG, "initPhoneContext (Instrumentation) failed: " + t.getMessage());
+                                log(Log.WARN, TAG, "initPhoneContext (Instrumentation) failed: " + t.getClass().getSimpleName());
                             }
                             return result;
                         });
@@ -138,7 +144,7 @@ public class ModernHookEntry extends XposedModule {
                     }
                 }
             } catch (Throwable t) {
-                log(Log.WARN, TAG, "Failed to hook Instrumentation#callApplicationOnCreate: " + t.getMessage());
+                log(Log.WARN, TAG, "Failed to hook Instrumentation#callApplicationOnCreate: " + t.getClass().getSimpleName());
             }
 
             // 3. Hook Application.onCreate in com.android.phone
@@ -152,13 +158,13 @@ public class ModernHookEntry extends XposedModule {
                             initPhoneContext((Context) chain.getThisObject());
                         }
                     } catch (Throwable t) {
-                        log(Log.WARN, TAG, "initPhoneContext (Application) failed: " + t.getMessage());
+                        log(Log.WARN, TAG, "initPhoneContext (Application) failed: " + t.getClass().getSimpleName());
                     }
                     return result;
                 });
                 log(Log.INFO, TAG, "Hooked Application#onCreate in com.android.phone");
             } catch (Throwable t) {
-                log(Log.WARN, TAG, "Failed to hook Application#onCreate in phone: " + t.getMessage());
+                log(Log.WARN, TAG, "Failed to hook Application#onCreate in phone: " + t.getClass().getSimpleName());
             }
 
             // 4. Hook PhoneApp#onCreate if present
@@ -173,7 +179,7 @@ public class ModernHookEntry extends XposedModule {
                                     initPhoneContext((Context) chain.getThisObject());
                                 }
                             } catch (Throwable t) {
-                                log(Log.WARN, TAG, "initPhoneContext (PhoneApp) failed: " + t.getMessage());
+                                log(Log.WARN, TAG, "initPhoneContext (PhoneApp) failed: " + t.getClass().getSimpleName());
                             }
                             return result;
                         });
@@ -200,7 +206,7 @@ public class ModernHookEntry extends XposedModule {
                         }
                     } catch (Throwable t) {
                         // 绝不能让 Hook 里的异常穿透到 InboundSmsHandler 的构造流程
-                        log(Log.WARN, TAG, "initPhoneContext (InboundSmsHandler) failed: " + t.getMessage());
+                        log(Log.WARN, TAG, "initPhoneContext (InboundSmsHandler) failed: " + t.getClass().getSimpleName());
                     }
                     return result;
                 });
@@ -208,10 +214,10 @@ public class ModernHookEntry extends XposedModule {
             log(Log.INFO, TAG, "Hooked InboundSmsHandler constructors");
 
 
-            // 6. Hook ALL dispatchIntent overloads to ensure compatibility across all Android versions and OEM ROMs
+            // Do not short-circuit OEM methods with an unknown return contract.
             int hookedDispatchCount = 0;
             for (Method method : handlerClass.getDeclaredMethods()) {
-                if ("dispatchIntent".equals(method.getName())) {
+                if ("dispatchIntent".equals(method.getName()) && method.getReturnType() == void.class) {
                     int receiverIdx = -1;
                     Class<?>[] paramTypes = method.getParameterTypes();
                     for (int i = 0; i < paramTypes.length; i++) {
@@ -221,48 +227,28 @@ public class ModernHookEntry extends XposedModule {
                         }
                     }
                     final int finalReceiverIdx = receiverIdx;
-                    hook(method).intercept(chain -> {
-                        if (Boolean.TRUE.equals(mInDispatch.get())) {
-                            return chain.proceed();
-                        }
-                        if (System.currentTimeMillis() < mFailOpenUntil) {
-                            XLog.w("SMS hook in fail-open window, delivering without processing");
-                            return chain.proceed();
-                        }
+                    hook(method).intercept(chain -> mDispatch.run(() -> {
                         boolean block = false;
                         try {
-                            mInDispatch.set(Boolean.TRUE);
                             List<Object> args = chain.getArgs();
                             if (args.size() > 0 && args.get(0) instanceof Intent) {
                                 Intent intent = (Intent) args.get(0);
                                 if (Telephony.Sms.Intents.SMS_DELIVER_ACTION.equals(intent.getAction())) {
-                                    XLog.i("dispatchIntent hook: SMS_DELIVER entered");
                                     Object receiver = (finalReceiverIdx >= 0 && finalReceiverIdx < args.size()) ? args.get(finalReceiverIdx) : null;
                                     block = handleSmsDeliver(chain.getThisObject(), intent, receiver);
                                 }
                             }
-                            mHookFailures.set(0);
                         } catch (Throwable t) {
-                            // fail-open：任何 Hook 异常都不允许阻止短信投递
-                            XLog.e("dispatchIntent hook failed (message will be delivered)", t);
-                            if (mHookFailures.incrementAndGet() >= 3) {
-                                mFailOpenUntil = System.currentTimeMillis() + FAIL_OPEN_WINDOW_MS;
-                                XLog.e("SMS hook failed 3 times, fail-open for " + (FAIL_OPEN_WINDOW_MS / 60000) + " min");
-                            }
-                            block = false;
-                        } finally {
-                            mInDispatch.remove();
+                            XLog.w("Cannot inspect delivery; allowing original (%s)", t.getClass().getSimpleName());
                         }
-                        if (block) {
-                            try {
-                                log(Log.INFO, TAG, "SMS message blocked by XposedSmsCode");
-                            } catch (Throwable ignored) {
-                            }
-                            return null;
-                        }
-                        return chain.proceed();
-                    });
+                        // Never catch or repeat a system exception, and keep the guard across proceed().
+                        return block ? null : chain.proceed();
+                    }, chain::proceed));
                     hookedDispatchCount++;
+                    if (hookedDispatchCount == 1) {
+                        mDeliveryHookReady = true;
+                        mHeartbeat.send(mPhoneContext, ANDROID_PHONE_PACKAGE);
+                    }
                 }
             }
             log(Log.INFO, TAG, "Hooked " + hookedDispatchCount + " InboundSmsHandler#dispatchIntent overloads");
@@ -273,7 +259,7 @@ public class ModernHookEntry extends XposedModule {
             hookContentProviderTransport();
 
         } catch (Throwable t) {
-            log(Log.ERROR, TAG, "Failed to hook InboundSmsHandler", t);
+            log(Log.ERROR, TAG, "Failed to hook InboundSmsHandler: " + t.getClass().getSimpleName());
         }
     }
 
@@ -299,7 +285,7 @@ public class ModernHookEntry extends XposedModule {
                 }
                 final int notificationIndex = p.length - 1;
                 final boolean hasTag = threeArg;
-                hook(m).intercept(chain -> {
+                hook(m).intercept(chain -> mNotificationDispatch.run(() -> {
                     boolean suppress = false;
                     try {
                         List<Object> args = chain.getArgs();
@@ -313,46 +299,31 @@ public class ModernHookEntry extends XposedModule {
                                     (Notification) args.get(notificationIndex), tag);
                         }
                     } catch (Throwable t) {
-                        log(Log.WARN, TAG, "Failed to inspect mms notification: " + t.getMessage());
+                        log(Log.WARN, TAG, "Failed to inspect mms notification: " + t.getClass().getSimpleName());
                     }
-                    if (suppress) {
-                        // 标记已读 / 拦截短信 都会把这条通知压掉
-                        return null;
-                    }
-                    return chain.proceed();
-                });
+                    return suppress ? null : chain.proceed();
+                }, chain::proceed));
                 hooked++;
             }
             log(Log.INFO, TAG, "Hooked " + hooked + " NotificationManager#notify in com.android.mms");
         } catch (Throwable t) {
-            log(Log.ERROR, TAG, "Failed to hook com.android.mms", t);
+            log(Log.ERROR, TAG, "Failed to hook com.android.mms: " + t.getClass().getSimpleName());
         }
     }
 
     /** system_server 启动早期 AM 未就绪，延迟重试注册 ping 接收器 */
-    private void schedulePingRegistration(Context sysCtx, BroadcastReceiver rx, IntentFilter filter) {
-        Thread thread = new Thread(() -> {
-            for (int attempt = 1; attempt <= 20; attempt++) {
-                try {
-                    sysCtx.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
-                    log(Log.INFO, TAG, "Registered ACTION_PING_ACTIVATION receiver in system_server (attempt "
-                            + attempt + ")");
-                    return;
-                } catch (Throwable t) {
-                    if (attempt == 20) {
-                        log(Log.WARN, TAG, "Failed to register ping receiver after retries: " + t.getMessage());
-                        return;
-                    }
-                    try {
-                        Thread.sleep(2000L);
-                    } catch (InterruptedException interrupted) {
-                        return;
-                    }
+    private void schedulePingRegistration(Context sysCtx, BroadcastReceiver rx, IntentFilter filter, int attempt) {
+        SmsExecutors.maintenance(() -> {
+            try {
+                sysCtx.registerReceiver(rx, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
+            } catch (Throwable t) {
+                if (attempt < 20) schedulePingRegistration(sysCtx, rx, filter, attempt + 1);
+                else {
+                    mSystemContextInitialized.set(false);
+                    log(Log.WARN, TAG, "Failed to register ping receiver after retries");
                 }
             }
-        }, "XSmsCodePingRegister");
-        thread.setDaemon(true);
-        thread.start();
+        }, attempt == 1 ? 0 : 2_000L);
     }
     private void mmsLog(int priority, String message) {
         log(priority, TAG, message);
@@ -362,9 +333,8 @@ public class ModernHookEntry extends XposedModule {
             if (ctx != null) {
                 Intent intent = new Intent(MMS_LOG_ACTION)
                         .setPackage(ANDROID_PHONE_PACKAGE)
-                        .putExtra("priority", priority)
-                        .putExtra("message", message);
-                ctx.sendBroadcast(intent);
+                        .putExtra("priority", priority);
+                ctx.sendBroadcast(intent, android.Manifest.permission.MODIFY_PHONE_STATE);
             }
         } catch (Throwable ignored) {
         }
@@ -378,17 +348,17 @@ public class ModernHookEntry extends XposedModule {
                     if (intent == null) {
                         return;
                     }
-                    String message = intent.getStringExtra("message");
-                    if (!TextUtils.isEmpty(message)) {
-                        XLog.i("[mms] %s", message);
-                    }
+                    // Do not write arbitrary cross-process strings (including legacy logs) to disk.
+                    if (intent.getIntExtra("priority", Log.INFO) >= Log.WARN) XLog.w("[mms] adapter warning");
+                    else XLog.d("[mms] adapter event");
                 }
             };
             IntentFilter filter = new IntentFilter(MMS_LOG_ACTION);
-            context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
+            context.registerReceiver(rx, filter, android.Manifest.permission.RECEIVE_SMS,
+                    null, Context.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered mms log receiver in phone process");
         } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to register mms log receiver: " + t.getMessage());
+            log(Log.WARN, TAG, "Failed to register mms log receiver: " + t.getClass().getSimpleName());
         }
     }
     /**
@@ -423,7 +393,6 @@ public class ModernHookEntry extends XposedModule {
             }
             if (insert == null) {
                 log(Log.WARN, TAG, "ContentProvider$Transport#insert not found");
-                dumpProviderEntryMethods(transportClass);
                 return;
             }
             final int finalUriIndex = uriIndex;
@@ -439,82 +408,37 @@ public class ModernHookEntry extends XposedModule {
                         return null;
                     }
                 } catch (Throwable t) {
-                    log(Log.ERROR, TAG, "Error in provider insert hook", t);
+                    log(Log.ERROR, TAG, "Error in provider insert hook: " + t.getClass().getSimpleName());
                 }
                 return chain.proceed();
             });
             log(Log.INFO, TAG, "Hooked ContentProvider$Transport#insert (" + insert + ")");
         } catch (Throwable t) {
-            log(Log.ERROR, TAG, "Failed to hook ContentProvider$Transport", t);
+            log(Log.ERROR, TAG, "Failed to hook ContentProvider$Transport: " + t.getClass().getSimpleName());
         }
     }
 
-    private void dumpProviderEntryMethods(Class<?> start) {
-        try {
-            for (Class<?> c = start; c != null && c != Object.class; c = c.getSuperclass()) {
-                log(Log.INFO, TAG, "class " + c.getName() + " methods:");
-                for (Method m : c.getDeclaredMethods()) {
-                    if (!m.getName().contains("insert") && !m.getName().contains("bulk")) continue;
-                    StringBuilder sb = new StringBuilder("  ").append(m.getName()).append('(');
-                    Class<?>[] ps = m.getParameterTypes();
-                    for (int i = 0; i < ps.length; i++) {
-                        if (i > 0) sb.append(", ");
-                        sb.append(ps[i].getName());
-                    }
-                    sb.append(')');
-                    log(Log.INFO, TAG, sb.toString());
-                }
-            }
-        } catch (Throwable t) {
-            log(Log.ERROR, TAG, "dumpProviderEntryMethods failed", t);
-        }
-    }
-
-    /**
-     * 判断这次 Provider 写入是否该拦。
-     *
-     * <p>日志策略：默认只对"确实可能是短信"的写入打一条 INFO 摘要，
-     * 其余过滤原因只在开启详细日志（verbose）时打在 DEBUG，避免刷屏。</p>
-     */
+    /** Only consider explicit inbox operations; a missing type on an arbitrary path is not enough. */
     private boolean shouldBlockProviderInsert(Uri uri, ContentValues values) {
         if (uri == null || values == null || mPhoneContext == null) return false;
-
-        // 只处理 content://sms。其他 authority（APN、联系人等）的写入量很大，静默跳过。
-        if (!"sms".equals(uri.getAuthority())) return false;
-
-        SharedPreferences sp = getModulePreferences();
-
-        // content://sms/raw 是框架的未投递表，绝不能拦
-        List<String> segments = uri.getPathSegments();
-        if (segments != null && !segments.isEmpty() && "raw".equals(segments.get(0))) {
-            XLog.d("provider insert skip: raw table (%s)", uri);
-            return false;
-        }
-
-        // 只处理收件箱，避免拦掉已发送/草稿
+        if (!Telephony.Sms.CONTENT_URI.equals(uri) && !Telephony.Sms.Inbox.CONTENT_URI.equals(uri)) return false;
         Integer type = getIntegerSafe(values, "type");
-        if (type != null && type != Telephony.Sms.MESSAGE_TYPE_INBOX) {
-            XLog.d("provider insert skip: type=%s (not inbox), uri=%s", type, uri);
-            return false;
-        }
+        if (type == null ? values.containsKey("type") || !Telephony.Sms.Inbox.CONTENT_URI.equals(uri)
+                : type != Telephony.Sms.MESSAGE_TYPE_INBOX) return false;
+        // Transport is reached before the provider's own authorization checks.
+        if (Binder.getCallingUid() != android.os.Process.myUid()
+                && mPhoneContext.checkCallingPermission("android.permission.WRITE_SMS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        SharedPreferences sp = getModulePreferences();
+        if (!XSPUtils.isEnabled(sp) || !XSPUtils.blockSmsEnabled(sp)) return false;
 
         String address = values.getAsString("address");
         String body = values.getAsString("body");
         if (TextUtils.isEmpty(address) || TextUtils.isEmpty(body)) {
-            XLog.d("provider insert skip: empty address/body, uri=%s", uri);
-            return false;
-        }
-
-        // 没开拦截就不插手，保持原样
-        if (!XSPUtils.blockSmsEnabled(sp)) {
-            XLog.d("provider insert skip: block disabled, from=%s",
-                    com.linflame.xposedsmscode.core.util.StringUtils.escape(address));
             return false;
         }
 
         // SIM 路由：云短信没有 Intent，只能从 ContentValues 里读。
-        // 关键是 MIUI/HyperOS 只给 sim_id（0 基卡槽下标），没有 sub_id，
-        // 所以先取卡槽，再从卡槽反查 subId；反过来也一样兼容。
         int subIdRaw = com.linflame.xposedsmscode.core.sms.SmsRoutingUtils.readSubId(values);
 
         // MIUI/HyperOS 云短信只给 sim_id，它其实是 **subscriptionId**，不是卡槽下标：
@@ -548,54 +472,17 @@ public class ModernHookEntry extends XposedModule {
             } catch (Throwable ignored) {
             }
             if (slotRaw >= modemCount) {
-                XLog.i("provider insert: slot out of range (slot=%s, modems=%s), treat as unknown",
-                        slotRaw, modemCount);
+                XLog.d("Ignoring invalid provider routing metadata");
                 slotRaw = -1;
                 subIdRaw = -1;
             }
         }
 
-        // 云短信到达时也顺手清一次 raw 残留（此时开机补发早已结束，删除安全）
-        SmsRawTableCleaner.purgeStaleRawRows(mPhoneContext);
-
         Integer subId = subIdRaw >= 0 ? subIdRaw : null;
         Integer simSlot = slotRaw >= 0 ? slotRaw : null;
         Long date = getLongSafe(values, "date");
-
-        XLog.d("provider insert: uri=%s type=%s from=%s date=%s bodyLen=%d keys=%s",
-                uri, type,
-                com.linflame.xposedsmscode.core.util.StringUtils.escape(address),
-                date, body.length(), values.keySet());
-
-        Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
-        SmsParseWorker worker = new SmsParseWorker(pluginCtx, mPhoneContext, address, body,
-                date != null ? date : 0L, subId, simSlot, sp);
-        ParseResult parseResult = worker.parse();
-        boolean blocked = parseResult != null && parseResult.isBlockSms();
-
-        // 有验证码但认不出卡槽时，把 ContentValues 的字段名打出来，方便定位厂商用了哪个 key
-        if (parseResult != null && simSlot == null) {
-            XLog.i("provider insert routing unknown: subId=%s keys=%s", subId, values.keySet());
-        }
-        // 原始路由字段值：sim_id 的语义在各通道不一致，留作后续校准
-        if (parseResult != null) {
-            XLog.i("provider insert raw routing: sim_id=%s sub_id=%s sim=%s b2c=%s -> sub=%s slot=%s",
-                    values.get("sim_id"), values.get("sub_id"), values.get("sim"),
-                    values.get("b2c_numbers"), subId, simSlot);
-        }
-
-        // 一条摘要：谁发的、哪张卡、有没有验证码、最终处理方式
-        XLog.i("provider insert result: from=%s sub=%s slot=%s code=%s action=%s",
-                com.linflame.xposedsmscode.core.util.StringUtils.escape(address),
-                subId, simSlot,
-                parseResult == null ? "none" : "found",
-                parseResult == null ? "pass" : (blocked ? "block" : "pass(block off)"));
-
-        if (blocked) {
-            XLog.i("provider insert blocked #%d (row not inserted, notification suppressed)",
-                    mProviderBlockedCount.incrementAndGet());
-        }
-        return blocked;
+        SmsEnvelope envelope = SmsEnvelope.fromParts(address, body, date != null ? date : 0L, subId, simSlot);
+        return SmsPipeline.process(mPluginContext, mPhoneContext, envelope, sp, null).isBlockSms();
     }
 
     /**
@@ -629,16 +516,13 @@ public class ModernHookEntry extends XposedModule {
                         } catch (Throwable ignored) {
                         }
                     }
-                    XLog.i("%s request from %s",
-                            isClear ? "clear log" : "export log",
-                            sender == null ? "unknown" : sender);
                     if (sender != null && !SMSCODE_PACKAGE.equals(sender)) {
                         XLog.i("log request ignored (not %s)", SMSCODE_PACKAGE);
                         return;
                     }
                     try {
                         if (isClear) {
-                            boolean ok = clearLogFiles();
+                            boolean ok = XLog.clearFiles();
                             Intent reply = new Intent(
                                     com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_CLEAR_RESULT)
                                     .setPackage(SMSCODE_PACKAGE)
@@ -651,7 +535,7 @@ public class ModernHookEntry extends XposedModule {
                             return;
                         }
 
-                        String text = readLogForExport();
+                        String text = XLog.readForExport();
                         Intent reply = new Intent(
                                 com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_RESULT)
                                 .setPackage(SMSCODE_PACKAGE)
@@ -659,9 +543,9 @@ public class ModernHookEntry extends XposedModule {
                                         com.linflame.xposedsmscode.core.log.LogExportProtocol.EXTRA_TEXT,
                                         text);
                         context.sendBroadcast(reply);
-                        XLog.i("Exported log (%d chars) to %s", text.length(), SMSCODE_PACKAGE);
+                        log(Log.INFO, TAG, "Exported module log");
                     } catch (Throwable t) {
-                        log(Log.ERROR, TAG, "Failed to handle log request", t);
+                        log(Log.ERROR, TAG, "Failed to handle log request: " + t.getClass().getSimpleName());
                     }
                 }
             };
@@ -669,88 +553,11 @@ public class ModernHookEntry extends XposedModule {
                     com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_REQUEST);
             filter.addAction(
                     com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_CLEAR);
-            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            context.registerReceiver(receiver, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
             mLogExportReceiver = receiver;
             log(Log.INFO, TAG, "Registered log export receiver");
         } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to register log export receiver: " + t.getMessage());
-        }
-    }
-
-    /**
-     * 删除所有日志文件（当前 + 轮转的历史）。
-     */
-    private boolean clearLogFiles() {
-        try {
-            java.io.File dir = new java.io.File(XLog.LOG_DIR_PATH);
-            java.io.File[] files = dir.listFiles();
-            if (files != null) {
-                for (java.io.File f : files) {
-                    if (f != null && f.isFile()) {
-                        //noinspection ResultOfMethodCallIgnored
-                        f.delete();
-                    }
-                }
-            }
-            return true;
-        } catch (Throwable t) {
-            log(Log.ERROR, TAG, "Failed to clear log files", t);
-            return false;
-        }
-    }
-
-    /**
-     * 读日志用于导出：从最旧的历史文件（.N）到当前文件依次拼接，
-     * 再按字符数截断到协议上限。
-     */
-    private String readLogForExport() {
-        int max = com.linflame.xposedsmscode.core.log.LogExportProtocol.MAX_EXPORT_CHARS;
-        java.io.File dir = new java.io.File(XLog.LOG_DIR_PATH);
-
-        java.util.List<java.io.File> files = new java.util.ArrayList<>();
-        for (int i = XLog.MAX_BACKUPS; i >= 1; i--) {
-            files.add(new java.io.File(dir, XLog.LOG_FILE_NAME + "." + i));
-        }
-        files.add(new java.io.File(dir, XLog.LOG_FILE_NAME));
-
-        StringBuilder sb = new StringBuilder();
-        for (java.io.File file : files) {
-            appendFileTail(sb, file, max);
-        }
-
-        String text = sb.toString();
-        boolean truncated = text.length() > max;
-        if (truncated) {
-            text = text.substring(text.length() - max);
-            // 从中间截断可能落在半行/半个多字节字符上，跳到下一行开头
-            int nl = text.indexOf('\n');
-            if (nl >= 0 && nl + 1 < text.length()) {
-                text = text.substring(nl + 1);
-            }
-        }
-        if (truncated) {
-            text = "...(日志过长，仅保留最近部分)...\n" + text;
-        }
-        return text;
-    }
-
-    private void appendFileTail(StringBuilder sb, java.io.File file, int maxBytes) {
-        if (file == null || !file.isFile()) return;
-        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
-            long skip = Math.max(0L, file.length() - maxBytes);
-            while (skip > 0) {
-                long skipped = in.skip(skip);
-                if (skipped <= 0) break;
-                skip -= skipped;
-            }
-            java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
-            char[] buf = new char[4096];
-            int n;
-            while ((n = reader.read(buf)) > 0) {
-                sb.append(buf, 0, n);
-            }
-        } catch (Throwable ignored) {
+            log(Log.WARN, TAG, "Failed to register log export receiver: " + t.getClass().getSimpleName());
         }
     }
 
@@ -785,26 +592,32 @@ public class ModernHookEntry extends XposedModule {
         if (mPhoneContext == null && context != null) {
             mPhoneContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
             try {
-                mPluginContext = mPhoneContext.createPackageContext(SMSCODE_PACKAGE, Context.CONTEXT_IGNORE_SECURITY);
+                mPluginContext = mPhoneContext.createPackageContext(SMSCODE_PACKAGE, 0);
             } catch (Throwable t) {
-                log(Log.WARN, TAG, "createPackageContext failed, fallback to mPhoneContext: " + t.getMessage());
+                log(Log.WARN, TAG, "createPackageContext failed, fallback to mPhoneContext: " + t.getClass().getSimpleName());
                 mPluginContext = mPhoneContext;
             }
             try {
                 initNotificationChannel();
                 registerPrefChangeReceiver(mPhoneContext);
-                registerCopyCodeReceiver();
-                sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
+                // Cold preference IPC must not block the host Application.onCreate thread.
+                SmsExecutors.maintenance(this::registerCopyCodeReceiver, 0);
+                if (mDeliveryHookReady) mHeartbeat.send(mPhoneContext, ANDROID_PHONE_PACKAGE);
                 registerActivationReceivers(mPhoneContext);
                 registerLogExportReceiver(mPhoneContext);
                 registerMmsLogReceiver(mPhoneContext);
                 com.linflame.xposedsmscode.xp.hook.mms.MmsCodeBridge.register(
                         mPhoneContext, mPluginContext, this::mmsLog);
                 requestPrefSync(mPhoneContext);
-                SmsRawTableCleaner.purgeOldRawRows(mPhoneContext);
+                SmsExecutors.maintenance(() -> {
+                    PrefBridge.clearLegacyCache(mPhoneContext);
+                    java.io.File files = mPhoneContext.getFilesDir();
+                    if (files != null) EntityStoreManager.clearLegacyPreviousMessage(new java.io.File(files, "xsmscode"));
+                    ProcessedSmsStore.initialize(mPhoneContext);
+                }, 0);
                 log(Log.INFO, TAG, "Phone context initialized successfully");
             } catch (Throwable t) {
-                log(Log.ERROR, TAG, "Failed to initialize phone context / plugin context", t);
+                log(Log.ERROR, TAG, "Failed to initialize phone context / plugin context: " + t.getClass().getSimpleName());
             }
         }
     }
@@ -817,23 +630,23 @@ public class ModernHookEntry extends XposedModule {
                     if (intent == null) return;
                     android.os.Bundle extras = intent.getExtras();
                     if (extras != null) {
-                        com.linflame.xposedsmscode.core.prefs.PrefBridge.updateCachedPreferences(extras, ctx != null ? ctx : mPhoneContext);
+                        PrefBridge.updateCachedPreferences(extras);
                         registerCopyCodeReceiver();
                         log(Log.INFO, TAG, "Preferences synchronized in real-time in phone process");
                     }
                 }
             };
-            IntentFilter filter = new IntentFilter("com.linflame.xposedsmscode.ACTION_PREF_CHANGED");
-            context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
+            IntentFilter filter = new IntentFilter(PrefSyncUtils.ACTION_PREF_CHANGED);
+            context.registerReceiver(rx, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered pref change receiver in phone process");
         } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to register pref change receiver: " + t.getMessage());
+            log(Log.WARN, TAG, "Failed to register pref change receiver: " + t.getClass().getSimpleName());
         }
     }
 
     private void requestPrefSync(Context context) {
         try {
-            Intent req = new Intent("com.linflame.xposedsmscode.ACTION_REQUEST_PREF_SYNC");
+            Intent req = new Intent(PrefSyncUtils.ACTION_REQUEST_PREF_SYNC);
             req.setPackage(SMSCODE_PACKAGE);
             context.sendBroadcast(req);
             log(Log.INFO, TAG, "Requested pref sync from module app");
@@ -845,58 +658,26 @@ public class ModernHookEntry extends XposedModule {
             BroadcastReceiver rx = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context ctx, Intent intent) {
-                    sendHeartbeat(mPhoneContext != null ? mPhoneContext : ctx, ANDROID_PHONE_PACKAGE);
+                    if (intent != null && Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) {
+                        requestPrefSync(mPhoneContext);
+                        SmsExecutors.maintenance(this::refreshAfterUnlock, 0);
+                    }
+                    if (mDeliveryHookReady) mHeartbeat.send(mPhoneContext, ANDROID_PHONE_PACKAGE);
+                }
+
+                private void refreshAfterUnlock() {
+                    PrefBridge.clearLegacyCache(mPhoneContext);
+                    registerCopyCodeReceiver();
                 }
             };
             IntentFilter filter = new IntentFilter();
             filter.addAction("com.linflame.xposedsmscode.ACTION_PING_ACTIVATION");
             filter.addAction(Intent.ACTION_USER_UNLOCKED);
-            context.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED);
+            context.registerReceiver(rx, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered activation ping/unlock receivers in phone process");
         } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to register activation receivers: " + t.getMessage());
+            log(Log.WARN, TAG, "Failed to register activation receivers: " + t.getClass().getSimpleName());
         }
-    }
-
-    private void sendHeartbeat(Context context, String fromPkg) {
-        if (context == null) return;
-        new Thread(() -> {
-            // 1. Write Settings.Global directly (if permissible)
-            try {
-                android.provider.Settings.Global.putInt(context.getContentResolver(), "xsmscode_active_api", 102);
-                android.provider.Settings.Global.putInt(context.getContentResolver(), "xsmscode_active_version", BuildConfig.MODULE_VERSION);
-                android.provider.Settings.Global.putString(context.getContentResolver(), "xsmscode_active_sig", BuildConfig.HOOK_SIGNATURE);
-                android.provider.Settings.Global.putLong(context.getContentResolver(), "xsmscode_active_time", System.currentTimeMillis());
-                log(Log.INFO, TAG, "Updated Settings.Global activation status from " + fromPkg);
-            } catch (Throwable t) {
-                log(Log.WARN, TAG, "Failed to write Settings.Global from " + fromPkg + ": " + t.getMessage());
-            }
-
-            // 2. Call DBProvider IPC (if permissible)
-            try {
-                android.os.Bundle extras = new android.os.Bundle();
-                extras.putInt("apiVersion", 102);
-                extras.putInt("moduleVersion", BuildConfig.MODULE_VERSION);
-                extras.putString("hookSignature", BuildConfig.HOOK_SIGNATURE);
-                extras.putString("fromPackage", fromPkg);
-                extras.putLong("timestamp", System.currentTimeMillis());
-                context.getContentResolver().call(com.linflame.xposedsmscode.data.db.DBProvider.AUTHORITY_URI, "heartbeat", null, extras);
-                log(Log.INFO, TAG, "Sent activation heartbeat from " + fromPkg);
-            } catch (Throwable t) {
-                log(Log.WARN, TAG, "Failed to send activation heartbeat: " + t.getMessage());
-            }
-
-            // 3. Send PONG broadcast back to the app
-            try {
-                Intent pong = new Intent("com.linflame.xposedsmscode.ACTION_PONG_ACTIVATION");
-                pong.putExtra("apiVersion", 102);
-                pong.putExtra("moduleVersion", BuildConfig.MODULE_VERSION);
-                pong.putExtra("hookSignature", BuildConfig.HOOK_SIGNATURE);
-                pong.setPackage(SMSCODE_PACKAGE);
-                context.sendBroadcast(pong);
-                log(Log.INFO, TAG, "Sent ACTION_PONG_ACTIVATION to " + SMSCODE_PACKAGE);
-            } catch (Throwable ignored) {}
-        }, "xsmscode-heartbeat").start();
     }
 
     private Context getContextFromHandler(Object handler) {
@@ -917,29 +698,18 @@ public class ModernHookEntry extends XposedModule {
     }
 
     private SharedPreferences getModulePreferences() {
-        Context ctx = mPhoneContext;
-        if (ctx == null) {
-            try {
-                Class<?> activityThreadClass = Class.forName("android.app.ActivityThread");
-                Method currentAppMethod = activityThreadClass.getDeclaredMethod("currentApplication");
-                Object app = currentAppMethod.invoke(null);
-                if (app instanceof Context) {
-                    ctx = (Context) app;
-                }
-            } catch (Throwable ignored) {}
-        }
-        return com.linflame.xposedsmscode.core.prefs.PrefBridge.loadPreferences(ctx);
+        return PrefBridge.loadPreferences(mPhoneContext);
     }
 
     private void initNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mPhoneContext != null && mPluginContext != null) {
+        if (mPhoneContext != null && mPluginContext != null) {
             try {
                 String channelId = NotificationConst.CHANNEL_ID_SMSCODE_NOTIFICATION;
                 String channelName = mPluginContext.getString(R.string.channel_name_smscode_notification);
                 NotificationUtils.createNotificationChannel(mPhoneContext, channelId, channelName, NotificationManager.IMPORTANCE_HIGH);
                 log(Log.INFO, TAG, "Initialized notification channel");
             } catch (Throwable t) {
-                log(Log.ERROR, TAG, "Failed to init notification channel", t);
+                log(Log.ERROR, TAG, "Failed to init notification channel: " + t.getClass().getSimpleName());
             }
         }
     }
@@ -948,7 +718,8 @@ public class ModernHookEntry extends XposedModule {
         if (mPhoneContext != null) {
             try {
                 SharedPreferences sp = getModulePreferences();
-                if (XSPUtils.showCodeNotification(sp)) {
+                XLog.setLogLevel(XSPUtils.isVerboseLogMode(sp) ? Log.VERBOSE : BuildConfig.LOG_LEVEL);
+                if (XSPUtils.isEnabled(sp) && XSPUtils.showCodeNotification(sp)) {
                     CopyCodeReceiver.registerMe(mPhoneContext);
                     log(Log.INFO, TAG, "Registered CopyCodeReceiver");
                 } else {
@@ -956,49 +727,21 @@ public class ModernHookEntry extends XposedModule {
                     log(Log.INFO, TAG, "Unregistered CopyCodeReceiver (notification disabled)");
                 }
             } catch (Throwable t) {
-                log(Log.ERROR, TAG, "Failed to update CopyCodeReceiver", t);
+                log(Log.ERROR, TAG, "Failed to update CopyCodeReceiver: " + t.getClass().getSimpleName());
             }
         }
     }
 
-    private boolean handleSmsDeliver(Object inboundSmsHandler, Intent intent, Object smsReceiver) {
-        try {
-            if (mPhoneContext == null && inboundSmsHandler != null) {
-                Context ctx = getContextFromHandler(inboundSmsHandler);
-                if (ctx != null) {
-                    initPhoneContext(ctx);
-                }
-            }
-
-            Context pluginCtx = (mPluginContext != null) ? mPluginContext : mPhoneContext;
-            SharedPreferences sp = getModulePreferences();
-            boolean blocked = SmsPipeline.process(
-                    pluginCtx,
-                    mPhoneContext,
-                    intent,
-                    inboundSmsHandler,
-                    smsReceiver,
-                    sp,
-                    EVENT_BROADCAST_COMPLETE
-            );
-
-            if (mPhoneContext != null) {
-                sendHeartbeat(mPhoneContext, ANDROID_PHONE_PACKAGE);
-            }
-            return blocked;
-        } catch (Throwable t) {
-            // fail-open：短信处理链任何异常都放行
-            XLog.e("Error in handleSmsDeliver (message will be delivered)", t);
-        }
-        return false;
+    private boolean handleSmsDeliver(Object handler, Intent intent, Object receiver) {
+        if (mPhoneContext == null) initPhoneContext(getContextFromHandler(handler));
+        if (mPhoneContext == null) return false;
+        return SmsPipeline.process(mPluginContext, mPhoneContext, SmsEnvelope.fromIntent(intent),
+                getModulePreferences(), new SmsPipeline.Delivery(handler, receiver, EVENT_BROADCAST_COMPLETE))
+                .isBlockSms();
     }
 
     private final java.util.concurrent.atomic.AtomicBoolean mSystemServerHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
 
-    /** 连续 Hook 异常次数与 fail-open 截止时间：异常过多时只放行、不处理。 */
-    private final java.util.concurrent.atomic.AtomicInteger mHookFailures = new java.util.concurrent.atomic.AtomicInteger(0);
-    private static final long FAIL_OPEN_WINDOW_MS = 10 * 60 * 1000L;
-    private static volatile long mFailOpenUntil = 0L;
 
     private void hookSystemServer(ClassLoader classLoader) {
         if (!mSystemServerHooked.compareAndSet(false, true)) {
@@ -1008,9 +751,8 @@ public class ModernHookEntry extends XposedModule {
 
         try {
             com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHooks.start(classLoader);
-            log(Log.INFO, TAG, "System server permissions granted successfully");
         } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to hook system server permissions: " + t.getMessage());
+            log(Log.WARN, TAG, "Failed to hook system server permissions: " + t.getClass().getSimpleName());
         }
 
         try {
@@ -1025,7 +767,7 @@ public class ModernHookEntry extends XposedModule {
                                 initSystemContext(sysCtx);
                             }
                         } catch (Throwable t) {
-                            log(Log.WARN, TAG, "Error in systemReady hook: " + t.getMessage());
+                            log(Log.WARN, TAG, "Error in systemReady hook: " + t.getClass().getSimpleName());
                         }
                         return res;
                     });
@@ -1034,7 +776,7 @@ public class ModernHookEntry extends XposedModule {
                 }
             }
         } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to hook ActivityManagerService#systemReady: " + t.getMessage());
+            log(Log.WARN, TAG, "Failed to hook ActivityManagerService#systemReady: " + t.getClass().getSimpleName());
         }
 
         try {
@@ -1050,82 +792,7 @@ public class ModernHookEntry extends XposedModule {
             }
         } catch (Throwable ignored) {}
 
-        // Hook InputManagerService#injectInputEvent to bypass INJECT_EVENTS permission check
-        try {
-            Class<?> imsClass = Class.forName("com.android.server.input.InputManagerService", true, classLoader);
-            java.util.Set<Method> targetMethods = new java.util.HashSet<>();
-            for (Method m : imsClass.getDeclaredMethods()) {
-                String name = m.getName();
-                if (name.startsWith("injectInput") || name.contains("injectInputEvent")) {
-                    targetMethods.add(m);
-                }
-            }
-            for (Method m : imsClass.getMethods()) {
-                String name = m.getName();
-                if (name.startsWith("injectInput") || name.contains("injectInputEvent")) {
-                    targetMethods.add(m);
-                }
-            }
-            for (Method m : targetMethods) {
-                try {
-                    hook(m).intercept(chain -> {
-                        long token = Binder.clearCallingIdentity();
-                        try {
-                            return chain.proceed();
-                        } finally {
-                            Binder.restoreCallingIdentity(token);
-                        }
-                    });
-                } catch (Throwable ignored) {}
-            }
-            log(Log.INFO, TAG, "Hooked " + targetMethods.size() + " InputManagerService#injectInput* methods via LibXposed API");
-        } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to hook InputManagerService via Modern API: " + t.getMessage());
-        }
-
-        // Grant INJECT_EVENTS in ActivityManagerService as fallback
-        try {
-            Class<?> amsClass = Class.forName("com.android.server.am.ActivityManagerService", true, classLoader);
-            for (Method m : amsClass.getDeclaredMethods()) {
-                if ("checkPermission".equals(m.getName())) {
-                    hook(m).intercept(chain -> {
-                        List<Object> args = chain.getArgs();
-                        if (args.size() >= 2 && "android.permission.INJECT_EVENTS".equals(args.get(0))) {
-                            Object uidObj = args.get(args.size() - 1);
-                            if (uidObj instanceof Integer) {
-                                int uid = (Integer) uidObj;
-                                if ((uid % 100000) == 1001) {
-                                    return android.content.pm.PackageManager.PERMISSION_GRANTED;
-                                }
-                            }
-                        }
-                        return chain.proceed();
-                    });
-                }
-            }
-        } catch (Throwable ignored) {}
-
-        // Grant INJECT_EVENTS in PackageManagerService as fallback
-        try {
-            Class<?> pmsClass = Class.forName("com.android.server.pm.PackageManagerService", true, classLoader);
-            for (Method m : pmsClass.getDeclaredMethods()) {
-                if ("checkUidPermission".equals(m.getName())) {
-                    hook(m).intercept(chain -> {
-                        List<Object> args = chain.getArgs();
-                        if (args.size() >= 2 && "android.permission.INJECT_EVENTS".equals(args.get(0))) {
-                            Object uidObj = args.get(1);
-                            if (uidObj instanceof Integer) {
-                                int uid = (Integer) uidObj;
-                                if ((uid % 100000) == 1001) {
-                                    return android.content.pm.PackageManager.PERMISSION_GRANTED;
-                                }
-                            }
-                        }
-                        return chain.proceed();
-                    });
-                }
-            }
-        } catch (Throwable ignored) {}
+        // Never intercept input injection or replace the framework's permission decisions.
     }
 
     private final java.util.concurrent.atomic.AtomicBoolean mSystemContextInitialized = new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -1165,50 +832,19 @@ public class ModernHookEntry extends XposedModule {
             return;
         }
         try {
-            android.provider.Settings.Global.putInt(sysCtx.getContentResolver(), "xsmscode_active_api", 102);
-            android.provider.Settings.Global.putInt(sysCtx.getContentResolver(), "xsmscode_active_version", BuildConfig.MODULE_VERSION);
-            android.provider.Settings.Global.putString(sysCtx.getContentResolver(), "xsmscode_active_sig", BuildConfig.HOOK_SIGNATURE);
-            android.provider.Settings.Global.putLong(sysCtx.getContentResolver(), "xsmscode_active_time", System.currentTimeMillis());
-            log(Log.INFO, TAG, "System server wrote activation to Settings.Global successfully");
-        } catch (Throwable t) {
-            log(Log.WARN, TAG, "System server failed to write Settings.Global: " + t.getMessage());
-        }
-
-        try {
             BroadcastReceiver rx = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context ctx, Intent intent) {
-                    try {
-                        Context targetCtx = ctx != null ? ctx : sysCtx;
-                        android.provider.Settings.Global.putInt(targetCtx.getContentResolver(), "xsmscode_active_api", 102);
-                        android.provider.Settings.Global.putInt(targetCtx.getContentResolver(), "xsmscode_active_version", BuildConfig.MODULE_VERSION);
-                        android.provider.Settings.Global.putString(targetCtx.getContentResolver(), "xsmscode_active_sig", BuildConfig.HOOK_SIGNATURE);
-                        android.provider.Settings.Global.putLong(targetCtx.getContentResolver(), "xsmscode_active_time", System.currentTimeMillis());
-
-                        Intent pong = new Intent("com.linflame.xposedsmscode.ACTION_PONG_ACTIVATION");
-                        pong.putExtra("apiVersion", 102);
-                        pong.putExtra("moduleVersion", BuildConfig.MODULE_VERSION);
-                        pong.putExtra("hookSignature", BuildConfig.HOOK_SIGNATURE);
-                        pong.setPackage(SMSCODE_PACKAGE);
-                        targetCtx.sendBroadcast(pong);
-                        log(Log.INFO, TAG, "System server responded to activation ping");
-                    } catch (Throwable ignored) {}
+                    mHeartbeat.send(sysCtx, SYSTEM_SERVER_PACKAGE);
                 }
             };
             IntentFilter f = new IntentFilter("com.linflame.xposedsmscode.ACTION_PING_ACTIVATION");
             f.addAction(Intent.ACTION_USER_UNLOCKED);
-            // 开机早期 ActivityManager 还没就绪，直接注册会 NPE；放到后台线程重试
-            schedulePingRegistration(sysCtx, rx, f);
+            schedulePingRegistration(sysCtx, rx, f, 1);
+            mHeartbeat.send(sysCtx, SYSTEM_SERVER_PACKAGE);
         } catch (Throwable t) {
-            log(Log.WARN, TAG, "Failed to register ping receiver in system_server: " + t.getMessage());
+            mSystemContextInitialized.set(false);
+            log(Log.WARN, TAG, "Failed to register ping receiver in system_server: " + t.getClass().getSimpleName());
         }
-
-        try {
-            Intent pong = new Intent("com.linflame.xposedsmscode.ACTION_PONG_ACTIVATION");
-            pong.putExtra("apiVersion", 102);
-            pong.putExtra("moduleVersion", BuildConfig.MODULE_VERSION);
-            pong.setPackage(SMSCODE_PACKAGE);
-            sysCtx.sendBroadcast(pong);
-        } catch (Throwable ignored) {}
     }
 }

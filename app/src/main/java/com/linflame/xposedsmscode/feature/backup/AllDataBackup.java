@@ -98,7 +98,7 @@ public final class AllDataBackup {
                 rulesWrapper.put(BackupConst.KEY_RULES, rulesArray);
                 writeFile(rules, rulesWrapper.toString());
                 try (RuleImporter importer = new RuleImporter(rules)) {
-                    importer.doImport(context, true);
+                    importer.doImport(context);
                 }
             }
             int settingsCount = SettingsBackup.importSettings(context, Uri.fromFile(settings));
@@ -168,5 +168,4 @@ public final class AllDataBackup {
         }
     }
 }
-
 

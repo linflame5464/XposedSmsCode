@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.data.http.entity;
 import com.google.gson.annotations.SerializedName;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * GitHub release（/repos/:owner/:repo/releases/latest）的简化模型。
@@ -18,9 +19,6 @@ public class GithubRelease {
     @SerializedName("assets")
     private List<Asset> assets;
 
-    public GithubRelease() {
-    }
-
     public String getDescription() {
         return body;
     }
@@ -30,7 +28,7 @@ public class GithubRelease {
         if (assets == null) return "";
         for (Asset asset : assets) {
             if (asset == null || asset.name == null) continue;
-            if (!asset.name.toLowerCase().endsWith(".apk")) continue;
+            if (!asset.name.toLowerCase(Locale.ROOT).endsWith(".apk")) continue;
             if (asset.browserDownloadUrl != null && !asset.browserDownloadUrl.trim().isEmpty()) {
                 return asset.browserDownloadUrl.trim();
             }

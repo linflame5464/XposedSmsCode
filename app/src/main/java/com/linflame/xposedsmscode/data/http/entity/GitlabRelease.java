@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.data.http.entity;
 import com.google.gson.annotations.SerializedName;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * GitLab release（/projects/:id/releases/permalink/latest）的简化模型。
@@ -18,17 +19,6 @@ public class GitlabRelease {
     @SerializedName("assets")
     private Assets assets;
 
-    public GitlabRelease() {
-    }
-
-    public String getTagName() {
-        return tagName;
-    }
-
-    public String getName() {
-        return name;
-    }
-
     public String getDescription() {
         return description;
     }
@@ -38,7 +28,7 @@ public class GitlabRelease {
         if (assets == null || assets.links == null) return "";
         for (Link link : assets.links) {
             if (link == null || link.name == null) continue;
-            if (!link.name.toLowerCase().endsWith(".apk")) continue;
+            if (!link.name.toLowerCase(Locale.ROOT).endsWith(".apk")) continue;
             if (link.directAssetUrl != null && !link.directAssetUrl.trim().isEmpty()) {
                 return link.directAssetUrl.trim();
             }
@@ -75,14 +65,5 @@ public class GitlabRelease {
             version = name.trim();
         }
         return version;
-    }
-
-    @Override
-    public String toString() {
-        return "GitlabRelease{" +
-                "tagName='" + tagName + '\'' +
-                ", name='" + name + '\'' +
-                ", description='" + description + '\'' +
-                '}';
     }
 }

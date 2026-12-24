@@ -1,7 +1,5 @@
 package com.linflame.xposedsmscode.core.sms;
 
-import com.linflame.xposedsmscode.core.prefs.PrefBridge;
-import com.linflame.xposedsmscode.core.prefs.SPUtils;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
 
@@ -12,20 +10,16 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.text.TextUtils;
 
-import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRule;
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRuleDao;
-import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
-import com.linflame.xposedsmscode.feature.store.EntityType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import de.robv.android.xposed.XSharedPreferences;
 
 /**
  * 验证码相关Utils
@@ -48,73 +42,25 @@ public class SmsCodeUtils {
     }
 
     /**
-     * 解析文本内容中的验证码关键字，如果有则返回第一个匹配到的关键字，否则返回 空字符串
-     */
-    private static String parseKeyword(String keywordsRegex, String content) {
-        return CodeExtractor.parseKeyword(keywordsRegex, content);
-    }
-
-    private static String loadCodeKeywordsBySP(Context context) {
-        return SPUtils.getSMSCodeKeywords(context);
-    }
-
-    private static String loadCodeKeywordsByXSP() {
-        try {
-            XSharedPreferences preferences = new XSharedPreferences(BuildConfig.APPLICATION_ID, PrefConst.PREF_NAME);
-            return XSPUtils.getSMSCodeKeywords(preferences);
-        } catch (Throwable t) {
-            return PrefConst.SMSCODE_KEYWORDS_DEFAULT;
-        }
-    }
-
-    /**
      * 解析文本中的验证码并返回，如果不存在返回空字符
      */
     public static String parseSmsCodeIfExists(Context context, String content, SharedPreferences sp) {
         String result = parseByCustomRules(context, content);
         if (TextUtils.isEmpty(result)) {
-            result = parseByDefaultRule(context, content, sp);
+            result = parseByDefaultRule(content, sp);
         }
         if (TextUtils.isEmpty(result)) {
-            result = parseVerificationFallback(content);
+            result = CodeExtractor.fallback(content);
         }
         return result;
     }
 
-    /**
-     * 某些银行/海外短信没有使用默认关键字，只给出 “Your verification code: 123456”
-     * 或类似描述。仅在正文明确是验证码场景时做一次兜底提取。
-     */
-    private static String parseVerificationFallback(String content) {
-        return CodeExtractor.fallback(content);
-    }
-
-    /**
-     * 解析文本中的验证码并返回，如果不存在返回空字符
-     */
-    public static String parseSmsCodeIfExists(Context context, String content, boolean useXSP) {
-        String result = parseByCustomRules(context, content);
-        if (TextUtils.isEmpty(result)) {
-            result = parseByDefaultRule(context, content, useXSP);
-        }
-        if (TextUtils.isEmpty(result)) {
-            result = parseVerificationFallback(content);
-        }
-        return result;
-    }
-
-    private static String parseByDefaultRule(Context context, String content, SharedPreferences sp) {
-        String keywordsRegex = "";
-        if (sp != null) {
-            keywordsRegex = XSPUtils.getSMSCodeKeywords(sp);
-        }
-        if (TextUtils.isEmpty(keywordsRegex) && context != null) {
-            keywordsRegex = loadCodeKeywordsBySP(context);
-        }
+    private static String parseByDefaultRule(String content, SharedPreferences sp) {
+        String keywordsRegex = XSPUtils.getSMSCodeKeywords(sp);
         if (TextUtils.isEmpty(keywordsRegex)) {
             keywordsRegex = PrefConst.SMSCODE_KEYWORDS_DEFAULT;
         }
-        String keyword = parseKeyword(keywordsRegex, content);
+        String keyword = CodeExtractor.parseKeyword(keywordsRegex, content);
         String result = "";
         if (!TextUtils.isEmpty(keyword)) {
             if (containsChinese(content)) {
@@ -127,28 +73,9 @@ public class SmsCodeUtils {
     }
 
     /**
-     * Parse SMS code by default rule
-     *
-     * @param context context
-     * @param content message body
-     * @param useXSP  whether use XSharedPreferences or not.
-     * @return the SMS code if matches, otherwise return empty string
-     */
-    private static String parseByDefaultRule(Context context, String content, boolean useXSP) {
-        if (useXSP) {
-            return parseByDefaultRule(context, content, PrefBridge.loadPreferences(context));
-        } else {
-            return parseByDefaultRule(context, content, (SharedPreferences) null);
-        }
-    }
-
-    /**
      * 获取中文短信中包含的验证码
      */
     private static String getSmsCodeCN(String keyword, String content) {
-        // 之前的正则表达式是 [a-zA-Z0-9]{4,8}
-        // 现在的正则表达式是 [a-zA-Z0-9]+(\.[a-zA-Z0-9]+)? 匹配数字和字母之间最多一个.的字符串
-        // 之前的不能识别和剔除小数，比如 123456.231，很容易就把 123456 作为验证码。
         String codeRegex = "(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,8}(?![a-zA-Z0-9])";
         // 先去掉所有空白字符处理
         String handledContent = removeAllWhiteSpaces(content);
@@ -164,9 +91,6 @@ public class SmsCodeUtils {
      * 获取英文短信包含的验证码
      */
     private static String getSmsCodeEN(String keyword, String content) {
-        // 之前的正则表达式是 [0-9]{4,8} 匹配由数字组成的4到8长度的字符串
-        // 现在的正则表达式是 [0-9]+(\\.[0-9]+)? 匹配数字之间最多一个.的字符串
-        // 之前的不能识别和剔除小数，比如 123456.231，很容易就把 123456 作为验证码。
         String codeRegex = "(?<![0-9])[0-9]{4,8}(?![0-9])";
         String smsCode = getSmsCode(codeRegex, keyword, content);
         if (TextUtils.isEmpty(smsCode)) {
@@ -303,7 +227,7 @@ public class SmsCodeUtils {
         if (codeIdx < 0) {
             return false;
         }
-        String between = content.substring(start, codeIdx).trim().toLowerCase();
+        String between = content.substring(start, codeIdx).trim().toLowerCase(Locale.ROOT);
         return between.length() <= 6
                 && (between.matches("[\\s:：是为]*") || between.equals("is") || between.equals("is:"));
     }
@@ -317,10 +241,13 @@ public class SmsCodeUtils {
      */
     private static String parseByCustomRules(Context context, String content) {
         List<SmsCodeRule> rules = queryAllSmsCodeRules(context);
-        String lowerContent = content.toLowerCase();
+        String lowerContent = content.toLowerCase(Locale.ROOT);
         for (SmsCodeRule rule : rules) {
-            if (lowerContent.contains(rule.getCompany().toLowerCase())
-                    && lowerContent.contains(rule.getCodeKeyword().toLowerCase())) {
+            if (Thread.currentThread().isInterrupted()) return "";
+            if (rule == null || rule.getCompany() == null || rule.getCodeKeyword() == null
+                    || TextUtils.isEmpty(rule.getCodeRegex())) continue;
+            if (lowerContent.contains(rule.getCompany().toLowerCase(Locale.ROOT))
+                    && lowerContent.contains(rule.getCodeKeyword().toLowerCase(Locale.ROOT))) {
                 Pattern pattern = Pattern.compile(rule.getCodeRegex());
                 Matcher matcher = pattern.matcher(content);
                 if (matcher.find()) {
@@ -347,8 +274,8 @@ public class SmsCodeUtils {
                     regexColumn,
             };
 
-            Cursor cursor = resolver.query(smsCodeRuleUri, projection, null, null, null);
-            if (cursor != null) {
+            try (Cursor cursor = resolver.query(smsCodeRuleUri, projection, null, null, null)) {
+                if (cursor == null) throw new IllegalStateException("No rule cursor");
                 while (cursor.moveToNext()) {
                     SmsCodeRule rule = new SmsCodeRule();
                     rule.setCompany(cursor.getString(cursor.getColumnIndexOrThrow(companyColumn)));
@@ -356,16 +283,12 @@ public class SmsCodeUtils {
                     rule.setCodeRegex(cursor.getString(cursor.getColumnIndexOrThrow(regexColumn)));
                     rules.add(rule);
                 }
-                cursor.close();
                 XLog.d("Load SmsCode rules succeed by content provider");
-            } else {
-                throw new Exception("Cursor is null");
             }
-        } catch (Throwable e) {
-            rules = EntityStoreManager.loadEntitiesFromFile(
-                    EntityType.CODE_RULES, SmsCodeRule.class
-            );
-            XLog.d("Load SmsCode rules by file");
+        } catch (RuntimeException e) {
+            // Never use a partial list or a stale file after the provider denies a read.
+            rules.clear();
+            XLog.w("Custom rules unavailable (%s)", e.getClass().getSimpleName());
         }
         return rules;
     }

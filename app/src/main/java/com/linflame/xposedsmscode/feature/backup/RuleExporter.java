@@ -16,14 +16,12 @@ import java.util.List;
 /**
  * SmsCode rules exporter
  */
-public class RuleExporter implements Closeable{
+public class RuleExporter implements Closeable {
 
-    private JsonWriter mJsonWriter;
+    private final JsonWriter mJsonWriter;
 
     public RuleExporter(OutputStream out) {
-        OutputStreamWriter osw;
-        osw = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-        mJsonWriter = new JsonWriter(osw);
+        mJsonWriter = new JsonWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8));
         mJsonWriter.setIndent("\t"); // pretty print
     }
 
@@ -32,24 +30,14 @@ public class RuleExporter implements Closeable{
     }
 
     public void doExport(List<SmsCodeRule> ruleList) throws IOException {
-        begin();
-        exportRuleList(ruleList);
-        end();
-    }
-
-    private void begin() throws IOException {
         mJsonWriter.beginObject();
-        mJsonWriter.name(BackupConst.KEY_VERSION)
-                .value(BackupConst.BACKUP_VERSION);
-    }
-
-    private void exportRuleList(List<SmsCodeRule> ruleList) throws IOException {
-        mJsonWriter.name(BackupConst.KEY_RULES)
-                .beginArray();
-        for(SmsCodeRule rule : ruleList) {
+        mJsonWriter.name(BackupConst.KEY_VERSION).value(BackupConst.BACKUP_VERSION);
+        mJsonWriter.name(BackupConst.KEY_RULES).beginArray();
+        for (SmsCodeRule rule : ruleList) {
             exportRule(rule);
         }
         mJsonWriter.endArray();
+        mJsonWriter.endObject();
     }
 
     private void exportRule(SmsCodeRule rule) throws IOException {
@@ -60,19 +48,8 @@ public class RuleExporter implements Closeable{
         mJsonWriter.endObject();
     }
 
-    private void end() throws IOException {
-        mJsonWriter.endObject();
-    }
-
     @Override
-    public void close() {
-        if (mJsonWriter != null) {
-            try {
-                mJsonWriter.close();
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
+    public void close() throws IOException {
+        mJsonWriter.close();
     }
 }
-

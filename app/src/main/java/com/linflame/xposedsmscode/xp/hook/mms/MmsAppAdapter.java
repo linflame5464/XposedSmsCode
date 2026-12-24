@@ -12,12 +12,14 @@ public interface MmsAppAdapter {
     /** 当前设备上的 com.android.mms 是否属于这个适配器 */
     boolean matches();
 
-    /** 通知对应的原始消息正文（读不到返回 null，调用方回退到通知文本） */
-    String readOriginalBody(Context context, Notification notification, String tag);
+    /** Bind any later mutation to the row already inspected. Never act on a newer row. */
+    record Original(long id, String body) {}
+
+    Original readOriginal(Context context, Notification notification, String tag);
 
     /** 标记已读；返回 true 表示这条通知应当被压掉 */
-    boolean markRead(Context context, Notification notification, String tag);
+    boolean markRead(Context context, Original original, String tag);
 
     /** 删除这条服务号消息（普通短信不经过这里）；返回 true 表示已删除 */
-    boolean deleteMessage(Context context, Notification notification, String tag);
+    boolean deleteMessage(Context context, Original original, String tag);
 }

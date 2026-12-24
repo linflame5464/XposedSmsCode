@@ -1,8 +1,10 @@
 package com.linflame.xposedsmscode.data.db;
 
 import android.content.ContentProvider;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.UriMatcher;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -12,9 +14,13 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.Process;
+import android.util.Log;
 
 import com.linflame.xposedsmscode.BuildConfig;
+import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
+import com.linflame.xposedsmscode.core.prefs.XSPUtils;
+import com.linflame.xposedsmscode.core.system.ModuleActivation;
 import com.linflame.xposedsmscode.data.db.entity.AppInfoDao;
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRuleDao;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsgDao;
@@ -49,6 +55,12 @@ public class DBProvider extends ContentProvider {
     private static final String TABLE_SMS_MSG = SmsMsgDao.TABLENAME;
     private static final String TABLE_SMS_CODE_RULE = SmsCodeRuleDao.TABLENAME;
     private static final String TABLE_APP_INFO = AppInfoDao.TABLENAME;
+    private static final java.util.Set<String> RECORD_COLUMNS = java.util.Set.of(
+            SmsMsgDao.Properties.Sender.columnName, SmsMsgDao.Properties.Body.columnName,
+            SmsMsgDao.Properties.Date.columnName, SmsMsgDao.Properties.Company.columnName,
+            SmsMsgDao.Properties.SmsCode.columnName, SmsMsgDao.Properties.SimSlot.columnName,
+            SmsMsgDao.Properties.SubId.columnName, SmsMsgDao.Properties.SimNumber.columnName,
+            SmsMsgDao.Properties.Favorite.columnName, SmsMsgDao.Properties.IconPackage.columnName);
 
     private static final UriMatcher sUriMatcher;
 
@@ -70,14 +82,14 @@ public class DBProvider extends ContentProvider {
     // Hook 以宿主进程的 UID 调用。只信任本用户的系统电话和短信应用，不能信任 extras 中的包名。
     private enum Access { LOCAL, PHONE, PREFERENCES }
 
-    private void enforceCaller(Access access) {
+    private Access enforceCaller(Access access) {
         int uid = Binder.getCallingUid();
-        if (uid == Process.myUid()) return;
+        if (uid == Process.myUid()) return Access.LOCAL;
         if (access != Access.LOCAL) {
             long token = Binder.clearCallingIdentity();
             try {
-                if (isSystemHost(uid, "com.android.phone")) return;
-                if (access == Access.PREFERENCES && isSystemHost(uid, "com.android.mms")) return;
+                if (isSystemHost(uid, "com.android.phone")) return Access.PHONE;
+                if (access == Access.PREFERENCES && isSystemHost(uid, "com.android.mms")) return Access.PREFERENCES;
             } finally {
                 Binder.restoreCallingIdentity(token);
             }
@@ -111,31 +123,57 @@ public class DBProvider extends ContentProvider {
     @Nullable
     @Override
     public Uri insert(@NonNull Uri uri, @Nullable ContentValues values) {
-        enforceCaller(Access.PHONE);
-        recordActivation();
-        int uriType = sUriMatcher.match(uri);
+        Access caller = enforceCaller(Access.PHONE);
+        if (sUriMatcher.match(uri) != SMS_MSG_DIR) {
+            throw new IllegalArgumentException("Unsupported record URI");
+        }
+        if (caller == Access.PHONE) {
+            SharedPreferences prefs = mContext.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE);
+            // Recheck at the destination even if a preference update missed the remote process.
+            if (!XSPUtils.isEnabled(prefs) || !XSPUtils.recordSmsCodeEnabled(prefs)
+                    || values == null || !RECORD_COLUMNS.containsAll(values.keySet())) {
+                throw new SecurityException("Record write not allowed");
+            }
+        }
+        // SQLiteDatabase.insert logs the entire ContentValues when it catches an error.
+        // Propagate access denials; report other write failures without exposing the record.
         long id;
-        String path;
-        switch (uriType) {
-            case SMS_MSG_DIR:
-                id = mDatabase.insert(TABLE_SMS_MSG, null, values);
-                path = PATH_SMS_MSG + "/" + id;
-                break;
-            default:
-                throw new IllegalArgumentException("Unsupported URI: " + uri);
+        try {
+            id = mDatabase.insertOrThrow(TABLE_SMS_MSG, null, values);
+        } catch (android.database.sqlite.SQLiteAccessPermException denied) {
+            throw denied;
+        } catch (android.database.sqlite.SQLiteException failed) {
+            Log.w(BuildConfig.LOG_TAG, "Record insert failed");
+            return null;
         }
-        if (mContext != null) {
-            mContext.getContentResolver().notifyChange(uri, null);
+        if (id <= 0) return null;
+        Uri inserted = ContentUris.withAppendedId(SMS_MSG_CONTENT_URI, id);
+        try {
+            mContext.getContentResolver().notifyChange(SMS_MSG_CONTENT_URI, null);
+        } catch (RuntimeException e) {
+            // SQLite 已提交。通知失败不能让调用方误以为写入失败而保存第二份记录。
+            Log.w(BuildConfig.LOG_TAG, "Record inserted, but observer notification failed");
         }
-        return Uri.parse(path);
+        return inserted;
     }
 
     @Nullable
     @Override
     public Cursor query(@NonNull Uri uri, @Nullable String[] projection, @Nullable String selection, @Nullable String[] selectionArgs, @Nullable String sortOrder) {
         int uriType = sUriMatcher.match(uri);
-        enforceCaller(uriType == SMS_CODE_RULE_DIR || uriType == APP_INFO_DIR ? Access.PHONE : Access.LOCAL);
-        recordActivation();
+        Access caller = enforceCaller(uriType == SMS_CODE_RULE_DIR || uriType == APP_INFO_DIR ? Access.PHONE : Access.LOCAL);
+        if (caller == Access.PHONE) {
+            // Do not pass remote SQL fragments or projections to the database. The two remote
+            // operations have fixed shapes and can never return the message history.
+            return switch (uriType) {
+                case SMS_CODE_RULE_DIR -> mDatabase.query(TABLE_SMS_CODE_RULE, new String[]{
+                        SmsCodeRuleDao.Properties.Company.columnName, SmsCodeRuleDao.Properties.CodeKeyword.columnName,
+                        SmsCodeRuleDao.Properties.CodeRegex.columnName}, null, null, null, null, null);
+                case APP_INFO_DIR -> mDatabase.query(TABLE_APP_INFO, new String[]{AppInfoDao.Properties.PackageName.columnName},
+                        AppInfoDao.Properties.Blocked.columnName + " = ?", new String[]{"1"}, null, null, null);
+                default -> throw new SecurityException("Unsupported remote query");
+            };
+        }
         String tableName;
         switch (uriType) {
             case SMS_CODE_RULE_DIR:
@@ -177,31 +215,10 @@ public class DBProvider extends ContentProvider {
         return 0;
     }
 
-    private void recordActivation() {
-        recordActivation(102, BuildConfig.MODULE_VERSION, "ipc");
-    }
-
-    private void recordActivation(int apiVersion, int moduleVersion, String fromPkg) {
-        Context ctx = getContext() != null ? getContext() : mContext;
-        if (ctx != null) {
-            try {
-                android.content.SharedPreferences sp =
-                        ctx.getSharedPreferences("module_status", Context.MODE_PRIVATE);
-                sp.edit()
-                        .putBoolean("is_activated", true)
-                        .putInt("api_version", apiVersion)
-                        .putInt("module_version", moduleVersion)
-                        .putString("from_package", fromPkg)
-                        .putLong("last_heartbeat", System.currentTimeMillis())
-                        .apply();
-            } catch (Throwable ignored) {}
-        }
-    }
-
     @Nullable
     @Override
     public Bundle call(@NonNull String method, @Nullable String arg, @Nullable Bundle extras) {
-        enforceCaller(switch (method) {
+        Access caller = enforceCaller(switch (method) {
             case "get_preferences" -> Access.PREFERENCES;
             case "heartbeat", "notify_code" -> Access.PHONE;
             default -> Access.LOCAL;
@@ -209,33 +226,12 @@ public class DBProvider extends ContentProvider {
         if ("get_preferences".equals(method)) {
             Context ctx = getContext();
             if (ctx != null) {
-                recordActivation();
-                android.content.SharedPreferences pref =
-                        ctx.getSharedPreferences(com.linflame.xposedsmscode.core.constant.PrefConst.PREF_NAME, Context.MODE_PRIVATE);
-                return PrefSyncUtils.toBundle(pref);
+                SharedPreferences pref = ctx.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE);
+                return PrefSyncUtils.toBundle(pref, caller != Access.PREFERENCES);
             }
         } else if ("heartbeat".equals(method) && extras != null) {
-            int apiVersion = extras.getInt("apiVersion", 102);
-            int moduleVersion = extras.getInt("moduleVersion", BuildConfig.MODULE_VERSION);
-            String hookSignature = extras.getString("hookSignature", "");
-            String fromPkg = extras.getString("fromPackage", "");
-            long ts = extras.getLong("timestamp", System.currentTimeMillis());
-
-            Context ctx = getContext();
-            if (ctx != null) {
-                android.content.SharedPreferences sp =
-                        ctx.getSharedPreferences("module_status", Context.MODE_PRIVATE);
-                sp.edit()
-                        .putBoolean("is_activated", true)
-                        .putInt("api_version", apiVersion)
-                        .putInt("module_version", moduleVersion)
-                        .putString("hook_signature", hookSignature)
-                        .putString("from_package", fromPkg)
-                        .putLong("last_heartbeat", ts)
-                        .apply();
-            }
             Bundle res = new Bundle();
-            res.putBoolean("success", true);
+            res.putBoolean("success", ModuleActivation.recordPhoneHeartbeat(mContext, extras));
             return res;
         } else if ("notify_code".equals(method) && extras != null) {
             // 电话进程委托模块 App 发出验证码通知（需 POST_NOTIFICATIONS 权限）
@@ -245,7 +241,7 @@ public class DBProvider extends ContentProvider {
                 String title = extras.getString("title", "");
                 String content = extras.getString("content", "");
                 String code = extras.getString("code", "");
-                int notificationId = extras.getInt("id", code.hashCode());
+                int notificationId = extras.getInt("id", 0);
                 long autoCancelMs = extras.getLong("retention", 0L);
                 success = com.linflame.xposedsmscode.core.util.NotificationUtils
                         .notifyCode(ctx, title, content, code, notificationId, autoCancelMs);

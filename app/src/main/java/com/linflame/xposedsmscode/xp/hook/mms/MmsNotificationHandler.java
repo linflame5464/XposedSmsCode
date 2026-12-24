@@ -37,7 +37,8 @@ public final class MmsNotificationHandler {
      * @return true 表示不调用原 notify（压掉这条通知）
      */
     public boolean handle(Notification notification, String tag) {
-        if (notification == null || notification.extras == null) {
+        if (notification == null || notification.extras == null
+                || (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
             return false;
         }
         Bundle extras = notification.extras;
@@ -82,61 +83,44 @@ public final class MmsNotificationHandler {
             return false;
         }
 
+        SharedPreferences sp = MmsPrefs.load(context, log);
+        if (sp == null || !XSPUtils.isEnabled(sp)) return false;
+
         // 通知正文可能是系统提取后的文本，原始正文（带【公司名】）在厂商自己的库里；
         // 读出来做判重和归类都更准
         MmsAppAdapter adapter = findAdapter();
-        String dbBody = adapter == null ? null : adapter.readOriginalBody(context, notification, tag);
+        if (adapter == null) return false;
+        MmsAppAdapter.Original original = adapter.readOriginal(context, notification, tag);
+        String dbBody = original == null ? null : original.body();
+        // A conversation's latest row may already belong to a newer notification.
+        if (dbBody != null && !MmsPolicy.corresponds(text, dbBody)) return false;
         String effectiveMessageText = TextUtils.isEmpty(dbBody) ? messageText : dbBody;
         String effectiveBody = TextUtils.isEmpty(dbBody) ? fullBody : dbBody;
         if (!MmsUtils.containsDigitRun(effectiveBody, 4)) {
             return false;
         }
 
-        // 先判断是否真的是验证码消息，非验证码不转发、也不读偏好，省一次 DB 查询
+        // 非验证码不转发。
         if (!MmsUtils.looksLikeCodeMessage(effectiveMessageText)) {
             return false;
         }
 
         // 普通短信由电话进程的 SMS 通道处理，这里不再转发（避免重复处理）；
         // 但「标记已读」仍要处理——短信通知是短信 App 自己发的
-        boolean knownSms = MmsUtils.isKnownSmsBody(context, effectiveMessageText);
-        if (!knownSms) {
-            forwardToPhone(context, title, conversationTitle, effectiveBody, notification.when,
-                    notification.extras);
-        }
-
-        SharedPreferences sp = MmsPrefs.load(context, log);
-        if (sp == null || adapter == null) {
-            return false;
-        }
-
-        boolean markRead = XSPUtils.markAsReadEnabled(sp);
-        boolean delete = XSPUtils.deleteSmsEnabled(sp);
-        boolean block = XSPUtils.blockSmsEnabled(sp);
-        boolean suppressed = false;
-
-        if (markRead && adapter.markRead(context, notification, tag)) {
-            suppressed = true;
-        }
-
-        // 服务号消息不在系统短信库里，由适配器从对方 App 的库中删除；
-        // 普通短信的删除交给电话进程的 OperateSmsAction（先已读、后删除）
-        if ((delete || block) && !knownSms) {
-            if (adapter.deleteMessage(context, notification, tag)) {
-                log.log(Log.INFO, "Deleted mms service message, notification suppressed");
-                suppressed = true;
-            }
-        }
-
-        if (block) {
-            // 拦截开启：普通短信根本到不了短信 App；服务号消息已尽量删除，通知一律压掉
-            log.log(Log.INFO, "Suppressed mms code notification (SMS blocking enabled)");
-            suppressed = true;
-        }
-        return suppressed;
+        MmsPolicy.Origin origin = MmsUtils.smsOrigin(context, effectiveMessageText);
+        if (origin == MmsPolicy.Origin.UNKNOWN) return false;
+        if (origin == MmsPolicy.Origin.OTHER && !forwardToPhone(context, title, conversationTitle,
+                effectiveBody, notification.when, notification.extras)) return false;
+        if (original == null || original.id() <= 0) return false;
+        MmsPolicy.Decision decision = MmsPolicy.decide(origin, text, dbBody, notification.when,
+                System.currentTimeMillis(), XSPUtils.blockSmsEnabled(sp),
+                XSPUtils.markAsReadEnabled(sp), XSPUtils.deleteSmsEnabled(sp));
+        boolean read = decision.read() && adapter.markRead(context, original, tag);
+        boolean deleted = decision.delete() && adapter.deleteMessage(context, original, tag);
+        return read || deleted;
     }
 
-    private void forwardToPhone(Context context, String title, String conversationTitle,
+    private boolean forwardToPhone(Context context, String title, String conversationTitle,
                                 String body, long when, Bundle extras) {
         String sender = !TextUtils.isEmpty(title) ? title : conversationTitle;
         if (TextUtils.isEmpty(sender)) {
@@ -146,11 +130,8 @@ public final class MmsNotificationHandler {
             Intent intent = new Intent(MmsConst.ACTION_CODE).setPackage(MmsConst.PHONE_PACKAGE);
             intent.putExtra("sender", sender);
             intent.putExtra("body", body);
-            MmsUtils.SubInfo subInfo = MmsUtils.resolveSubInfo(extras);
-            int subId = subInfo.subId;
+            int subId = MmsUtils.resolveSubId(extras);
             int simSlot = MmsUtils.slotOf(subId);
-            log.log(Log.INFO, "mms subId=" + subId + " slot=" + simSlot
-                    + " source=" + subInfo.source);
             if (subId >= 0) {
                 intent.putExtra("subId", subId);
             }
@@ -158,10 +139,16 @@ public final class MmsNotificationHandler {
                 intent.putExtra("simSlot", simSlot);
             }
             intent.putExtra("time", when > 0 ? when : System.currentTimeMillis());
-            context.sendBroadcast(intent);
-            log.log(Log.INFO, "Forwarded mms notification code candidate: sender=" + sender);
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                context.sendBroadcast(intent, android.Manifest.permission.MODIFY_PHONE_STATE,
+                        android.app.BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
+            } else {
+                context.sendBroadcast(intent, android.Manifest.permission.MODIFY_PHONE_STATE);
+            }
+            return true;
         } catch (Throwable t) {
-            log.log(Log.WARN, "Failed to forward mms notification: " + t.getMessage());
+            log.log(Log.WARN, "Failed to forward mms notification");
+            return false;
         }
     }
 

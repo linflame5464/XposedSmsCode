@@ -21,7 +21,7 @@ import java.util.Iterator;
  */
 public final class SimCardConfigStore {
 
-    private static final String KEY_CONFIGS = "pref_sim_card_configs";
+    public static final String KEY_CONFIGS = "pref_sim_card_configs";
 
     private SimCardConfigStore() {
     }

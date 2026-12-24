@@ -3,7 +3,6 @@ package com.linflame.xposedsmscode.ui.compose
 import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
@@ -19,8 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import com.linflame.xposedsmscode.core.constant.PrefConst
@@ -104,15 +101,8 @@ abstract class StyledActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         initializeViewTreeOwners()
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode =
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                    } else {
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                    }
-            }
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -174,7 +164,7 @@ abstract class StyledActivity : AppCompatActivity() {
                         val pageBackdrop = rememberBlurBackdrop(enableBlur)
                         // Capture the page, never the root Scaffold's own dialog overlay.
                         Scaffold(
-                            modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+                            modifier = Modifier.fillMaxSize(),
                             contentWindowInsets = WindowInsets(0, 0, 0, 0),
                             containerColor = MaterialTheme.colorScheme.background
                         ) {
@@ -193,7 +183,7 @@ abstract class StyledActivity : AppCompatActivity() {
                         }
                     } else {
                         Surface(
-                            Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+                            Modifier.fillMaxSize(),
                             color = MaterialTheme.colorScheme.surfaceContainer
                         ) { Content() }
                     }

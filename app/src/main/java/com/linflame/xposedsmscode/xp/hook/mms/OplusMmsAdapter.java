@@ -17,9 +17,12 @@ import java.util.Locale;
  */
 public final class OplusMmsAdapter implements MmsAppAdapter {
 
-    private static final String TAG = "XSmsCode-Mms";
-
     private final LogSink log;
+
+    private static final String LATEST = "SELECT COALESCE(e.content, p.text), m._id, m.received_timestamp FROM messages m "
+            + "LEFT JOIN custom_messages_ext e ON e.messages_id=m._id "
+            + "LEFT JOIN parts p ON p.message_id=m._id "
+            + "WHERE m.conversation_id=? ORDER BY m._id DESC LIMIT 1";
 
     public OplusMmsAdapter(LogSink log) {
         this.log = log;
@@ -41,7 +44,7 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
     }
 
     @Override
-    public String readOriginalBody(Context context, Notification notification, String tag) {
+    public Original readOriginal(Context context, Notification notification, String tag) {
         int conversationId = MmsUtils.parseConversationId(tag);
         if (conversationId <= 0) {
             return null;
@@ -55,18 +58,16 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
         try {
             db = SQLiteDatabase.openDatabase(
                     dbFile.getPath(), null, SQLiteDatabase.OPEN_READONLY);
-            cursor = db.rawQuery(
-                    "SELECT COALESCE(e.content, p.text) FROM messages m "
-                            + "LEFT JOIN custom_messages_ext e ON e.messages_id=m._id "
-                            + "LEFT JOIN parts p ON p.message_id=m._id "
-                            + "WHERE m.conversation_id=? ORDER BY m._id DESC LIMIT 1",
-                    new String[]{String.valueOf(conversationId)});
+            cursor = db.rawQuery(LATEST, new String[]{String.valueOf(conversationId)});
             if (cursor.moveToFirst()) {
                 String body = cursor.getString(0);
-                return TextUtils.isEmpty(body) ? null : body;
+                long received = cursor.getLong(2);
+                if (notification == null || received <= 0 || notification.when <= 0
+                        || Math.abs(notification.when - received) > 10_000L) return null;
+                return TextUtils.isEmpty(body) ? null : new Original(cursor.getLong(1), body);
             }
         } catch (Throwable t) {
-            log.log(Log.WARN, "Failed to read OPPO message body: " + t.getMessage());
+            log.log(Log.WARN, "Failed to read OPPO message body");
         } finally {
             if (cursor != null) {
                 cursor.close();
@@ -81,8 +82,15 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
         return null;
     }
 
+    private static boolean stillCurrent(SQLiteDatabase db, int conversationId, Original original) {
+        try (Cursor cursor = db.rawQuery(LATEST, new String[]{Integer.toString(conversationId)})) {
+            return cursor.moveToFirst() && cursor.getLong(1) == original.id()
+                    && original.body().equals(cursor.getString(0));
+        }
+    }
+
     @Override
-    public boolean markRead(Context context, Notification notification, String tag) {
+    public boolean markRead(Context context, Original original, String tag) {
         int conversationId = MmsUtils.parseConversationId(tag);
         if (conversationId <= 0) {
             return false;
@@ -97,19 +105,20 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
                     dbFile.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
             db.beginTransactionNonExclusive();
             try {
-                db.execSQL("UPDATE messages SET read=1, seen=1 WHERE conversation_id=?",
-                        new Object[]{conversationId});
-                db.execSQL("UPDATE conversations SET last_read_timestamp=? WHERE _id=?",
-                        new Object[]{System.currentTimeMillis(), conversationId});
+                if (!stillCurrent(db, conversationId, original)) return false;
+                android.content.ContentValues flags = new android.content.ContentValues();
+                flags.put("read", 1);
+                flags.put("seen", 1);
+                if (db.update("messages", flags, "conversation_id=? AND _id=?",
+                        new String[]{String.valueOf(conversationId), String.valueOf(original.id())}) != 1) return false;
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
             }
-            log.log(Log.INFO, "Marked mms conversation " + conversationId
-                    + " as read, notification suppressed");
+            log.log(Log.INFO, "Marked current message as read");
             return true;
         } catch (Throwable t) {
-            log.log(Log.WARN, "Failed to mark conversation read: " + t.getMessage());
+            log.log(Log.WARN, "Failed to mark current message as read");
             return false;
         } finally {
             if (db != null) {
@@ -122,7 +131,7 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
     }
 
     @Override
-    public boolean deleteMessage(Context context, Notification notification, String tag) {
+    public boolean deleteMessage(Context context, Original original, String tag) {
         int conversationId = MmsUtils.parseConversationId(tag);
         if (conversationId <= 0) {
             return false;
@@ -136,23 +145,8 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
             db = SQLiteDatabase.openDatabase(dbFile.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
             db.beginTransactionNonExclusive();
             try {
-                long messageId = -1L;
-                Cursor cursor = null;
-                try {
-                    cursor = db.rawQuery(
-                            "SELECT _id FROM messages WHERE conversation_id=? ORDER BY _id DESC LIMIT 1",
-                            new String[]{String.valueOf(conversationId)});
-                    if (cursor.moveToFirst()) {
-                        messageId = cursor.getLong(0);
-                    }
-                } finally {
-                    if (cursor != null) {
-                        cursor.close();
-                    }
-                }
-                if (messageId <= 0) {
-                    return false;
-                }
+                long messageId = original.id();
+                if (messageId <= 0 || !stillCurrent(db, conversationId, original)) return false;
 
                 db.execSQL("DELETE FROM custom_messages_ext WHERE messages_id=?",
                         new Object[]{messageId});
@@ -162,22 +156,11 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
                 long previousId = -1L;
                 String previousText = null;
                 long previousTimestamp = 0L;
-                cursor = null;
-                try {
-                    cursor = db.rawQuery(
-                            "SELECT m._id, COALESCE(e.content, p.text), m.received_timestamp FROM messages m "
-                                    + "LEFT JOIN custom_messages_ext e ON e.messages_id=m._id "
-                                    + "LEFT JOIN parts p ON p.message_id=m._id "
-                                    + "WHERE m.conversation_id=? ORDER BY m._id DESC LIMIT 1",
-                            new String[]{String.valueOf(conversationId)});
+                try (Cursor cursor = db.rawQuery(LATEST, new String[]{String.valueOf(conversationId)})) {
                     if (cursor.moveToFirst()) {
-                        previousId = cursor.getLong(0);
-                        previousText = cursor.getString(1);
+                        previousId = cursor.getLong(1);
+                        previousText = cursor.getString(0);
                         previousTimestamp = cursor.getLong(2);
-                    }
-                } finally {
-                    if (cursor != null) {
-                        cursor.close();
                     }
                 }
 
@@ -186,19 +169,18 @@ public final class OplusMmsAdapter implements MmsAppAdapter {
                                     + "sort_timestamp=? WHERE _id=?",
                             new Object[]{previousId, previousText, previousTimestamp, conversationId});
                 } else {
-                    // 会话已空：连参与者一起清掉，避免列表里留下空会话
-                    db.execSQL("DELETE FROM conversation_participants WHERE conversation_id=?",
-                            new Object[]{conversationId});
-                    db.execSQL("DELETE FROM conversations WHERE _id=?", new Object[]{conversationId});
+                    // The user only asked to delete one message, not participants or conversation settings.
+                    db.execSQL("UPDATE conversations SET latest_message_id=NULL, snippet_text=NULL "
+                            + "WHERE _id=? AND latest_message_id=?", new Object[]{conversationId, messageId});
                 }
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
             }
-            log.log(Log.INFO, "Deleted mms service message in conversation " + conversationId);
+            log.log(Log.INFO, "Deleted current service message");
             return true;
         } catch (Throwable t) {
-            log.log(Log.WARN, "Failed to delete mms service message: " + t.getMessage());
+            log.log(Log.WARN, "Failed to delete mms service message");
             return false;
         } finally {
             if (db != null) {

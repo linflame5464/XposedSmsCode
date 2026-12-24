@@ -6,29 +6,28 @@ import android.provider.Telephony;
 /**
  * 统一封装一条待处理的短信来源。
  *
- * <p>目前有两条通道：{@code SMS_DELIVER} Intent（正常短信）和厂商云短信直接写 Provider
- * （由 {@code ContentProvider$Transport#insert} 兜底）。后续统一走这里，避免在 hook
- * 里到处判断来源。</p>
+ * 保留来源用于限制副作用。服务号候选不能触发系统收件箱操作。
  */
 public final class SmsEnvelope {
 
     public enum Source {
         INTENT,
         PARTS,
+        MMS,
     }
 
     private final Source source;
-    private final String action;
+    private final Intent intent;
     private final String sender;
     private final String body;
     private final long timestamp;
     private final Integer subId;
     private final Integer simSlot;
 
-    private SmsEnvelope(Source source, String action, String sender, String body,
+    private SmsEnvelope(Source source, Intent intent, String sender, String body,
                         long timestamp, Integer subId, Integer simSlot) {
         this.source = source;
-        this.action = action;
+        this.intent = intent;
         this.sender = sender;
         this.body = body;
         this.timestamp = timestamp;
@@ -39,7 +38,7 @@ public final class SmsEnvelope {
     public static SmsEnvelope fromIntent(Intent intent) {
         return new SmsEnvelope(
                 Source.INTENT,
-                intent != null ? intent.getAction() : null,
+                intent != null ? new Intent(intent) : null,
                 null,
                 null,
                 0L,
@@ -53,17 +52,22 @@ public final class SmsEnvelope {
         return new SmsEnvelope(Source.PARTS, null, sender, body, timestamp, subId, simSlot);
     }
 
+    public static SmsEnvelope fromMms(String sender, String body, long timestamp,
+                                      Integer subId, Integer simSlot) {
+        return new SmsEnvelope(Source.MMS, null, sender, body, timestamp, subId, simSlot);
+    }
+
     public boolean isDeliverAction() {
-        return source == Source.INTENT
-                && Telephony.Sms.Intents.SMS_DELIVER_ACTION.equals(action);
+        return source == Source.INTENT && intent != null
+                && Telephony.Sms.Intents.SMS_DELIVER_ACTION.equals(intent.getAction());
     }
 
     public Source getSource() {
         return source;
     }
 
-    public String getAction() {
-        return action;
+    Intent getIntent() {
+        return intent;
     }
 
     public String getSender() {

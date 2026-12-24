@@ -51,7 +51,7 @@ public final class MmsUtils {
     }
 
     /** 通知里的正文是否能在系统短信库里找到（说明是普通短信，交给 SMS 通道） */
-    public static boolean isKnownSmsBody(Context context, String body) {
+    static MmsPolicy.Origin smsOrigin(Context context, String body) {
         String probe = body;
         // 通知可能从正文开头或结尾截断（小米以"…"开头），头尾省略号都要去掉
         while (probe.startsWith("…") || probe.startsWith("...")) {
@@ -61,36 +61,18 @@ public final class MmsUtils {
             probe = probe.substring(0, probe.length() - (probe.endsWith("...") ? 3 : 1));
         }
         probe = probe.trim();
-        if (probe.length() < 6) {
-            return false;
+        if (probe.length() < 6) return MmsPolicy.Origin.UNKNOWN;
+        // Ask only for existence, not the text of unrelated messages. A failed query proves nothing.
+        long cutoff = System.currentTimeMillis() - 5 * 60 * 1000L;
+        try (Cursor cursor = context.getContentResolver().query(Telephony.Sms.CONTENT_URI,
+                new String[]{Telephony.Sms._ID}, "type=1 AND date>? AND length(body)>0 "
+                        + "AND (instr(body,?)>0 OR instr(?,body)>0)",
+                new String[]{String.valueOf(cutoff), probe, probe}, null)) {
+            if (cursor == null) return MmsPolicy.Origin.UNKNOWN;
+            return cursor.moveToFirst() ? MmsPolicy.Origin.SMS : MmsPolicy.Origin.OTHER;
+        } catch (RuntimeException unavailable) {
+            return MmsPolicy.Origin.UNKNOWN;
         }
-        Cursor cursor = null;
-        try {
-            long cutoff = System.currentTimeMillis() - 5 * 60 * 1000L;
-            cursor = context.getContentResolver().query(
-                    Telephony.Sms.CONTENT_URI,
-                    new String[]{Telephony.Sms.BODY},
-                    Telephony.Sms.DATE + " > ?",
-                    new String[]{String.valueOf(cutoff)},
-                    Telephony.Sms.DATE + " DESC LIMIT 10");
-            if (cursor != null) {
-                while (cursor.moveToNext()) {
-                    String dbBody = cursor.getString(0);
-                    if (TextUtils.isEmpty(dbBody)) {
-                        continue;
-                    }
-                    if (dbBody.contains(probe) || probe.contains(dbBody)) {
-                        return true;
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
-        }
-        return false;
     }
 
     /** 从 OPPO 的通知 tag 里解析会话 id（形如 com.android.mms:sms::328） */
@@ -119,18 +101,8 @@ public final class MmsUtils {
         }
     }
 
-    /** subId 及其来源，便于确认是通知里带的还是兜底默认卡 */
-    public static final class SubInfo {
-        public final int subId;
-        public final String source;
-
-        SubInfo(int subId, String source) {
-            this.subId = subId;
-            this.source = source;
-        }
-    }
-
-    public static SubInfo resolveSubInfo(android.os.Bundle extras) {
+    /** The default sending subscription is not evidence of which card received a message. */
+    public static int resolveSubId(android.os.Bundle extras) {
         if (extras != null) {
             String[] keys = {"sub_id", "subscription", "android.subId", "subId",
                     "subscription_id", "android.telephony.extra.SUBSCRIPTION_INDEX"};
@@ -139,19 +111,14 @@ public final class MmsUtils {
                     try {
                         int value = extras.getInt(key, -1);
                         if (value >= 0) {
-                            return new SubInfo(value, "extras:" + key);
+                            return value;
                         }
                     } catch (Throwable ignored) {
                     }
                 }
             }
         }
-        try {
-            int value = android.telephony.SubscriptionManager.getDefaultSmsSubscriptionId();
-            return new SubInfo(value, "default-sms");
-        } catch (Throwable ignored) {
-            return new SubInfo(-1, "none");
-        }
+        return -1;
     }
 
 

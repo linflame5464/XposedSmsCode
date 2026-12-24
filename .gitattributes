@@ -3,6 +3,8 @@
 # 脚本必须保持 LF：CRLF 会让模块在设备上执行失败
 *.sh        text eol=lf
 *.prop      text eol=lf
+magisk-module/META-INF/com/google/android/update-binary  text eol=lf
+magisk-module/META-INF/com/google/android/updater-script text eol=lf
 gradlew     text eol=lf
 gradlew.bat text eol=crlf
 *.ps1       text eol=crlf

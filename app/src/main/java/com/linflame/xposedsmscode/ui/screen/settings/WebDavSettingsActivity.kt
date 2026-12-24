@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -274,15 +273,7 @@ fun WebDavSettingsScreen(onBack: () -> Unit) {
                 )
             }
         },
-        header = if (busy) {
-            {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-        } else null,
+        isBusy = busy,
         groups = listOf(
             SettingsGroup(
                 entries = listOf(
@@ -628,5 +619,4 @@ private fun formatTime(millis: Long): String {
     return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
         .format(java.util.Date(millis))
 }
-
 

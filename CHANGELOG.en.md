@@ -2,6 +2,29 @@
 
 [中文](CHANGELOG.md)
 
+## 4.8
+
+### Message handling
+
+- Reduced duplicate notifications, clipboard updates and records when the same message arrives through multiple channels. Identical codes on different SIMs are handled separately when the SIMs can be identified
+- If the current SMS cannot be identified for blocking, the system delivers it normally. The module no longer searches the inbox afterward to modify it
+- Marking as read and automatic deletion require a unique match. A partial service message preview is no longer enough to act on the most recent message
+- Auto-input is skipped when the screen is locked, permissions are missing or the input blocklist cannot be read
+- Fixed code notifications replacing one another, taps copying the wrong code and incorrect timeouts for notifications sent by the app
+
+### Records, logs and privacy
+
+- Pending records are restored individually and removed from temporary storage only after the database confirms the write. A corrupt entry no longer stops recovery of the others
+- Diagnostic logs now show a timeline for each processing attempt, including timings, outcomes and reasons for skipped steps. Exports use the app language
+- New logs omit message bodies, codes, senders and foreground app names. Processes receive only the settings they need, and the duplicate detection cache stores fingerprints and timestamps instead of message text
+
+### Interface and module status
+
+- The phone process and system framework are tracked separately so late responses from an older process cannot overwrite the current activation status
+- Records, rules, the input blocklist and SIM management show a progress bar under the title only when needed. Saving rules and syncing with WebDAV use the same bar without shifting the list
+
+**We recommend restarting your phone after updating.**
+
 ## 4.7
 
 - Added a power menu option to restart apps in the module scope without restarting the system framework

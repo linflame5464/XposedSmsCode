@@ -4,8 +4,6 @@
 package com.linflame.xposedsmscode.ui.component.miuix.effect
 
 import android.annotation.SuppressLint
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -162,7 +160,6 @@ private class BgEffectNode(
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun ContentDrawScope.draw() {
         drawRect(surface)
         if (effectBackground) {

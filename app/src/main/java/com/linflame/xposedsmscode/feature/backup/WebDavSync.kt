@@ -70,7 +70,7 @@ object WebDavSync {
                 if (scope.includesRecords && !overwriteCloud) {
                     // 先合并云端记录到本机数据库，再上传，保证旧记录不会在合并前被丢弃。
                     if (scope.includesSettings && cloudJson.has(BackupConst.KEY_RULES)) {
-                        RuleImporter(cloudFile).use { it.doImport(context, true) }
+                        RuleImporter(cloudFile).use { it.doImport(context) }
                     }
                     imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
                     check(imported >= 0) { "Failed to merge cloud records" }
@@ -157,7 +157,7 @@ object WebDavSync {
                 val settingsCount = SettingsBackup.importSettings(context, Uri.fromFile(cloudFile))
                 check(settingsCount >= 0) { "Failed to import cloud settings" }
                 if (json.has(BackupConst.KEY_RULES)) {
-                    RuleImporter(cloudFile).use { it.doImport(context, true) }
+                    RuleImporter(cloudFile).use { it.doImport(context) }
                 }
             }
 
@@ -218,4 +218,3 @@ object WebDavSync {
 
     private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 }
-

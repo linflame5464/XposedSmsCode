@@ -1,124 +1,94 @@
 package com.linflame.xposedsmscode.ui.record;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
+import android.database.Cursor;
 
+import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.util.JsonUtils;
 import com.linflame.xposedsmscode.core.util.StorageUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.data.db.DBManager;
+import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
+import com.linflame.xposedsmscode.data.db.entity.SmsMsgDao;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-public class CodeRecordRestoreManager {
+public final class CodeRecordRestoreManager {
+    private CodeRecordRestoreManager() {}
 
-    private static final String RECORD_FILE_PREFIX = "CodeRecord_";
-
-    /**
-     * Export code record to file
-     */
-    @SuppressLint({"SetWorldWritable", "SetWorldReadable"})
     public static boolean exportToFile(SmsMsg smsMsg) {
-        OutputStreamWriter osw = null;
+        if (!valid(smsMsg)) return false;
         try {
-            String filename = RECORD_FILE_PREFIX + smsMsg.getDate();
-            File recordFile = new File(StorageUtils.getFilesDir(), filename);
-            osw = new OutputStreamWriter(
-                    new FileOutputStream(recordFile), StandardCharsets.UTF_8);
-
-            JsonUtils.toJson(smsMsg, osw, true);
-
-            // set file world writable
-            StorageUtils.setFileWorldWritable(recordFile, 0);
-            return true;
-        } catch (Exception e) {
-            XLog.e("Export code record to file failed", e);
+            return RecordRecoveryFiles.save(StorageUtils.getFilesDir(), smsMsg.getDate(),
+                    JsonUtils.toJson(smsMsg, true));
+        } catch (IOException | RuntimeException ignored) {
             return false;
-        } finally {
-            if (osw != null) {
-                try {
-                    osw.close();
-                } catch (IOException ioException) {
-                    // ignore
-                }
-            }
         }
     }
 
-    /**
-     * Import code records to database
-     */
     public static synchronized boolean importToDatabase(Context context) {
+        if (context == null || !BuildConfig.APPLICATION_ID.equals(context.getPackageName())) return false;
         try {
-            File[] recordFiles = getRecordFiles();
-
-            List<SmsMsg> smsMsgList = new ArrayList<>();
-            List<File> importedFiles = new ArrayList<>();
-            for (File recordFile : recordFiles) {
-                SmsMsg smsMsg = loadFromFile(recordFile);
-                if (smsMsg != null) {
-                    smsMsgList.add(smsMsg);
-                    importedFiles.add(recordFile);
-                }
-            }
-
-            if (!smsMsgList.isEmpty()) {
-                DBManager dbManager = DBManager.get(context);
-                dbManager.addSmsMsgList(smsMsgList);
-                // The file is the only copy until the database transaction commits.
-                for (File file : importedFiles) {
-                    if (!file.delete()) XLog.w("Could not remove imported record file");
-                }
-                XLog.d("Import code records to database succeed");
-            }
-            return true;
-        } catch (Throwable t) {
-            XLog.e("Import code records to database failed.", t);
+            boolean complete = RecordRecoveryFiles.restore(StorageUtils.getFilesDir(), (date, json) -> {
+                SmsMsg record = JsonUtils.entityFromJson(json, SmsMsg.class, true);
+                return valid(record) && record.getDate() == date && restoreOne(context, record);
+            });
+            if (!complete) XLog.w("Some pending records could not be restored; files retained");
+            return complete;
+        } catch (RuntimeException ignored) {
+            XLog.w("Local record recovery unavailable");
+            return false;
         }
-        return false;
     }
 
-    /**
-     * Get code record files
-     */
     public static File[] getRecordFiles() {
-        File filesDir = StorageUtils.getFilesDir();
-        if (filesDir == null) {
+        try {
+            return RecordRecoveryFiles.list(StorageUtils.getFilesDir());
+        } catch (RuntimeException ignored) {
             return new File[0];
         }
-        File[] files = filesDir.listFiles((dir, name) -> name.startsWith(RECORD_FILE_PREFIX));
-        return files != null ? files : new File[0];
     }
 
-    private static SmsMsg loadFromFile(File recordFile) {
-        InputStreamReader isr = null;
-        try {
-            isr = new InputStreamReader(
-                    new FileInputStream(recordFile), StandardCharsets.UTF_8);
+    private static boolean valid(SmsMsg record) {
+        return record != null && record.getId() == null && record.getDate() > 0
+                && record.getSender() != null && !record.getSender().isEmpty()
+                && record.getBody() != null && !record.getBody().isEmpty()
+                && record.getSmsCode() != null && !record.getSmsCode().isEmpty();
+    }
 
-            return JsonUtils.entityFromJson(isr, SmsMsg.class, true);
-        } catch (FileNotFoundException e) {
-            XLog.e("", e);
-        } finally {
-            if (isr != null) {
-                try {
-                    isr.close();
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-            }
+    private static boolean restoreOne(Context context, SmsMsg record) {
+        // 仅在模块进程做精确存在性检查，处理提交之后进程退出、文件尚未删除的情况。
+        // 不加载历史列表，也不比较用户可编辑的收藏、名称或图标。
+        StringBuilder where = new StringBuilder();
+        List<String> args = new ArrayList<>();
+        match(where, args, SmsMsgDao.Properties.Date.columnName, record.getDate());
+        match(where, args, SmsMsgDao.Properties.Sender.columnName, record.getSender());
+        match(where, args, SmsMsgDao.Properties.Body.columnName, record.getBody());
+        match(where, args, SmsMsgDao.Properties.SmsCode.columnName, record.getSmsCode());
+        match(where, args, SmsMsgDao.Properties.SimSlot.columnName, record.getSimSlot());
+        match(where, args, SmsMsgDao.Properties.SubId.columnName, record.getSubId());
+        match(where, args, SmsMsgDao.Properties.SimNumber.columnName, record.getSimNumber());
+        try (Cursor cursor = context.getContentResolver().query(DBProvider.SMS_MSG_CONTENT_URI,
+                new String[]{SmsMsgDao.Properties.Id.columnName}, where.toString(), args.toArray(new String[0]), null)) {
+            if (cursor == null) return false;
+            if (cursor.moveToFirst()) return cursor.getLong(0) > 0;
         }
-        return null;
+        // JSON 不导入主键；只有本次独立写入真正返回正数行号才能清除原文件。
+        return DBManager.get(context).insertOrReplace(SmsMsg.class, record) > 0;
     }
 
+    private static void match(StringBuilder where, List<String> args, String column, Object value) {
+        if (where.length() != 0) where.append(" AND ");
+        where.append(column);
+        if (value == null) {
+            where.append(" IS NULL");
+        } else {
+            where.append(" = ?");
+            args.add(value.toString());
+        }
+    }
 }

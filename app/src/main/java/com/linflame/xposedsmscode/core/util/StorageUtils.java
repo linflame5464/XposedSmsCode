@@ -1,6 +1,5 @@
 package com.linflame.xposedsmscode.core.util;
 
-import android.annotation.SuppressLint;
 import android.os.Environment;
 
 import java.io.File;
@@ -61,23 +60,4 @@ public class StorageUtils {
         }
     }
 
-    /**
-     * Set file world writable
-     */
-    @SuppressLint({"SetWorldWritable", "SetWorldReadable"})
-    public static void setFileWorldWritable(File file, int parentDepth) {
-        if (!file.exists()) {
-            return;
-        }
-        parentDepth = parentDepth + 1;
-        for (int i = 0; i < parentDepth; i++) {
-            file.setExecutable(true, false);
-            file.setWritable(true, false);
-            file.setReadable(true, false);
-            file = file.getParentFile();
-            if (file == null) {
-                break;
-            }
-        }
-    }
 }

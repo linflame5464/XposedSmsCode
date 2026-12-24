@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
-import android.os.Build
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -19,11 +18,11 @@ object LogExporter {
 
     private const val TIMEOUT_MS = 6000L
 
-    /** 取日志全文（可能为空串）。电话进程无响应时返回 null。 */
+    /** 收到完整广播后，使用本次导出时设置页的语言排版，不依赖电话进程的语言。 */
     suspend fun fetchText(context: Context): String? =
         request(context, LogExportProtocol.ACTION_REQUEST, LogExportProtocol.ACTION_RESULT) { intent ->
             intent.getStringExtra(LogExportProtocol.EXTRA_TEXT) ?: ""
-        }
+        }?.let { raw -> LogReport.render(raw) { id -> context.getString(id) } }
 
     /** 清空日志（当前 + 轮转历史）。 */
     suspend fun clear(context: Context): Boolean =
@@ -59,16 +58,11 @@ object LogExporter {
         }
 
         val filter = IntentFilter(resultAction)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            context.registerReceiver(receiver, filter)
-        }
+        context.registerReceiver(receiver, filter, android.Manifest.permission.MODIFY_PHONE_STATE,
+            null, Context.RECEIVER_EXPORTED)
 
         return try {
-            // 不能 setPackage(自己)：真正处理请求的 receiver 在 com.android.phone 进程里
-            context.sendBroadcast(Intent(requestAction))
+            context.sendBroadcast(Intent(requestAction).setPackage("com.android.phone"))
             withTimeoutOrNull(TIMEOUT_MS) { pending.await() }
         } finally {
             runCatching { context.unregisterReceiver(receiver) }

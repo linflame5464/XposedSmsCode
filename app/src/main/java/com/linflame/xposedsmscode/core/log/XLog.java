@@ -6,6 +6,8 @@ import com.linflame.xposedsmscode.BuildConfig;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -20,9 +22,7 @@ public class XLog {
      * 文件日志目录。
      *
      * <p>放在电话进程**自己的数据目录**下：com.android.phone 以 uid radio 运行，
-     * 对自己的 files 目录（radio_data_file）有写权限，SELinux 也允许；
-     * App 读不到（目录 0770 radio + 该 SELinux 类型），所以导出走 `su -c cat`，
-     * 见 {@link LogExporter}。</p>
+     * 只在进程私有目录记录诊断。导出由 {@link LogExporter} 发起，不开放文件权限。</p>
      */
     public static final String LOG_DIR_PATH =
             "/data/user_de/0/com.android.phone/files/xsmscode";
@@ -36,12 +36,13 @@ public class XLog {
     private static final long MAX_BACKUP_AGE_MS = 7L * 24 * 3600 * 1000;
 
     private static final Object FILE_LOCK = new Object();
+    private static volatile long generation;
+    static final String RUNTIME = "@L1 ";
+    static final String TRUNCATED = "...(日志过长，仅保留最近部分)...\n";
     private static final SimpleDateFormat FILE_TIME =
             new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
 
     private static volatile int sLogLevel = BuildConfig.LOG_LEVEL;
-    /** 文件日志常开；只有目录不可用时才临时关闭，隔一段时间自动重试。 */
-    private static volatile boolean sFileLogEnabled = true;
     private static volatile boolean sFileLogBroken = false;
     private static volatile long sFileLogRetryAt = 0L;
     private static final long FILE_RETRY_INTERVAL_MS = 60_000L;
@@ -50,25 +51,39 @@ public class XLog {
     }
 
     private static void log(int priority, String message, Object... args) {
-        message = String.format(message, args);
-
-        if (args.length > 0 && args[args.length - 1] instanceof Throwable) {
-            Throwable throwable = (Throwable) args[args.length - 1];
-            message += '\n' + Log.getStackTraceString(throwable);
-        }
-
-        // logcat 只写达到当前级别的，避免刷屏
-        if (priority >= sLogLevel) {
+        if (priority < sLogLevel) return;
+        try {
+            message = format(message, args);
             Log.println(priority, LOG_TAG, message);
+            writeToFile(priority, RUNTIME + message.replace('\n', ' ').replace('\r', ' '),
+                    System.currentTimeMillis(), generation);
+        } catch (RuntimeException ignored) {
+            // Diagnostic formatting must never break system delivery.
         }
-
-        // 文件日志不受级别限制：排查时最需要的就是 DEBUG 细节。
-        // 注意：不再同时写 LSPosed-Bridge，LSPosed 面板只保留 hook 生命周期的必要信息。
-        writeToFile(priority, message);
     }
 
-    private static void writeToFile(int priority, String message) {
-        if (!sFileLogEnabled) return;
+    static String format(String message, Object... args) {
+        if (args.length == 0) return message;
+        // Any Throwable, including non-final formatting arguments, can leak SQL or input text.
+        Object[] safe = args.clone();
+        for (int i = 0; i < safe.length; i++) {
+            if (safe[i] instanceof Throwable failure) safe[i] = failure.getClass().getSimpleName();
+        }
+        String text = String.format(Locale.ROOT, message, safe);
+        if (args[args.length - 1] instanceof Throwable && !text.contains((String) safe[safe.length - 1])) {
+            text += " (" + safe[safe.length - 1] + ")";
+        }
+        return text;
+    }
+
+    static long generation() { return generation; }
+
+    /** Per-attempt timings belong only in the private file, not in logcat. */
+    static void writeTrace(long epoch, long started, String snapshot) {
+        if (sLogLevel <= Log.INFO) writeToFile(Log.INFO, snapshot, started, epoch);
+    }
+
+    private static void writeToFile(int priority, String message, long timestamp, long epoch) {
         if (sFileLogBroken) {
             // 目录可能是开机早期还没就绪，隔一分钟再试一次，不要永久放弃
             if (System.currentTimeMillis() < sFileLogRetryAt) return;
@@ -76,6 +91,7 @@ public class XLog {
         }
 
         synchronized (FILE_LOCK) {
+            if (epoch != generation) return; // Clear also invalidates pending action snapshots.
             try {
                 File dir = new File(LOG_DIR_PATH);
                 if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
@@ -90,27 +106,18 @@ public class XLog {
                     rotate(file);
                 }
 
-                boolean isNew = !file.exists();
                 StringBuilder sb = new StringBuilder(message.length() + 32);
-                sb.append(FILE_TIME.format(new Date()))
+                sb.append(FILE_TIME.format(new Date(timestamp)))
                         .append(' ')
                         .append(priorityChar(priority))
                         .append(' ')
                         .append(message)
                         .append('\n');
 
-                FileOutputStream fos = new FileOutputStream(file, true);
-                try {
+                try (FileOutputStream fos = new FileOutputStream(file, true)) {
                     fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
-                } finally {
-                    fos.close();
                 }
 
-                if (isNew) {
-                    // 电话进程是文件属主，可以改权限；App 需要读得到
-                    //noinspection ResultOfMethodCallIgnored
-                    file.setReadable(true, false);
-                }
             } catch (Throwable t) {
                 sFileLogBroken = true;
                 sFileLogRetryAt = System.currentTimeMillis() + FILE_RETRY_INTERVAL_MS;
@@ -136,18 +143,14 @@ public class XLog {
             File to = new File(dir, LOG_FILE_NAME + "." + (i + 1));
             //noinspection ResultOfMethodCallIgnored
             from.renameTo(to);
-            //noinspection ResultOfMethodCallIgnored
-            to.setReadable(true, false);
         }
 
         // 3. 当前文件 -> .1
         File backup = new File(dir, LOG_FILE_NAME + ".1");
         //noinspection ResultOfMethodCallIgnored
         file.renameTo(backup);
-        //noinspection ResultOfMethodCallIgnored
-        backup.setReadable(true, false);
 
-        // 4. 顺带清理超期的历史文件（日志停了也不会一直留着）
+        // 4. 轮转时顺带清理超期的历史文件。
         pruneOldBackups(dir);
     }
 
@@ -161,11 +164,73 @@ public class XLog {
         for (File f : files) {
             if (f == null || !f.isFile()) continue;
             String name = f.getName();
-            if (!name.startsWith(LOG_FILE_NAME + ".")) continue;
+            if (!isLogName(name) || name.equals(LOG_FILE_NAME)) continue;
             if (f.lastModified() < cutoff) {
                 //noinspection ResultOfMethodCallIgnored
                 f.delete();
             }
+        }
+    }
+
+    static boolean isLogName(String name) {
+        if (LOG_FILE_NAME.equals(name)) return true;
+        for (int i = 1; i <= MAX_BACKUPS; i++) {
+            if ((LOG_FILE_NAME + "." + i).equals(name)) return true;
+        }
+        return false;
+    }
+
+    public static String readForExport() {
+        synchronized (FILE_LOCK) {
+            return readTail(new File(LOG_DIR_PATH), LogExportProtocol.MAX_EXPORT_CHARS);
+        }
+    }
+
+    /** Read newest first, preserving complete UTF-8 lines and the original order across rotations. */
+    static String readTail(File dir, int limit) {
+        StringBuilder text = new StringBuilder();
+        int budget = limit - TRUNCATED.length();
+        for (int i = 0; i <= MAX_BACKUPS; i++) {
+            File file = new File(dir, i == 0 ? LOG_FILE_NAME : LOG_FILE_NAME + "." + i);
+            if (!file.isFile() || file.length() == 0) continue;
+            if (budget <= 0) return TRUNCATED + text;
+            try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+                // At most three UTF-8 bytes per UTF-16 unit, plus the preceding byte.
+                long size = in.length();
+                long offset = Math.max(0, size - budget * 3L - 1);
+                in.seek(offset);
+                byte[] bytes = new byte[(int) (size - offset)];
+                in.readFully(bytes);
+                int first = 0;
+                if (offset > 0) {
+                    while (first < bytes.length && bytes[first++] != '\n') { /* partial line */ }
+                }
+                String part = new String(bytes, first, bytes.length - first, StandardCharsets.UTF_8);
+                if (!part.isEmpty() && !part.endsWith("\n")) part += '\n';
+                boolean cut = part.length() > budget;
+                if (cut) part = part.substring(part.indexOf('\n', part.length() - budget - 1) + 1);
+                text.insert(0, part);
+                if (cut || offset > 0) return TRUNCATED + text;
+                budget -= part.length();
+            } catch (IOException | SecurityException unreadable) {
+                return TRUNCATED + text;
+            }
+        }
+        return text.toString();
+    }
+
+    public static boolean clearFiles() {
+        synchronized (FILE_LOCK) {
+            generation++;
+            File dir = new File(LOG_DIR_PATH);
+            if (!dir.exists()) return true;
+            File[] files = dir.listFiles();
+            if (files == null) return false;
+            boolean ok = true;
+            for (File file : files) {
+                if (isLogName(file.getName()) && file.isFile() && !file.delete()) ok = false;
+            }
+            return ok;
         }
     }
 

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +63,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg
+import com.linflame.xposedsmscode.ui.component.PageBody
+import com.linflame.xposedsmscode.ui.component.pageTopBar
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveDialog
 import com.linflame.xposedsmscode.ui.component.material.ExpressiveScaffold
 import com.linflame.xposedsmscode.ui.component.material.TopBarBackButton
@@ -100,17 +100,13 @@ internal fun Material3CodeRecordScaffold(
     } else {
         stringResource(R.string.smscode_records)
     }
-    val subtitle = if (state.editing) {
-        stringResource(R.string.edit_smscode_records)
-    } else {
-        pluralStringResource(R.plurals.record_count, state.records.size, state.records.size)
-    }
+    val subtitle = state.recordSubtitle()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val haptic = LocalHapticFeedback.current
     var overflowExpanded by remember { mutableStateOf(false) }
     ExpressiveScaffold(
-        topBar = {
+        topBar = pageTopBar(busy = state.isLoading) {
             LargeFlexibleTopAppBar(
                 title = {
                     Column {
@@ -241,61 +237,54 @@ internal fun Material3CodeRecordScaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        val pullToRefreshState = rememberPullToRefreshState()
-        PullToRefreshBox(
-            state = pullToRefreshState,
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    isRefreshing = state.isRefreshing,
-                    state = pullToRefreshState,
-                )
-            },
-            isRefreshing = state.isRefreshing,
-            onRefresh = {
-                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                actions.onRefresh()
-            },
-            modifier = Modifier
-                .padding(padding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .fillMaxSize()
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        PageBody(state.isLoading, Modifier.padding(padding)) {
+            val pullToRefreshState = rememberPullToRefreshState()
+            PullToRefreshBox(
+                state = pullToRefreshState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        isRefreshing = state.isRefreshing,
+                        state = pullToRefreshState,
+                    )
+                },
+                isRefreshing = state.isRefreshing,
+                onRefresh = {
+                    haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                    actions.onRefresh()
+                },
+                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection).fillMaxSize(),
             ) {
-                item(key = "record_filter_bar") {
-                    CodeRecordFilterBar(state, actions)
-                }
-                if (state.records.isEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillParentMaxSize()
-                                .padding(horizontal = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (state.isRefreshing) {
-                                CircularProgressIndicator(modifier = Modifier.size(36.dp))
-                            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item(key = "record_filter_bar") {
+                        CodeRecordFilterBar(state, actions)
+                    }
+                    if (state.records.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillParentMaxSize().padding(horizontal = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Material3EmptyState()
                             }
                         }
-                    }
-                } else {
-                    items(state.records, key = { it.id ?: it.date }) { record ->
-                        val selected = record.id?.let(state.selectedIds::contains) == true
-                        Material3RecordCard(
-                            record = record,
-                            date = listFormat.format(Date(record.date)),
-                            editing = state.editing,
-                            selected = selected,
-                            onClick = { actions.onItemClick(record) },
-                            onLongClick = { actions.onItemLongClick(record) },
-                            onShowDetails = { actions.onShowDetails(record) }
-                        )
+                    } else {
+                        items(state.records, key = { it.id ?: it.date }) { record ->
+                            val selected = record.id?.let(state.selectedIds::contains) == true
+                            Material3RecordCard(
+                                record = record,
+                                date = listFormat.format(Date(record.date)),
+                                editing = state.editing,
+                                selected = selected,
+                                onClick = { actions.onItemClick(record) },
+                                onLongClick = { actions.onItemLongClick(record) },
+                                onShowDetails = { actions.onShowDetails(record) }
+                            )
+                        }
                     }
                 }
             }

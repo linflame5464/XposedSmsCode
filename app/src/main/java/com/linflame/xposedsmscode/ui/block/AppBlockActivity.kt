@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -63,6 +62,7 @@ import com.linflame.xposedsmscode.data.db.DBManager
 import com.linflame.xposedsmscode.data.db.entity.AppInfo
 import com.linflame.xposedsmscode.ui.LocalUiMode
 import com.linflame.xposedsmscode.ui.UiMode
+import com.linflame.xposedsmscode.ui.component.PageReveal
 import com.linflame.xposedsmscode.ui.component.material.ListSearchField
 import com.linflame.xposedsmscode.ui.component.miuix.GlassMenuButton
 import com.linflame.xposedsmscode.ui.component.miuix.GlassScreenSearch
@@ -77,6 +77,7 @@ import com.linflame.xposedsmscode.ui.compose.StyleIconButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
 import com.linflame.xposedsmscode.ui.compose.styleSecondaryColor
+import com.linflame.xposedsmscode.ui.navigation.LocalPageEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -115,7 +116,7 @@ fun AppBlockScreen(onSearchingChange: (Boolean) -> Unit = {}, onBack: () -> Unit
     var showSystemApps by rememberSaveable { mutableStateOf(false) }
     var showXposedModules by rememberSaveable { mutableStateOf(false) }
     var systemMenuExpanded by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(true) }
+    var loadingApps by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -129,10 +130,12 @@ fun AppBlockScreen(onSearchingChange: (Boolean) -> Unit = {}, onBack: () -> Unit
     val appContext = context.applicationContext
 
     val listState = remember { LazyListState() }
-    val sections = remember(index, blocked, onlyBlocked, showSystemApps, showXposedModules) {
+    // Scanning can finish during the slide. Don't group, filter or publish rows on a moving frame.
+    val pageReady = LocalPageEntry.current.contentReady
+    val sections = if (!pageReady) emptyList() else remember(index, blocked, onlyBlocked, showSystemApps, showXposedModules) {
         appSections(index, blocked, onlyBlocked, showSystemApps, showXposedModules)
     }
-    val appListMissing = !loading && (index.isEmpty() ||
+    val appListMissing = pageReady && !loadingApps && (index.isEmpty() ||
         (!onlyBlocked && !showSystemApps && !showXposedModules && sections.isEmpty()))
 
     suspend fun loadApps(force: Boolean) {
@@ -149,14 +152,14 @@ fun AppBlockScreen(onSearchingChange: (Boolean) -> Unit = {}, onBack: () -> Unit
             if (e is CancellationException) throw e
             message = strings.getString(R.string.read_apps_failed, e.localizedMessage)
         } finally {
-            loading = false
+            loadingApps = false
             refreshing = false
         }
     }
 
     LaunchedEffect(Unit) { loadApps(force = false) }
     fun refresh() {
-        if (refreshing || loading || saving) return
+        if (refreshing || loadingApps || saving) return
         refreshing = true
         scope.launch { loadApps(force = true) }
     }
@@ -181,10 +184,6 @@ fun AppBlockScreen(onSearchingChange: (Boolean) -> Unit = {}, onBack: () -> Unit
                     val entity = AppInfo(app.packageName, app.label, true)
                     if (checked) db.insertOrReplace(AppInfo::class.java, entity)
                     else db.removeBlockedApps(listOf(entity))
-                    com.linflame.xposedsmscode.feature.store.EntityStoreManager.storeEntitiesToFile(
-                        com.linflame.xposedsmscode.feature.store.EntityType.BLOCKED_APP,
-                        db.queryAllBlockedApps()
-                    )
                 }
                 blocked = if (checked) blocked + app.packageName else blocked - app.packageName
                 PrefSyncUtils.broadcastPreferences(context)
@@ -233,6 +232,7 @@ fun AppBlockScreen(onSearchingChange: (Boolean) -> Unit = {}, onBack: () -> Unit
                 }),
                 bottomInnerPadding = 32.dp,
                 onBack = onBack,
+                isLoading = loadingApps,
                 isRefreshing = refreshing,
                 onRefresh = { refresh() },
                 listState = listState,
@@ -303,21 +303,11 @@ fun AppBlockScreen(onSearchingChange: (Boolean) -> Unit = {}, onBack: () -> Unit
                     }
                 },
             )
-            if (loading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (offsets.isNotEmpty()) {
+            PageReveal(
+                visible = pageReady && !loadingApps && offsets.isNotEmpty(),
+                modifier = Modifier.align(Alignment.CenterEnd).offset(y = 32.dp).padding(end = 20.dp),
+            ) {
                 AlphabetIndexBar(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .offset(y = 32.dp)
-                        .padding(end = 20.dp),
                     available = offsets.keys,
                     onSelect = { letter ->
                         previewLetter = letter
@@ -356,6 +346,7 @@ fun AppBlockScreen(onSearchingChange: (Boolean) -> Unit = {}, onBack: () -> Unit
                 onQueryChange = { search = it },
                 onDismiss = { searching = false },
                 label = searchLabel,
+                isLoading = loadingApps,
             ) { results, padding ->
                 LazyColumn(
                     state = results,

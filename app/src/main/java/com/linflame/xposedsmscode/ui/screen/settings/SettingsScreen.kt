@@ -290,11 +290,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     tags.forEach { (tag, label) ->
-                        SelectionRow(
-                            stringResource(label),
-                            currentLanguage == tag,
-                            "language_option_${tag.ifEmpty { "system" }}"
-                        ) {
+                        SelectionRow(stringResource(label), currentLanguage == tag) {
                             showLanguage = false
                             AppCompatDelegate.setApplicationLocales(
                                 if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList()

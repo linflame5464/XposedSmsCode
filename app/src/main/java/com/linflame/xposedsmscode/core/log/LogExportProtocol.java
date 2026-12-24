@@ -5,7 +5,7 @@ package com.linflame.xposedsmscode.core.log;
  *
  * <p>之所以不用 root 直接读文件：日志落在 com.android.phone 的私有目录
  * （SELinux radio_data_file），App 读不到；走 su 又要求给 App 授权 root，
- * 而模块本身不需要 root 权限就能用。广播方案两边都不需要额外权限。</p>
+ * 请求使用模块签名权限，回执只接受具备电话系统权限的发送方。</p>
  */
 public final class LogExportProtocol {
 
@@ -28,7 +28,7 @@ public final class LogExportProtocol {
     /** 清空结果（boolean）。 */
     public static final String EXTRA_OK = "ok";
 
-    /** 回传的日志正文（最多约 400 KB，避免超过 Binder 事务上限）。 */
+    /** 回传的日志正文（上限见 MAX_EXPORT_CHARS）。 */
     public static final String EXTRA_TEXT = "log_text";
 
     /**

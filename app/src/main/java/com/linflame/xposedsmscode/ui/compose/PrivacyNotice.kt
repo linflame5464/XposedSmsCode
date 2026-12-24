@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
 
@@ -85,8 +84,7 @@ fun PrivacyNoticeDialog(context: Context, firstUse: Boolean = false, onDismiss: 
                         .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .clickable { expanded = !expanded }
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                        .testTag("privacy_toggle"),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -123,7 +121,6 @@ fun PrivacyNoticeDialog(context: Context, firstUse: Boolean = false, onDismiss: 
                             .heightIn(max = 420.dp)
                             .verticalScroll(rememberScrollState())
                             .padding(top = 12.dp)
-                            .testTag("privacy_content")
                     ) {
                         Text(context.getString(R.string.privacy_dialog_content))
                     }
@@ -137,10 +134,8 @@ fun PrivacyNoticeDialog(context: Context, firstUse: Boolean = false, onDismiss: 
                         if (firstUse) R.string.privacy_dialog_confirm
                         else R.string.privacy_dialog_close
                     ),
-                    modifier = Modifier.testTag("privacy_dismiss")
                 )
             }
         }
     )
 }
-

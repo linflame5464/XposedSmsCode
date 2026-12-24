@@ -10,11 +10,13 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.linflame.xposedsmscode.core.prefs.PrefBridge;
-import com.linflame.xposedsmscode.xp.hook.sms.SmsParseWorker;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsEnvelope;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsExecutors;
+import com.linflame.xposedsmscode.xp.hook.sms.SmsPipeline;
 
 /**
  * 电话进程这一侧的桥：接收短信 App 转发的验证码候选，
- * 复用 CodeWorker 的复制/自动输入/记录/通知链路。
+ * 与标准短信共用 SmsPipeline，不在广播线程等待解析。
  */
 public final class MmsCodeBridge {
 
@@ -34,61 +36,36 @@ public final class MmsCodeBridge {
                     if (intent == null || !MmsConst.ACTION_CODE.equals(intent.getAction())) {
                         return;
                     }
-                    String from = null;
-                    if (Build.VERSION.SDK_INT >= 34) {
-                        try {
-                            from = getSentFromPackage();
-                        } catch (Throwable ignored) {
-                        }
+                    try {
+                        if (Build.VERSION.SDK_INT >= 34 && !MmsConst.PACKAGE.equals(getSentFromPackage())) return;
+                        String sender = intent.getStringExtra("sender");
+                        String body = intent.getStringExtra("body");
+                        if (TextUtils.isEmpty(body)) return;
+                        int sub = intent.getIntExtra("subId", -1);
+                        int slot = intent.getIntExtra("simSlot", -1);
+                        SmsEnvelope input = SmsEnvelope.fromMms(TextUtils.isEmpty(sender) ? MmsConst.PACKAGE : sender,
+                                body, intent.getLongExtra("time", 0L), sub >= 0 ? sub : null, slot >= 0 ? slot : null);
+                        SmsExecutors.bridge(() -> {
+                            try {
+                                SharedPreferences prefs = PrefBridge.loadPreferences(phoneContext);
+                                SmsPipeline.process(pluginContext, phoneContext, input, prefs, null);
+                            } catch (Throwable error) {
+                                log.log(Log.WARN, "MMS processing skipped");
+                            }
+                        });
+                    } catch (RuntimeException ignored) {
+                        log.log(Log.WARN, "MMS candidate rejected");
                     }
-                    if (from != null && !MmsConst.PACKAGE.equals(from)
-                            && !"com.android.shell".equals(from)) {
-                        log.log(Log.WARN, "mms code broadcast ignored (from " + from + ")");
-                        return;
-                    }
-                    String sender = intent.getStringExtra("sender");
-                    String body = intent.getStringExtra("body");
-                    long time = intent.getLongExtra("time", 0L);
-                    if (TextUtils.isEmpty(body)) {
-                        return;
-                    }
-                    int subId = intent.getIntExtra("subId", -1);
-                    int simSlot = intent.getIntExtra("simSlot", -1);
-                    runWorker(phoneContext, pluginContext, sender, body, time, subId, simSlot, log);
                 }
             };
             IntentFilter filter = new IntentFilter(MmsConst.ACTION_CODE);
-            phoneContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            phoneContext.registerReceiver(receiver, filter, android.Manifest.permission.RECEIVE_SMS,
+                    null, Context.RECEIVER_EXPORTED);
             sRegistered = true;
             log.log(Log.INFO, "Registered mms code receiver in phone process");
         } catch (Throwable t) {
-            log.log(Log.WARN, "Failed to register mms code receiver: " + t.getMessage());
+            log.log(Log.WARN, "Failed to register mms code receiver");
         }
     }
 
-    private static void runWorker(Context phoneContext, Context pluginContext, String sender,
-                                  String body, long time, int subId, int simSlot, LogSink log) {
-        int effectiveSubId = subId;
-        int effectiveSlot = simSlot;
-        if (effectiveSubId < 0) {
-            try {
-                effectiveSubId = android.telephony.SubscriptionManager.getDefaultSmsSubscriptionId();
-                effectiveSlot = android.telephony.SubscriptionManager.getSlotIndex(effectiveSubId);
-            } catch (Throwable ignored) {
-            }
-        }
-        final Integer workerSubId = effectiveSubId >= 0 ? effectiveSubId : null;
-        final Integer workerSlot = effectiveSlot >= 0 ? effectiveSlot : null;
-        final String safeSender = TextUtils.isEmpty(sender) ? MmsConst.PACKAGE : sender;
-        new Thread(() -> {
-            try {
-                SharedPreferences sp = PrefBridge.loadPreferences(phoneContext);
-                SmsParseWorker worker = new SmsParseWorker(pluginContext, phoneContext, safeSender, body,
-                        time > 0 ? time : System.currentTimeMillis(), workerSubId, workerSlot, sp);
-                worker.parse();
-            } catch (Throwable t) {
-                log.log(Log.ERROR, "mms code worker failed: " + t);
-            }
-        }, "xsmscode-mms").start();
-    }
 }

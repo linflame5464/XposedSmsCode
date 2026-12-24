@@ -5,6 +5,7 @@
   <string name="nav_rail_collapse">收合導覽列</string>
   <string name="xposed_description">擷取新簡訊中的驗證碼並複製到剪貼簿，也可自動輸入驗證碼</string>
   <string name="smscode_records">驗證碼記錄</string>
+  <string name="record_load_failed">讀取記錄失敗，請下拉重試。</string>
   <string name="edit_smscode_records">編輯驗證碼記錄</string>
   <string name="prompt_sms_code_copied">已複製驗證碼：%s</string>
   <string name="action_delete">刪除</string>
@@ -24,9 +25,9 @@
   <string name="record_empty_summary">收到的驗證碼會保存在這裡</string>
   <string name="current_sms_code">目前驗證碼：%s</string>
   <string name="pref_mark_as_read_title">標記為已讀</string>
-  <string name="pref_mark_as_read_summary">辨識成功後把簡訊裡的這則訊息標記為已讀，並清除它的通知。因裝置有限，僅適配部分裝置</string>
+  <string name="pref_mark_as_read_summary">只將符合的這則訊息標記為已讀。部分簡訊應用程式仍會顯示通知。</string>
   <string name="pref_delete_sms_title">刪除簡訊</string>
-  <string name="pref_delete_sms_summary">警告：擷取成功後驗證碼簡訊將被刪除</string>
+  <string name="pref_delete_sms_summary">只刪除能唯一比對的驗證碼訊息。刪除後無法復原。</string>
   <string name="pref_kill_me_title">結束本應用程式</string>
   <string name="pref_kill_me_summary">驗證碼擷取成功後結束本應用程式程序</string>
     <string name="pref_kill_me_disabled_summary">已開啟「由本應用程式傳送通知」，結束處理程序不可用</string>
@@ -84,7 +85,7 @@
   <string name="blocklist_title">封鎖輸入清單</string>
   <string name="blocklist_summary">選擇不自動輸入驗證碼的應用程式</string>
     <string name="intercept_title">攔截簡訊</string>
-    <string name="intercept_summary">攔截成功後驗證碼不進入簡訊 App</string>
+    <string name="intercept_summary">攔截成功後簡訊不進入收件匣。無法確認時正常傳遞，不再變更收件匣。</string>
 
   <string name="notification_show_title">顯示通知</string>
   <string name="notification_show_summary">識別驗證碼後顯示通知</string>
@@ -250,6 +251,7 @@
   <string name="color_brown">棕色</string>
   <string name="color_blue_grey">灰藍</string>
   <string name="color_sakura">櫻花</string>
+  <string name="page_loading">正在載入…</string>
   <string name="refresh_pulling">下拉重新整理</string>
   <string name="refresh_release">放開重新整理</string>
   <string name="refresh_refreshing">正在重新整理…</string>

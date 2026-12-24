@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Only this signed app may request changes from our cross-process receivers. -->
+    <permission android:name="${applicationId}.permission.MODULE_REQUEST" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.MODULE_REQUEST" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
@@ -28,7 +31,7 @@
         android:label="@string/app_name"
         android:description="@string/xposed_description"
         android:localeConfig="@xml/locales_config"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/AppNoActionBarTheme"

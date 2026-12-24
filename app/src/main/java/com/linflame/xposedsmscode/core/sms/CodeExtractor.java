@@ -1,17 +1,12 @@
 package com.linflame.xposedsmscode.core.sms;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * 纯 Java 的验证码文本提取逻辑，不依赖 Android，方便单元测试。
- *
- * <p>行为与原 {@code SmsCodeUtils} 中的私有实现保持一致；{@code SmsCodeUtils} 改为委托到这里。</p>
- */
+/** 与 Android 无关的验证码关键字匹配与兜底提取。 */
 public final class CodeExtractor {
+    private static final Pattern FALLBACK_CODE = Pattern.compile("(?<![0-9A-Za-z])[0-9]{4,8}(?![0-9A-Za-z])");
 
     private CodeExtractor() {
     }
@@ -45,14 +40,12 @@ public final class CodeExtractor {
                 || lower.contains("校验"))) {
             return "";
         }
-        Pattern pattern = Pattern.compile("(?<![0-9A-Za-z])[0-9]{4,8}(?![0-9A-Za-z])");
-        Matcher matcher = pattern.matcher(content);
-        List<String> candidates = new ArrayList<>();
-        while (matcher.find()) candidates.add(matcher.group());
-        if (candidates.isEmpty()) return "";
-        for (String candidate : candidates) {
-            if (candidate.length() == 6) return candidate;
+        Matcher matcher = FALLBACK_CODE.matcher(content);
+        String first = "";
+        while (matcher.find()) {
+            if (matcher.end() - matcher.start() == 6) return matcher.group();
+            if (first.isEmpty()) first = matcher.group();
         }
-        return candidates.get(0);
+        return first;
     }
 }

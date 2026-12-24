@@ -79,6 +79,8 @@ import androidx.compose.ui.zIndex
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.linflame.xposedsmscode.ui.component.PageBody
+import com.linflame.xposedsmscode.ui.component.PageProgressBar
 import com.linflame.xposedsmscode.ui.component.bottombar.miuixPageHorizontalInsets
 import com.linflame.xposedsmscode.ui.component.bottombar.miuixSafeInsets
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
@@ -134,6 +136,7 @@ internal fun GlassScreenSearch(
     onQueryChange: (String) -> Unit,
     onDismiss: () -> Unit,
     label: String,
+    isLoading: Boolean = false,
     content: @Composable (LazyListState, PaddingValues) -> Unit,
 ) {
     val transition = updateTransition(expanded, label = "screenSearch")
@@ -228,7 +231,10 @@ internal fun GlassScreenSearch(
                     .background(colors.surface)
                     .windowInsetsPadding(bottomInsets),
             ) {
-                Box(Modifier.fillMaxSize().then(horizontalInsets).overScrollVertical(onOffsetChanged = { overscroll.floatValue = it })) {
+                PageBody(
+                    loading = isLoading,
+                    modifier = horizontalInsets.overScrollVertical(onOffsetChanged = { overscroll.floatValue = it }),
+                ) {
                     content(listState, searchPadding)
                 }
             }
@@ -317,6 +323,7 @@ internal fun GlassScreenSearch(
                     }
                 }
             }
+            PageProgressBar(busy = isLoading, modifier = Modifier.padding(searchPadding))
         }
     }
 }

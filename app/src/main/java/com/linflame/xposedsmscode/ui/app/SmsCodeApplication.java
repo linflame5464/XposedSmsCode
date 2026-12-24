@@ -1,7 +1,6 @@
 package com.linflame.xposedsmscode.ui.app;
 
 import android.app.Application;
-import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
@@ -63,11 +62,6 @@ public class SmsCodeApplication extends Application {
             else if (value instanceof Float) defaults.putFloat(key, (Float) value);
         }
         defaults.apply();
-
-        // Framework-provided fallback for hooked processes without provider access.
-        try {
-            getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_WORLD_READABLE);
-        } catch (SecurityException ignored) {}
 
         NotificationUtils.ensureCodeNotificationChannel(this);
         // Serial background maintenance also works for a service-only process start.

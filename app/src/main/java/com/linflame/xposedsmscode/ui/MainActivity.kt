@@ -4,7 +4,6 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Build
 import android.os.Bundle
 import java.time.Duration
 import java.time.Instant
@@ -49,12 +48,10 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
-import com.linflame.xposedsmscode.ui.navigation.DeferredDestination
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -66,6 +63,7 @@ import com.linflame.xposedsmscode.ui.block.AppBlockScreen
 import com.linflame.xposedsmscode.ui.component.bottombar.BottomBar
 import com.linflame.xposedsmscode.ui.component.bottombar.BottomBarDestination
 import com.linflame.xposedsmscode.ui.component.bottombar.LocalMainPagerState
+import com.linflame.xposedsmscode.ui.component.bottombar.MainPagerState
 import com.linflame.xposedsmscode.ui.component.bottombar.NavigationRailMaterial
 import com.linflame.xposedsmscode.ui.component.bottombar.NavigationRailMiuix
 import com.linflame.xposedsmscode.ui.component.bottombar.WithMiuixPageRailInsets
@@ -79,6 +77,7 @@ import com.linflame.xposedsmscode.ui.compose.PrivacyNoticeState
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.navigation.Route
+import com.linflame.xposedsmscode.ui.navigation.page
 import com.linflame.xposedsmscode.ui.record.compose.CodeRecordScreen
 import com.linflame.xposedsmscode.ui.record.compose.RecordCleanupScreen
 import com.linflame.xposedsmscode.ui.rule.RulesScreen
@@ -176,17 +175,17 @@ class MainActivity : StyledActivity() {
             effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
             onBack = back,
         ) {
-            entry<Route.Main>(swipeDismiss = swipe) {
+            page<Route.Main>(swipeDismiss = swipe) {
                 MainScreen(
                     pagerState = pagerState,
                     pagerMode = pagerMode,
                     onNotifications = { navigate(Route.Notifications) },
                     onAbout = { navigate(Route.About) },
                     onPageChanged = { selectedPage = it },
-                    isRoot = backStack.size == 1 && backStack.lastOrNull() == Route.Main,
+                    isRoot = { backStack.size == 1 && backStack.lastOrNull() == Route.Main },
                 )
             }
-            entry<Route.Notifications>(swipeDismiss = swipe) {
+            page<Route.Notifications>(swipeDismiss = swipe) {
                 NotificationScreen(
                     context = this@MainActivity,
                     prefs = prefs,
@@ -198,35 +197,25 @@ class MainActivity : StyledActivity() {
                 )
             }
             // Render previews with the incoming page; ART warms this path, not a placeholder.
-            entry<Route.Theme>(swipeDismiss = swipe) { ThemeScreen(back) }
-            entry<Route.Rules>(swipeDismiss = rulesSwipe) {
-                DeferredDestination {
-                    RulesScreen(onBack = back, onEditingChange = { rulesEditing = it })
-                }
+            page<Route.Theme>(swipeDismiss = swipe) { ThemeScreen(back) }
+            page<Route.Rules>(swipeDismiss = rulesSwipe) {
+                RulesScreen(onBack = back, onEditingChange = { rulesEditing = it })
             }
-            entry<Route.Records>(swipeDismiss = recordsSwipe) {
-                DeferredDestination {
-                    CodeRecordScreen(
-                        onBack = back,
-                        onEditingChange = { recordsEditing = it },
-                        isActive = backStack.lastOrNull() == Route.Records,
-                    )
-                }
+            page<Route.Records>(swipeDismiss = recordsSwipe) {
+                CodeRecordScreen(
+                    onBack = back,
+                    onEditingChange = { recordsEditing = it },
+                    isActive = backStack.lastOrNull() == Route.Records,
+                )
             }
-            entry<Route.RecordCleanup>(swipeDismiss = swipe) { RecordCleanupScreen { backStack.removeLastOrNull() } }
-            entry<Route.AppBlock>(swipeDismiss = appBlockSwipe) {
-                DeferredDestination {
-                    AppBlockScreen(onBack = back, onSearchingChange = { appBlockSearching = it })
-                }
+            page<Route.RecordCleanup>(swipeDismiss = swipe) { RecordCleanupScreen { backStack.removeLastOrNull() } }
+            page<Route.AppBlock>(swipeDismiss = appBlockSwipe) {
+                AppBlockScreen(onBack = back, onSearchingChange = { appBlockSearching = it })
             }
-            entry<Route.SimCards>(swipeDismiss = swipe) {
-                DeferredDestination { SimCardManagementScreen(back) }
-            }
-            entry<Route.WebDav>(swipeDismiss = swipe) {
-                DeferredDestination { WebDavSettingsScreen(back) }
-            }
-            entry<Route.Sponsor>(swipeDismiss = swipe) { SponsorScreen { backStack.removeLastOrNull() } }
-            entry<Route.About>(swipeDismiss = swipe) { AboutScreen(back) }
+            page<Route.SimCards>(swipeDismiss = swipe) { SimCardManagementScreen(back) }
+            page<Route.WebDav>(swipeDismiss = swipe) { WebDavSettingsScreen(back) }
+            page<Route.Sponsor>(swipeDismiss = swipe) { SponsorScreen { backStack.removeLastOrNull() } }
+            page<Route.About>(swipeDismiss = swipe) { AboutScreen(back) }
         }
     }
 }
@@ -239,7 +228,7 @@ private fun MainScreen(
     onNotifications: () -> Unit,
     onAbout: () -> Unit,
     onPageChanged: (Int) -> Unit = {},
-    isRoot: Boolean = true,
+    isRoot: () -> Boolean,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) {
@@ -279,19 +268,19 @@ private fun MainScreen(
     val barBackdrop = rememberBlurBackdrop(captureBar)
 
     ModuleConnection(context)
-    val transitionRunning = LocalNavTransitionScope.current.isRunning
     var preloadRadius by remember { mutableIntStateOf(0) }
     val scrolling by remember(pagerState) { derivedStateOf { pagerState.isScrollInProgress } }
-    // Compose one neighboring layer at a time. Pause warming during a gesture or child route.
-    LaunchedEffect(isRoot, transitionRunning, scrolling, firstUsePrivacy) {
-        if (!isRoot || transitionRunning || scrolling || firstUsePrivacy) return@LaunchedEffect
-        while (preloadRadius < BottomBarDestination.entries.lastIndex) {
-            withFrameNanos { }
-            withFrameNanos { }
-            preloadRadius++
+    val warm = preloadRadius == BottomBarDestination.entries.lastIndex
+    // Once warm, the home pager no longer needs to observe the start/end of every child transition.
+    if (!warm && isRoot() && !scrolling && !firstUsePrivacy && !LocalNavTransitionScope.current.isRunning) {
+        LaunchedEffect(Unit) {
+            while (preloadRadius < BottomBarDestination.entries.lastIndex) {
+                withFrameNanos { }
+                withFrameNanos { }
+                preloadRadius++
+            }
         }
     }
-    val warm = preloadRadius == BottomBarDestination.entries.lastIndex
     LaunchedEffect(warm) {
         if (!warm) return@LaunchedEffect
         withFrameNanos { }
@@ -322,12 +311,7 @@ private fun MainScreen(
     LaunchedEffect(pagerState.currentPage) {
         mainPagerState.syncPage()
     }
-    val backEventState = rememberNavigationEventState(NavigationEventInfo.None)
-    NavigationBackHandler(
-        state = backEventState,
-        isBackEnabled = isRoot && mainPagerState.selectedPage != 0,
-        onBackCompleted = { mainPagerState.animateToPage(0) },
-    )
+    HomeBackHandler(mainPagerState, isRoot)
 
     CompositionLocalProvider(LocalMainPagerState provides mainPagerState) {
         val pagerFlingBehavior = flingBehavior(state = pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
@@ -355,7 +339,7 @@ private fun MainScreen(
                 ) { page ->
                     if (preloadRadius == 0 && !scrolling && page != pagerState.currentPage) return@HorizontalPager
                     MainPagerPage(page, uiMode, railAnimating) {
-                        Box(Modifier.fillMaxSize().testTag("home_page_$page")) {
+                        Box(Modifier.fillMaxSize()) {
                             when (BottomBarDestination.entries[page]) {
                                 BottomBarDestination.Recognition -> RecognitionScreen(context, prefs, bottomPadding)
                                 BottomBarDestination.Automation -> AutomationScreen(context, prefs, bottomPadding, onNotifications)
@@ -442,9 +426,7 @@ private fun MainScreen(
     LaunchedEffect(firstUsePrivacy) {
         if (firstUsePrivacy) return@LaunchedEffect
         if (!PrivacyNoticeState.shouldRequestPermissions(context)) return@LaunchedEffect
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !hasNotificationPermission(context)
-        ) {
+        if (!hasNotificationPermission(context)) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             requestAppListPermission()
@@ -459,6 +441,16 @@ private fun MainScreen(
     startupUpdate?.let { state ->
         AppUpdateDialog(context, state) { startupUpdate = null }
     }
+}
+
+// Keep back-stack changes local to the handler instead of recomposing the entire outgoing pager.
+@Composable
+private fun HomeBackHandler(pager: MainPagerState, isRoot: () -> Boolean) {
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = pager.selectedPage != 0 && isRoot(),
+        onBackCompleted = { pager.animateToPage(0) },
+    )
 }
 
 @Composable

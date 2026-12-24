@@ -5,6 +5,7 @@
   <string name="nav_rail_collapse">收起导航栏</string>
   <string name="xposed_description">提取新短信中的验证码并复制到剪贴板，也可自动输入验证码</string>
   <string name="smscode_records">验证码记录</string>
+  <string name="record_load_failed">读取记录失败，请下拉重试。</string>
   <string name="edit_smscode_records">编辑验证码记录</string>
   <string name="prompt_sms_code_copied">已复制验证码: %s</string>
   <string name="action_delete">删除</string>
@@ -24,9 +25,9 @@
   <string name="record_empty_summary">收到的验证码会保存在这里</string>
   <string name="current_sms_code">当前验证码：%s</string>
   <string name="pref_mark_as_read_title">标记已读</string>
-  <string name="pref_mark_as_read_summary">识别成功后把短信里的这条消息标记为已读，并清掉它的通知。因设备有限，仅适配部分设备</string>
+  <string name="pref_mark_as_read_summary">仅将匹配的这条消息标为已读。部分短信应用仍会显示通知。</string>
   <string name="pref_delete_sms_title">删除短信</string>
-  <string name="pref_delete_sms_summary">警告：提取成功后验证码短信将被删除</string>
+  <string name="pref_delete_sms_summary">只删除能唯一匹配的验证码消息。删除后无法撤销。</string>
   <string name="pref_kill_me_title">结束进程</string>
   <string name="pref_kill_me_summary">验证码提取成功后结束本应用进程</string>
     <string name="pref_kill_me_disabled_summary">已开启「由本应用发送通知」，结束进程不可用</string>
@@ -84,7 +85,7 @@
   <string name="blocklist_title">屏蔽输入列表</string>
   <string name="blocklist_summary">选择不自动输入验证码的应用</string>
     <string name="intercept_title">拦截短信</string>
-    <string name="intercept_summary">拦截成功后验证码不进入短信App</string>
+    <string name="intercept_summary">拦截成功后短信不进入收件箱。无法确认时正常投递，不再改动收件箱。</string>
 
   <string name="notification_show_title">显示通知</string>
   <string name="notification_show_summary">识别验证码后显示通知</string>
@@ -250,6 +251,7 @@
   <string name="color_brown">棕色</string>
   <string name="color_blue_grey">灰蓝</string>
   <string name="color_sakura">樱花</string>
+  <string name="page_loading">正在加载…</string>
   <string name="refresh_pulling">下拉刷新</string>
   <string name="refresh_release">松开刷新</string>
   <string name="refresh_refreshing">正在刷新…</string>

@@ -4,22 +4,24 @@
     python tools/package-module.py
 
 做的事：
-1. 把 app/build/outputs/apk/release/XposedSmsCode.apk 复制进 magisk-module；
-2. 读取 magisk-module/module.prop 里的 version；
-3. 按 Unix 权限打包到 release/XposedSmsCode-System-<version>.zip
-   （.sh 为 0755，其余 0644，和手动打包结果一致）。
+直接将正式 APK 和模块文件写入 release/XposedSmsCode-System-<version>.zip，
+不在 magisk-module 源码目录留下 APK 副本。
 """
 
 import os
 import re
 import shutil
-import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULE_DIR = os.path.join(ROOT, "magisk-module")
 APK_SRC = os.path.join(ROOT, "app", "build", "outputs", "apk", "release", "XposedSmsCode.apk")
-APK_DST = os.path.join(MODULE_DIR, "system", "app", "XposedSmsCode", "XposedSmsCode.apk")
+APK_ENTRY = "system/app/XposedSmsCode/XposedSmsCode.apk"
+MODULE_FILES = (
+    "META-INF/com/google/android/update-binary",
+    "META-INF/com/google/android/updater-script",
+    "customize.sh", "service.sh", "module.prop", "icon.png",
+)
 RELEASE_DIR = os.path.join(ROOT, "release")
 
 
@@ -29,7 +31,10 @@ def read_version():
         match = re.search(r"^version=(.+)$", f.read(), re.MULTILINE)
     if not match:
         raise SystemExit("module.prop 里找不到 version=")
-    return match.group(1).strip()
+    version = match.group(1).strip()
+    if not re.fullmatch(r"[0-9][0-9A-Za-z._-]*", version):
+        raise SystemExit("module.prop 里的版本号无效")
+    return version
 
 
 def check_service_sh():
@@ -62,18 +67,13 @@ def check_icon():
 
 def check_line_endings():
     """模块脚本必须是 LF；CRLF 会让设备上的 sh 直接语法错误。"""
-    for base, _dirs, files in os.walk(MODULE_DIR):
-        for name in files:
-            if not name.endswith((".sh", ".prop")):
-                continue
-            path = os.path.join(base, name)
-            with open(path, "rb") as f:
-                data = f.read()
-            if b"\r\n" in data:
-                raise SystemExit(
-                    "发现 CRLF 行尾，设备上会执行失败：%s\n"
-                    "请改成 LF 后再打包（.gitattributes 已强制 *.sh 为 LF）。" % path
-                )
+    for name in MODULE_FILES:
+        if name.endswith(".png"):
+            continue
+        path = os.path.join(MODULE_DIR, name)
+        with open(path, "rb") as f:
+            if b"\r\n" in f.read():
+                raise SystemExit("发现 CRLF 行尾，请改成 LF 后再打包：%s" % path)
 
 
 def main():
@@ -82,31 +82,24 @@ def main():
     check_line_endings()
     check_service_sh()
     check_icon()
-    os.makedirs(os.path.dirname(APK_DST), exist_ok=True)
-    shutil.copyfile(APK_SRC, APK_DST)
 
     version = read_version()
     os.makedirs(RELEASE_DIR, exist_ok=True)
     out = os.path.join(RELEASE_DIR, "XposedSmsCode-System-%s.zip" % version)
-    if os.path.exists(out):
-        os.remove(out)
-
-    count = 0
+    entries = {name: os.path.join(MODULE_DIR, name) for name in MODULE_FILES}
+    entries[APK_ENTRY] = APK_SRC
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
-        for base, _dirs, files in os.walk(MODULE_DIR):
-            for name in files:
-                full = os.path.join(base, name)
-                rel = os.path.relpath(full, MODULE_DIR).replace("\\", "/")
-                info = zipfile.ZipInfo.from_file(full, rel)
-                info.compress_type = zipfile.ZIP_DEFLATED
-                mode = 0o755 if name.endswith(".sh") else 0o644
-                info.external_attr = (0o100000 | mode) << 16
-                with open(full, "rb") as src, zf.open(info, "w") as dst:
-                    shutil.copyfileobj(src, dst)
-                count += 1
+        for name, path in entries.items():
+            info = zipfile.ZipInfo.from_file(path, name)
+            info.create_system = 3  # Unix, including archives built on Windows
+            info.compress_type = zipfile.ZIP_DEFLATED
+            mode = 0o755 if name.endswith((".sh", "/update-binary")) else 0o644
+            info.external_attr = (0o100000 | mode) << 16
+            with open(path, "rb") as src, zf.open(info, "w") as dst:
+                shutil.copyfileobj(src, dst)
 
     print("module zip: %s" % out)
-    print("entries: %d, size: %d bytes" % (count, os.path.getsize(out)))
+    print("entries: %d, size: %d bytes" % (len(entries), os.path.getsize(out)))
 
 
 if __name__ == "__main__":

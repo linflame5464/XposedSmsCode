@@ -6,38 +6,50 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
-import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 
-public class PrefBridge {
-
-    private static volatile SharedPreferences sCachedPreferences = null;
+/** Keep the phone's snapshot in memory only. A stale file must never authorize a later action. */
+public final class PrefBridge {
+    private static volatile SharedPreferences sCachedPreferences;
 
     private PrefBridge() {
     }
 
-    public static synchronized void updateCachedPreferences(Bundle bundle, Context context) {
-        if (bundle != null && !bundle.isEmpty()) {
-            sCachedPreferences = new RemotePreferences(bundle);
-            XLog.d("Updated in-memory cached preferences");
-            if (context != null) {
-                try {
-                    SharedPreferences localSp = context.getSharedPreferences("xsmscode_phone_prefs", Context.MODE_PRIVATE);
-                    SharedPreferences.Editor editor = localSp.edit();
-                    for (String key : bundle.keySet()) {
-                        Object val = bundle.get(key);
-                        if (val instanceof Boolean) editor.putBoolean(key, (Boolean) val);
-                        else if (val instanceof String) editor.putString(key, (String) val);
-                        else if (val instanceof Integer) editor.putInt(key, (Integer) val);
-                        else if (val instanceof Long) editor.putLong(key, (Long) val);
-                        else if (val instanceof Float) editor.putFloat(key, (Float) val);
-                    }
-                    editor.apply();
-                    XLog.d("Persisted preferences to local phone storage");
-                } catch (Throwable ignored) {}
-            }
+    public static synchronized void updateCachedPreferences(Bundle bundle) {
+        SharedPreferences updated = snapshot(bundle);
+        if (updated != null && (sCachedPreferences == null || !sCachedPreferences.getAll().equals(updated.getAll()))) {
+            sCachedPreferences = updated;
         }
+    }
+
+    private static SharedPreferences snapshot(Bundle bundle) {
+        if (bundle == null || !(bundle.get(PrefConst.KEY_ENABLE) instanceof Boolean)) return null;
+        // Also filter snapshots from an older app that has not yet restarted.
+        return new RemotePreferences(PrefSyncUtils.toBundle(new RemotePreferences(bundle), true));
+    }
+
+    public static void clearLegacyCache(Context phone) {
+        if (phone == null || !"com.android.phone".equals(phone.getPackageName())) return;
+        try {
+            phone.deleteSharedPreferences("xsmscode_phone_prefs");
+        } catch (RuntimeException unavailable) {
+            XLog.w("Legacy module preferences unavailable");
+        }
+    }
+
+    // 冷启动 IPC 期间可能收到更新广播，不让迟到的旧快照覆盖它。
+    private static synchronized SharedPreferences cacheIfAbsent(SharedPreferences loaded) {
+        if (sCachedPreferences == null) {
+            sCachedPreferences = loaded;
+        }
+        return sCachedPreferences;
+    }
+
+    /** No disk or Binder calls when checking whether a queued action was disabled. */
+    public static SharedPreferences latest(SharedPreferences snapshot) {
+        SharedPreferences current = sCachedPreferences;
+        return current != null ? current : snapshot;
     }
 
     public static SharedPreferences loadPreferences(Context context) {
@@ -45,54 +57,18 @@ public class PrefBridge {
             return sCachedPreferences;
         }
 
-        if (context == null) {
-            try {
-                Class<?> activityThreadClass = Class.forName("android.app.ActivityThread");
-                java.lang.reflect.Method currentAppMethod = activityThreadClass.getDeclaredMethod("currentApplication");
-                Object app = currentAppMethod.invoke(null);
-                if (app instanceof Context) {
-                    context = (Context) app;
-                }
-            } catch (Throwable ignored) {}
-        }
+        if (context == null) return null;
 
-        // 1. Check local phone storage (saved from previous broadcasts)
-        if (context != null) {
-            try {
-                SharedPreferences localSp = context.getSharedPreferences("xsmscode_phone_prefs", Context.MODE_PRIVATE);
-                if (!localSp.getAll().isEmpty()) {
-                    sCachedPreferences = localSp;
-                    XLog.d("Loaded preferences from local phone storage");
-                    return sCachedPreferences;
-                }
-            } catch (Throwable ignored) {}
-        }
-
-        // 2. Check DBProvider IPC
-        if (context != null) {
-            try {
-                Bundle b = context.getContentResolver().call(DBProvider.AUTHORITY_URI, "get_preferences", null, null);
-                if (b != null && !b.isEmpty()) {
-                    XLog.d("Loaded preferences from DBProvider IPC successfully");
-                    sCachedPreferences = new RemotePreferences(b);
-                    return sCachedPreferences;
-                }
-            } catch (Throwable t) {
-                XLog.w("Failed to load preferences from DBProvider: " + t.getMessage());
-            }
-        }
         try {
-            de.robv.android.xposed.XSharedPreferences xsp =
-                    new de.robv.android.xposed.XSharedPreferences(BuildConfig.APPLICATION_ID, PrefConst.PREF_NAME);
-            xsp.reload();
-            if (!xsp.getAll().isEmpty()) {
-                XLog.d("Loaded preferences from XSharedPreferences");
-                return xsp;
-            }
-        } catch (Throwable ignored) {}
+            Bundle b = context.getContentResolver().call(DBProvider.AUTHORITY_URI, "get_preferences", null, null);
+            SharedPreferences loaded = snapshot(b);
+            if (loaded != null) return cacheIfAbsent(loaded);
+        } catch (RuntimeException error) {
+            XLog.w("Failed to load preferences from DBProvider (%s)", error.getClass().getSimpleName());
+        }
 
-        // Shared defaults are supplied by PrefDefaults.
-        XLog.d("Loaded preferences using safe defaults (last resort)");
-        return new RemotePreferences(PrefDefaults.newBundle());
+        // A default-enabled snapshot is not evidence of consent. Retry on the next delivery.
+        XLog.d("No preferences available; leaving delivery untouched");
+        return sCachedPreferences;
     }
 }

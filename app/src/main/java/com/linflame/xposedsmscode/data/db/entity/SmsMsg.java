@@ -1,15 +1,10 @@
 package com.linflame.xposedsmscode.data.db.entity;
 
-import android.content.Context;
-import android.content.Intent;
 import android.os.Parcel;
 import android.os.Parcelable;
-import android.telephony.SmsMessage;
 
 import com.google.gson.annotations.Expose;
 import com.google.gson.annotations.SerializedName;
-import com.linflame.xposedsmscode.core.sms.SmsMessageUtils;
-import com.linflame.xposedsmscode.core.sms.SmsRoutingUtils;
 
 import org.greenrobot.greendao.annotation.Entity;
 import org.greenrobot.greendao.annotation.Generated;
@@ -74,28 +69,6 @@ public class SmsMsg implements Parcelable {
     @Expose
     @SerializedName("icon_package")
     private String iconPackage;
-
-    public static SmsMsg fromIntent(Intent intent) {
-        return fromIntent(intent, null);
-    }
-
-    public static SmsMsg fromIntent(Intent intent, Context context) {
-        SmsMessage[] smsMessageParts = SmsMessageUtils.fromIntent(intent);
-        String sender = smsMessageParts[0].getDisplayOriginatingAddress();
-        String body = SmsMessageUtils.getMessageBody(smsMessageParts);
-
-        sender = Normalizer.normalize(sender, Normalizer.Form.NFC);
-        body = Normalizer.normalize(body, Normalizer.Form.NFC);
-
-        int subId = SmsRoutingUtils.readSubId(intent);
-        int slot = SmsRoutingUtils.resolveSlot(context, subId, intent);
-
-        SmsMsg message = new SmsMsg();
-        message.setSender(sender).setBody(body);
-        message.setSubId(subId >= 0 ? subId : null);
-        message.setSimSlot(slot >= 0 ? slot : null);
-        return message;
-    }
 
     /**
      * 用短信字段直接构造。
@@ -298,18 +271,6 @@ public class SmsMsg implements Parcelable {
 
     @Override
     public String toString() {
-        return "SmsMsg{" +
-                "id=" + id +
-                ", sender='" + sender + '\'' +
-                ", body='" + body + '\'' +
-                ", date=" + date +
-                ", company='" + company + '\'' +
-                ", smsCode='" + smsCode + '\'' +
-                ", simSlot=" + simSlot +
-                ", subId=" + subId +
-                ", simNumber='" + simNumber + '\'' +
-                ", favorite=" + favorite +
-                ", iconPackage='" + iconPackage + '\'' +
-                '}';
+        return "SmsMsg{redacted}";
     }
 }

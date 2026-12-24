@@ -14,10 +14,13 @@ public final class SmsRouter {
     }
 
     public static boolean shouldProcess(SmsEnvelope envelope, SharedPreferences sp) {
-        if (envelope == null) return false;
+        if (envelope == null || sp == null) return false;
         if (envelope.getSource() == SmsEnvelope.Source.INTENT && !envelope.isDeliverAction()) {
             return false;
         }
-        return sp == null || XSPUtils.isEnabled(sp);
+        if (envelope.getSource() == SmsEnvelope.Source.PARTS && !XSPUtils.blockSmsEnabled(sp)) {
+            return false;
+        }
+        return XSPUtils.isEnabled(sp);
     }
 }

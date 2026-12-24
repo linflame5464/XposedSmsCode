@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
@@ -79,6 +80,7 @@ import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.StyleTextField
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
+import com.linflame.xposedsmscode.ui.navigation.LocalPageEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,11 +107,20 @@ internal data class CodeRecordUiState(
     val favoritesOnly: Boolean = false,
     val editing: Boolean = false,
     val selectedIds: Set<Long> = emptySet(),
-    val isRefreshing: Boolean = true,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val detail: SmsMsg? = null
 ) {
     val allSelected: Boolean
         get() = records.isNotEmpty() && records.all { it.id?.let(selectedIds::contains) == true }
+}
+
+@Composable
+internal fun CodeRecordUiState.recordSubtitle(): String = when {
+    // Reserve the subtitle line in both app bars without reporting a false zero count.
+    isLoading -> "\u200B"
+    editing -> stringResource(R.string.edit_smscode_records)
+    else -> pluralStringResource(R.plurals.record_count, records.size, records.size)
 }
 
 /** 两套皮肤共用的交互回调。 */
@@ -151,7 +162,8 @@ fun CodeRecordScreen(
     val loader = rememberRecordLoader()
     var snapshot by remember { mutableStateOf(RecordSnapshot()) }
     var records by remember { mutableStateOf<List<SmsMsg>>(emptyList(), referentialEqualityPolicy()) }
-    var isRefreshing by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(editing, searching, style) {
@@ -191,8 +203,9 @@ fun CodeRecordScreen(
     ) {
         simPermissionGranted = com.linflame.xposedsmscode.core.sim.SimCardReader.hasPermission(context)
     }
-    LaunchedEffect(Unit) {
-        if (!simPermissionGranted) {
+    val pageReady = LocalPageEntry.current.contentReady
+    LaunchedEffect(pageReady) {
+        if (pageReady && !simPermissionGranted) {
             simPermissionLauncher.launch(
                 arrayOf(
                     android.Manifest.permission.READ_PHONE_STATE,
@@ -361,8 +374,7 @@ fun CodeRecordScreen(
 
     // A single effect owns route activation, activity resume and explicit refreshes.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val visible = isActive && lifecycle.isAtLeast(Lifecycle.State.RESUMED) &&
-        com.linflame.xposedsmscode.ui.navigation.LocalPageReady.current
+    val visible = pageReady && isActive && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     LaunchedEffect(visible, refreshToken, preferenceRevision, simPermissionGranted) {
         if (!visible) return@LaunchedEffect
         try {
@@ -376,9 +388,12 @@ fun CodeRecordScreen(
         } catch (t: Exception) {
             if (t is CancellationException) throw t
             XLog.e("Failed to load SMS code records", t)
+            scope.launch { notify(context.getString(R.string.record_load_failed)) }
         } finally {
             isRefreshing = false
         }
+        // A permission prompt or pause can cancel the first read. Don't show an empty list in between.
+        isLoading = false
     }
 
     BackHandler(enabled = editing) {
@@ -395,6 +410,7 @@ fun CodeRecordScreen(
         favoritesOnly = favoritesOnly,
         editing = editing,
         selectedIds = selectedIds,
+        isLoading = isLoading,
         isRefreshing = isRefreshing,
         detail = detailId?.let { id -> records.firstOrNull { it.id == id } }
     )

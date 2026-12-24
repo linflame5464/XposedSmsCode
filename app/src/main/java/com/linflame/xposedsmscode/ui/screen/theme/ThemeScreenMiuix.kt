@@ -230,16 +230,12 @@ internal fun ThemeScreenMiuix(
                 }
                 item(key = "interface") {
                     ThemeSettingsGroup(R.string.settings_theme_group_interface) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            SwitchPreference(
-                                title = stringResource(id = R.string.settings_enable_blur),
-                                summary = stringResource(id = R.string.settings_enable_blur_summary),
-                                checked = state.blur,
-                                onCheckedChange = {
-                                    actions.onSetBlur(it)
-                                }
-                            )
-                        }
+                        SwitchPreference(
+                            title = stringResource(id = R.string.settings_enable_blur),
+                            summary = stringResource(id = R.string.settings_enable_blur_summary),
+                            checked = state.blur,
+                            onCheckedChange = actions.onSetBlur,
+                        )
                         var sliderValue by remember(state.pageScale) { mutableFloatStateOf(state.pageScale) }
                         ArrowPreference(
                             title = stringResource(id = R.string.settings_page_scale),

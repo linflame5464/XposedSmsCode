@@ -12,8 +12,6 @@ import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
 import com.linflame.xposedsmscode.data.db.DBManager;
 import com.linflame.xposedsmscode.data.db.entity.AppInfo;
-import com.linflame.xposedsmscode.feature.store.EntityStoreManager;
-import com.linflame.xposedsmscode.feature.store.EntityType;
 import android.content.pm.PackageManager;
 
 import java.io.InputStreamReader;
@@ -181,7 +179,6 @@ public final class SettingsBackup {
             apps.add(new AppInfo(pkg, label, true));
         }
         if (!apps.isEmpty()) db.insertOrReplaceInTx(AppInfo.class, apps);
-        EntityStoreManager.storeEntitiesToFile(EntityType.BLOCKED_APP, db.queryAllBlockedApps());
     }
 
     private static void writeValue(JsonWriter writer, String key, Object value) throws Exception {
@@ -473,4 +470,3 @@ public final class SettingsBackup {
         return context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE);
     }
 }
-

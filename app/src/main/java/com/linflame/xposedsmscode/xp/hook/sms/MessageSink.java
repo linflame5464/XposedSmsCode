@@ -2,14 +2,14 @@ package com.linflame.xposedsmscode.xp.hook.sms;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 import android.os.Handler;
 
-import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.core.log.SmsTrace;
+import com.linflame.xposedsmscode.core.log.SmsTrace.Result;
+import com.linflame.xposedsmscode.core.log.SmsTrace.Step;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.AutoInputAction;
-import com.linflame.xposedsmscode.xp.hook.code.action.impl.CancelNotifyAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.CopyToClipboardAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.KillMeAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.NotifyAction;
@@ -17,74 +17,55 @@ import com.linflame.xposedsmscode.xp.hook.code.action.impl.OperateSmsAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.RecordSmsAction;
 import com.linflame.xposedsmscode.xp.hook.code.action.impl.ToastAction;
 
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
  * 验证码识别之后的所有“副作用”（复制、通知、记录、自动输入、删除、清理）。
  *
- * <p>全部在后台线程池执行，逐个 Action 自己兜异常；这里再包一层，
- * 保证某个 Action 失败不会回溯到短信投递线程。</p>
+ * <p>只向主线程或线程池提交任务，不在投递线程等待通知、记录等任务完成。</p>
  */
 public final class MessageSink {
 
     private MessageSink() {
     }
 
-    public static void dispatch(Context pluginContext, Context phoneContext, SmsMsg smsMsg,
-                                SharedPreferences sp, ScheduledExecutorService executor,
-                                Handler uiHandler) {
-        if (smsMsg == null || executor == null) return;
-        try {
-            uiHandler.post(new CopyToClipboardAction(pluginContext, phoneContext, smsMsg, sp));
-            uiHandler.post(new ToastAction(pluginContext, phoneContext, smsMsg, sp));
-
-            if (XSPUtils.autoInputCodeEnabled(sp)) {
-                AutoInputAction autoInputAction =
-                        new AutoInputAction(pluginContext, phoneContext, smsMsg, sp);
-                long autoInputDelay = Math.round(XSPUtils.getAutoInputCodeDelay(sp) * 1000.0);
-                executor.schedule(autoInputAction, autoInputDelay, TimeUnit.MILLISECONDS);
+    static boolean dispatch(Context pluginContext, Context phoneContext, SmsMsg smsMsg,
+                                SharedPreferences sp, ScheduledThreadPoolExecutor executor,
+                                Handler uiHandler, boolean inboxEligible, SmsTrace trace) {
+        if (smsMsg == null || executor.isShutdown() || executor.getQueue().size() >= 128) return false;
+        if (XSPUtils.copyToClipboardEnabled(sp)) {
+            if (!uiHandler.post(new CopyToClipboardAction(pluginContext, phoneContext, smsMsg, sp)
+                    .traced(trace, Step.COPY))) {
+                trace.mark(Step.COPY, Result.FAILED);
+                return false;
             }
-
-            NotifyAction notifyAction = new NotifyAction(pluginContext, phoneContext, smsMsg, sp);
-            ScheduledFuture<?> notificationFuture =
-                    executor.schedule(notifyAction, 0, TimeUnit.MILLISECONDS);
-
-            RecordSmsAction recordSmsAction =
-                    new RecordSmsAction(pluginContext, phoneContext, smsMsg, sp);
-            executor.schedule(recordSmsAction, 0, TimeUnit.MILLISECONDS);
-
-            OperateSmsAction operateSmsAction =
-                    new OperateSmsAction(pluginContext, phoneContext, smsMsg, sp);
-            executor.schedule(operateSmsAction, 3000, TimeUnit.MILLISECONDS);
-
-            KillMeAction killMeAction = new KillMeAction(pluginContext, phoneContext, smsMsg, sp);
-            executor.schedule(killMeAction, 4000, TimeUnit.MILLISECONDS);
-
-            scheduleNotificationCancel(pluginContext, phoneContext, smsMsg, sp, executor,
-                    notificationFuture);
-        } catch (Throwable t) {
-            XLog.e("MessageSink dispatch failed (message already handled)", t);
+        } else trace.mark(Step.COPY, Result.DISABLED);
+        if (XSPUtils.shouldShowToast(sp) && !uiHandler.post(
+                new ToastAction(pluginContext, phoneContext, smsMsg, sp).traced(trace, Step.TOAST))) {
+            trace.mark(Step.TOAST, Result.FAILED);
+            return false;
         }
-    }
-
-    private static void scheduleNotificationCancel(Context pluginContext, Context phoneContext,
-                                                   SmsMsg smsMsg, SharedPreferences sp,
-                                                   ScheduledExecutorService executor,
-                                                   ScheduledFuture<?> notificationFuture) {
-        try {
-            Bundle bundle = (Bundle) notificationFuture.get(10, TimeUnit.SECONDS);
-            if (bundle != null && bundle.containsKey(NotifyAction.NOTIFY_RETENTION_TIME)) {
-                long delay = bundle.getLong(NotifyAction.NOTIFY_RETENTION_TIME, 0L);
-                int notificationId = bundle.getInt(NotifyAction.NOTIFY_ID, 0);
-                CancelNotifyAction cancelNotifyAction =
-                        new CancelNotifyAction(pluginContext, phoneContext, smsMsg, sp);
-                cancelNotifyAction.setNotificationId(notificationId);
-                executor.schedule(cancelNotifyAction, delay, TimeUnit.MILLISECONDS);
-            }
-        } catch (Throwable t) {
-            XLog.e("Error in notification future get()", t);
+        if (XSPUtils.showCodeNotification(sp)) {
+            executor.execute(new NotifyAction(pluginContext, phoneContext, smsMsg, sp).traced(trace, Step.NOTIFY));
+        } else trace.mark(Step.NOTIFY, Result.DISABLED);
+        if (XSPUtils.recordSmsCodeEnabled(sp)) {
+            executor.execute(new RecordSmsAction(pluginContext, phoneContext, smsMsg, sp).traced(trace, Step.RECORD));
+        } else trace.mark(Step.RECORD, Result.DISABLED);
+        if (XSPUtils.autoInputCodeEnabled(sp)) {
+            long delay = Math.round(XSPUtils.getAutoInputCodeDelay(sp) * 1000.0);
+            executor.schedule(new AutoInputAction(pluginContext, phoneContext, smsMsg, sp)
+                    .traced(trace, Step.INPUT), delay, TimeUnit.MILLISECONDS);
+        } else trace.mark(Step.INPUT, Result.DISABLED);
+        if (inboxEligible && !XSPUtils.blockSmsEnabled(sp)
+                && (XSPUtils.markAsReadEnabled(sp) || XSPUtils.deleteSmsEnabled(sp))) {
+            executor.schedule(new OperateSmsAction(pluginContext, phoneContext, smsMsg, sp)
+                    .traced(trace, Step.INBOX), 3, TimeUnit.SECONDS);
         }
+        if (XSPUtils.killMeEnabled(sp) && !XSPUtils.notifyFromApp(sp)) {
+            executor.schedule(new KillMeAction(pluginContext, phoneContext, null, sp)
+                    .traced(trace, Step.CLEANUP), 4, TimeUnit.SECONDS);
+        }
+        return true;
     }
 }

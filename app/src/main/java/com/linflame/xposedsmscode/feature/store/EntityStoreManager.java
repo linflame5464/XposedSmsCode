@@ -5,23 +5,23 @@ import com.linflame.xposedsmscode.core.util.StorageUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Put and get blocked app info in files.
+ * Local rule files and narrowly scoped legacy cache cleanup.
  */
 public class EntityStoreManager {
 
     private static final String CODE_RULE_TEMPLATE_FILE_NAME = "code_rule_template";
-    private static final String CODE_RULES_FILE_NAME = "code_rules";
-    private static final String BLOCKED_APPS_FILE_NAME = "blocked_apps";
     private static final String PREV_CODE_RECORD = "prev_code_record";
 
     private EntityStoreManager() {
@@ -29,10 +29,6 @@ public class EntityStoreManager {
 
     private static String fileNameOf(EntityType entityType) {
         switch (entityType) {
-            case BLOCKED_APP:
-                return BLOCKED_APPS_FILE_NAME;
-            case CODE_RULES:
-                return CODE_RULES_FILE_NAME;
             case CODE_RULE_TEMPLATE:
                 return CODE_RULE_TEMPLATE_FILE_NAME;
             case PREV_SMS_MSG:
@@ -46,37 +42,36 @@ public class EntityStoreManager {
         return new File(dir, fileNameOf(entityType));
     }
 
+    /** 只清理指定目录中的旧明文去重缓存，不遍历目录，也不跟随链接。 */
+    public static void clearLegacyPreviousMessage(File dir) {
+        if (dir == null) return;
+        try {
+            if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return;
+            Path previous = getStoreFile(dir, EntityType.PREV_SMS_MSG).toPath();
+            if (Files.isRegularFile(previous, LinkOption.NOFOLLOW_LINKS)) {
+                Files.deleteIfExists(previous);
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // 存储尚未就绪或不可访问：下次初始化时重试，不能影响宿主。
+        }
+    }
+
     public static <T> boolean storeEntitiesToFile(EntityType entityType, List<T> entities) {
         return storeEntitiesToFile(StorageUtils.getFilesDir(), entityType, entities);
     }
 
-    /**
-     * 电话进程（uid 1001）写不了模块 App 的外部目录，需要按进程自己的目录读写。
-     * 见 {@code SmsParseAction} 里 PREV_SMS_MSG 的用法。
-     */
+    /** PREV_SMS_MSG 只保留给旧版缓存清理；其他文件沿用目录的访问限制。 */
     public static <T> boolean storeEntitiesToFile(File dir, EntityType entityType, List<T> entities) {
-        OutputStreamWriter osw = null;
-        try {
-            File storeFile = getStoreFile(dir, entityType);
-            osw = new OutputStreamWriter(new FileOutputStream(storeFile), StandardCharsets.UTF_8);
-
-            JsonUtils.toJson(entities, osw, true);
-
-            // set file world writable
-            StorageUtils.setFileWorldWritable(storeFile, 0);
+        if (dir == null || entityType == EntityType.PREV_SMS_MSG) return false;
+        try (Writer writer = Files.newBufferedWriter(getStoreFile(dir, entityType).toPath(),
+                StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                StandardOpenOption.TRUNCATE_EXISTING, LinkOption.NOFOLLOW_LINKS)) {
+            JsonUtils.toJson(entities, writer, true);
             return true;
         } catch (Exception e) {
-            XLog.e("store entities to file failed", e);
-        } finally {
-            if (osw != null) {
-                try {
-                    osw.close();
-                } catch (IOException ioException) {
-                    // ignore
-                }
-            }
+            XLog.e("Could not save entity file");
+            return false;
         }
-        return false;
     }
 
     public static <T> boolean storeEntityToFile(EntityType entityType, T entity) {
@@ -96,26 +91,15 @@ public class EntityStoreManager {
     }
 
     public static <T> List<T> loadEntitiesFromFile(File dir, EntityType entityType, Class<T> entityClass) {
+        if (dir == null || entityType == EntityType.PREV_SMS_MSG) return new ArrayList<>();
         File storeFile = getStoreFile(dir, entityType);
-        if (!storeFile.exists()) {
+        if (!Files.isRegularFile(storeFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
             return new ArrayList<>();
         }
-        InputStreamReader isr = null;
-        try {
-            isr = new InputStreamReader(
-                    new FileInputStream(storeFile), StandardCharsets.UTF_8);
-
-            return JsonUtils.listFromJson(isr, entityClass, true);
+        try (Reader reader = Files.newBufferedReader(storeFile.toPath(), StandardCharsets.UTF_8)) {
+            return JsonUtils.listFromJson(reader, entityClass, true);
         } catch (Exception e) {
-            XLog.e("load entities from file failed", e);
-        } finally {
-            if (isr != null) {
-                try {
-                    isr.close();
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-            }
+            XLog.e("Could not load entity file");
         }
         return new ArrayList<>();
     }

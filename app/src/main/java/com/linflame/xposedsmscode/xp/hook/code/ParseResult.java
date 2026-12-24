@@ -1,18 +1,10 @@
 package com.linflame.xposedsmscode.xp.hook.code;
 
-public class ParseResult {
-
-    private boolean blockSms;
-
-    public ParseResult() {
-
-    }
+/** Only BLOCK can short-circuit delivery. Skipped calls are not successful parses. */
+public enum ParseResult {
+    SKIPPED, NO_CODE, HANDLED, BLOCK, FAILED;
 
     public boolean isBlockSms() {
-        return blockSms;
-    }
-
-    public void setBlockSms(boolean blockSms) {
-        this.blockSms = blockSms;
+        return this == BLOCK;
     }
 }

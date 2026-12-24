@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -93,7 +92,7 @@ fun BottomBarMiuix(
             FloatingBottomBarItem(
                 selected = mainState.selectedPage == index,
                 onClick = { activateTab(index) },
-                modifier = tabModifier.testTag("nav_$index"),
+                modifier = tabModifier,
             ) {
                 Icon(imageVector = item.miuixIcon, contentDescription = labels[index], modifier = Modifier.size(24.dp))
                 if (showLabels) {

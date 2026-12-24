@@ -14,6 +14,7 @@ import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.ui.compose.StyledActivity
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.navigation.Route
+import com.linflame.xposedsmscode.ui.navigation.page
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
@@ -47,14 +48,14 @@ class ComposeCodeRecordActivity : StyledActivity() {
             effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
             onBack = { if (backStack.size > 1) backStack.removeLastOrNull() else finish() },
         ) {
-            entry<Route.Records>(swipeDismiss = if (editing) NavSwipeDirection.None else swipe) {
+            page<Route.Records>(swipeDismiss = if (editing) NavSwipeDirection.None else swipe) {
                 CodeRecordScreen(
                     onBack = { finish() },
                     onEditingChange = { editing = it },
                     isActive = backStack.lastOrNull() == Route.Records,
                 )
             }
-            entry<Route.RecordCleanup>(swipeDismiss = swipe) { RecordCleanupScreen { backStack.removeLastOrNull() } }
+            page<Route.RecordCleanup>(swipeDismiss = swipe) { RecordCleanupScreen { backStack.removeLastOrNull() } }
         }
     }
     companion object {

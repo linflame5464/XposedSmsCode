@@ -1,8 +1,8 @@
 package com.linflame.xposedsmscode.xp.hook.code.action.impl;
 
 import android.content.Context;
-import android.os.Bundle;
 
+import com.linflame.xposedsmscode.core.log.SmsTrace.Result;
 import com.linflame.xposedsmscode.core.util.ClipboardUtils;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
@@ -20,20 +20,11 @@ public class CopyToClipboardAction extends RunnableAction {
     }
 
     @Override
-    public Bundle action() {
-        if (XSPUtils.copyToClipboardEnabled(xsp)) {
-            copyToClipboard();
-        }
-        return null;
-    }
-
-    private void copyToClipboard() {
+    protected Result action(SharedPreferences current) {
+        if (!XSPUtils.copyToClipboardEnabled(current)) return Result.DISABLED;
         Context targetContext = (mPhoneContext != null) ? mPhoneContext : mPluginContext;
-        if (targetContext != null && mSmsMsg != null) {
-            com.linflame.xposedsmscode.core.log.XLog.d("Copying verification code to clipboard");
-            ClipboardUtils.copyToClipboard(targetContext, mSmsMsg.getSmsCode());
-        } else {
-            com.linflame.xposedsmscode.core.log.XLog.e("copyToClipboard skipped: targetContext or mSmsMsg is null");
-        }
+        if (targetContext == null || mSmsMsg == null) return Result.UNAVAILABLE;
+        return ClipboardUtils.copyToClipboard(targetContext, mSmsMsg.getSmsCode())
+                ? Result.COPIED : Result.UNAVAILABLE;
     }
 }

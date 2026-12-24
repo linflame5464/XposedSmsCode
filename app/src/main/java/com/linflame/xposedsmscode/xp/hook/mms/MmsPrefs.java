@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
-import com.linflame.xposedsmscode.core.prefs.PrefBridge;
 import com.linflame.xposedsmscode.core.prefs.RemotePreferences;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 
@@ -23,13 +22,9 @@ public final class MmsPrefs {
             }
         } catch (Throwable t) {
             if (log != null) {
-                log.log(android.util.Log.WARN, "Failed to load prefs in mms: " + t.getMessage());
+                log.log(android.util.Log.WARN, "Failed to load prefs in mms");
             }
         }
-        try {
-            return PrefBridge.loadPreferences(context);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return null; // No confirmed preferences: leave the original notification intact.
     }
 }
