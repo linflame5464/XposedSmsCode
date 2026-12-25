@@ -58,6 +58,8 @@ public class ModernHookEntry extends XposedModule {
     private volatile Context mPhoneContext;
     private volatile Context mPluginContext;
     private volatile boolean mDeliveryHookReady;
+    // Accessed only on the single maintenance thread, never on the SMS delivery thread.
+    private boolean mPreferencesStarted;
     private final DispatchGuard mDispatch = new DispatchGuard();
     private final DispatchGuard mNotificationDispatch = new DispatchGuard();
     private final ActivationHeartbeat mHeartbeat = new ActivationHeartbeat();
@@ -600,17 +602,15 @@ public class ModernHookEntry extends XposedModule {
             try {
                 initNotificationChannel();
                 registerPrefChangeReceiver(mPhoneContext);
-                // Cold preference IPC must not block the host Application.onCreate thread.
-                SmsExecutors.maintenance(this::registerCopyCodeReceiver, 0);
-                if (mDeliveryHookReady) mHeartbeat.send(mPhoneContext, ANDROID_PHONE_PACKAGE);
+                // Subscribe before checking storage so an unlock during startup cannot be missed.
                 registerActivationReceivers(mPhoneContext);
+                startPreferencesWhenUnlocked();
+                if (mDeliveryHookReady) mHeartbeat.send(mPhoneContext, ANDROID_PHONE_PACKAGE);
                 registerLogExportReceiver(mPhoneContext);
                 registerMmsLogReceiver(mPhoneContext);
                 com.linflame.xposedsmscode.xp.hook.mms.MmsCodeBridge.register(
                         mPhoneContext, mPluginContext, this::mmsLog);
-                requestPrefSync(mPhoneContext);
                 SmsExecutors.maintenance(() -> {
-                    PrefBridge.clearLegacyCache(mPhoneContext);
                     java.io.File files = mPhoneContext.getFilesDir();
                     if (files != null) EntityStoreManager.clearLegacyPreviousMessage(new java.io.File(files, "xsmscode"));
                     ProcessedSmsStore.initialize(mPhoneContext);
@@ -629,9 +629,9 @@ public class ModernHookEntry extends XposedModule {
                 public void onReceive(Context ctx, Intent intent) {
                     if (intent == null) return;
                     android.os.Bundle extras = intent.getExtras();
-                    if (extras != null) {
+                    if (extras != null && PrefBridge.isUserUnlocked(ctx)) {
                         PrefBridge.updateCachedPreferences(extras);
-                        registerCopyCodeReceiver();
+                        SmsExecutors.maintenance(ModernHookEntry.this::registerCopyCodeReceiver, 0);
                         log(Log.INFO, TAG, "Preferences synchronized in real-time in phone process");
                     }
                 }
@@ -641,6 +641,25 @@ public class ModernHookEntry extends XposedModule {
             log(Log.INFO, TAG, "Registered pref change receiver in phone process");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register pref change receiver: " + t.getClass().getSimpleName());
+        }
+    }
+
+    private void startPreferencesWhenUnlocked() {
+        SmsExecutors.maintenance(() -> {
+            if (mPreferencesStarted || !PrefBridge.isUserUnlocked(mPhoneContext)) return;
+            mPreferencesStarted = true;
+            requestPrefSync(mPhoneContext);
+            PrefBridge.clearLegacyCache(mPhoneContext);
+            loadInitialPreferences(0);
+        }, 0);
+    }
+
+    private void loadInitialPreferences(int attempt) {
+        // Broadcasts can populate the cache during backoff. Never delay or replay a delivery.
+        if (getModulePreferences() != null) {
+            registerCopyCodeReceiver();
+        } else if (attempt < 2) {
+            SmsExecutors.maintenance(() -> loadInitialPreferences(attempt + 1), attempt == 0 ? 500 : 2000);
         }
     }
 
@@ -659,15 +678,9 @@ public class ModernHookEntry extends XposedModule {
                 @Override
                 public void onReceive(Context ctx, Intent intent) {
                     if (intent != null && Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) {
-                        requestPrefSync(mPhoneContext);
-                        SmsExecutors.maintenance(this::refreshAfterUnlock, 0);
+                        startPreferencesWhenUnlocked();
                     }
                     if (mDeliveryHookReady) mHeartbeat.send(mPhoneContext, ANDROID_PHONE_PACKAGE);
-                }
-
-                private void refreshAfterUnlock() {
-                    PrefBridge.clearLegacyCache(mPhoneContext);
-                    registerCopyCodeReceiver();
                 }
             };
             IntentFilter filter = new IntentFilter();
@@ -717,7 +730,8 @@ public class ModernHookEntry extends XposedModule {
     private void registerCopyCodeReceiver() {
         if (mPhoneContext != null) {
             try {
-                SharedPreferences sp = getModulePreferences();
+                SharedPreferences sp = PrefBridge.latest(null);
+                if (sp == null) return;
                 XLog.setLogLevel(XSPUtils.isVerboseLogMode(sp) ? Log.VERBOSE : BuildConfig.LOG_LEVEL);
                 if (XSPUtils.isEnabled(sp) && XSPUtils.showCodeNotification(sp)) {
                     CopyCodeReceiver.registerMe(mPhoneContext);

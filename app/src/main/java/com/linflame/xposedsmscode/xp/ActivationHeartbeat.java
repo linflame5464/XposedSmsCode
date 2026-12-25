@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import com.linflame.xposedsmscode.BuildConfig;
+import com.linflame.xposedsmscode.core.prefs.PrefBridge;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.xp.hook.sms.SmsExecutors;
 
@@ -42,7 +43,7 @@ final class ActivationHeartbeat {
         } catch (RuntimeException ignored) {
             // A phone heartbeat can still be delivered to the provider.
         }
-        if ("com.android.phone".equals(source)) {
+        if ("com.android.phone".equals(source) && PrefBridge.isUserUnlocked(context)) {
             try {
                 context.getContentResolver().call(DBProvider.AUTHORITY_URI, "heartbeat", null, extras);
             } catch (RuntimeException ignored) {

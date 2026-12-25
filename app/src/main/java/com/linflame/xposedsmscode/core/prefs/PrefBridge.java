@@ -5,6 +5,7 @@ import com.linflame.xposedsmscode.core.log.XLog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.UserManager;
 
 import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.data.db.DBProvider;
@@ -52,12 +53,23 @@ public final class PrefBridge {
         return current != null ? current : snapshot;
     }
 
+    /** The module provider uses credential-protected storage, unlike the phone process. */
+    public static boolean isUserUnlocked(Context context) {
+        if (context == null) return false;
+        try {
+            UserManager users = context.getSystemService(UserManager.class);
+            return users != null && users.isUserUnlocked();
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
     public static SharedPreferences loadPreferences(Context context) {
         if (sCachedPreferences != null) {
             return sCachedPreferences;
         }
 
-        if (context == null) return null;
+        if (!isUserUnlocked(context)) return null;
 
         try {
             Bundle b = context.getContentResolver().call(DBProvider.AUTHORITY_URI, "get_preferences", null, null);

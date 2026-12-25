@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
+import com.linflame.xposedsmscode.core.prefs.PrefBridge;
 import com.linflame.xposedsmscode.core.prefs.RemotePreferences;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 
@@ -14,6 +15,7 @@ public final class MmsPrefs {
     }
 
     public static SharedPreferences load(Context context, LogSink log) {
+        if (!PrefBridge.isUserUnlocked(context)) return null;
         try {
             Bundle bundle = context.getContentResolver().call(
                     DBProvider.AUTHORITY_URI, "get_preferences", null, null);
