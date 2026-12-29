@@ -42,19 +42,15 @@
 
 从 4.8 升级到 4.9 前，建议在「数据 → 备份数据」选择「全部数据」，并妥善保管未加密的备份。覆盖安装后请重启手机，旧电话进程在重启前仍可能使用旧规则。新版数据库不支持直接降级。
 
-## 规则参考与鸣谢
-
-特别感谢 [magisk317](https://github.com/magisk317) 和各位贡献者公开并持续维护验证码识别规则、测试样例和解析引擎。
-
-- [magisk317/XposedSmsCode](https://github.com/magisk317/XposedSmsCode)：参考了自定义规则优先、通用规则兜底的分层匹配方式。
-- [magisk-smscode-rules](https://gitlab.com/magisk3171/shared/magisk-smscode-rules/-/tree/f4c2855914e8e1d82397cf52b077c4f143e69a97)（GPLv3）：参考了多语言和机构专用规则，并使用公开样例验证识别结果。
-- [magisk-smscode-core](https://gitlab.com/magisk3171/shared/magisk-smscode-core/-/blob/8dba4cc909fef6326515d4a19824e0a46964415a/rule/src/commonMain/kotlin/io/github/magisk317/smscode/rule/utils/SmsCodeUtils.kt)：参考了候选码过滤、单位排除和多关键词距离判定算法。
-
-本项目将相近模板合并为可编辑的离线内置规则，不会联网下载规则或读取邮箱通知。
-
 ## 引用
 
-基于 [tianma8023/XposedSmsCode](https://github.com/tianma8023/XposedSmsCode)，使用LibXposed、Jetpack Compose、Material 3 与 Miuix。界面结构与主题系统参考 [KernelSU](https://github.com/tiann/KernelSU) 的 Compose 实现。短信拦截实现参考 [NekoSMS](https://github.com/apsun/NekoSMS)。源码按 [GPLv3](LICENSE) 发布，第三方组件保留各自许可。
+基于 [tianma8023/XposedSmsCode](https://github.com/tianma8023/XposedSmsCode)，使用 LibXposed、Jetpack Compose、Material 3 与 Miuix。
+
+- 界面结构与主题系统参考 [KernelSU](https://github.com/tiann/KernelSU)。
+- 短信拦截实现参考 [NekoSMS](https://github.com/apsun/NekoSMS)。
+- 验证码识别规则与解析算法参考 [magisk317/XposedSmsCode](https://github.com/magisk317/XposedSmsCode)、[magisk-smscode-rules](https://gitlab.com/magisk3171/shared/magisk-smscode-rules) 和 [magisk-smscode-core](https://gitlab.com/magisk3171/shared/magisk-smscode-core)。
+
+感谢以上项目及其贡献者。源码按 [GPLv3](LICENSE) 发布，第三方组件保留各自许可。
 
 ## 更新日志
 

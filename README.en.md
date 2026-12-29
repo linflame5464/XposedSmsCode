@@ -42,19 +42,15 @@ Auto-input requires system permission and is skipped when the phone is locked or
 
 Before upgrading from 4.8 to 4.9, back up all data from the Data tab and keep the unencrypted backup safe. Install over the existing app and restart the phone so the phone process loads the new rules. The upgraded database does not support downgrading in place.
 
-## Rule sources and acknowledgments
-
-Special thanks to [magisk317](https://github.com/magisk317) and all contributors for sharing and maintaining their verification rules, test cases and parsing engine.
-
-- [magisk317/XposedSmsCode](https://github.com/magisk317/XposedSmsCode) inspired the layered matching order, with custom rules first and general rules as a fallback.
-- [magisk-smscode-rules](https://gitlab.com/magisk3171/shared/magisk-smscode-rules/-/tree/f4c2855914e8e1d82397cf52b077c4f143e69a97) (GPLv3) informed the multilingual and service-specific rules. We also used its public examples to verify extraction results.
-- [magisk-smscode-core](https://gitlab.com/magisk3171/shared/magisk-smscode-core/-/blob/8dba4cc909fef6326515d4a19824e0a46964415a/rule/src/commonMain/kotlin/io/github/magisk317/smscode/rule/utils/SmsCodeUtils.kt) informed candidate filtering, unit exclusions and distance calculations across multiple keywords.
-
-This project combines related templates into editable offline rules. The app does not fetch remote rules or read email notifications.
-
 ## Credits
 
-Based on [tianma8023/XposedSmsCode](https://github.com/tianma8023/XposedSmsCode). Uses LibXposed, Jetpack Compose, Material 3 and Miuix. The UI structure and theme system follow [KernelSU](https://github.com/tiann/KernelSU)'s Compose implementation. SMS interception references [NekoSMS](https://github.com/apsun/NekoSMS). Licensed under [GPLv3](LICENSE); third-party components retain their respective licenses.
+Based on [tianma8023/XposedSmsCode](https://github.com/tianma8023/XposedSmsCode) and built with LibXposed, Jetpack Compose, Material 3 and Miuix.
+
+- [KernelSU](https://github.com/tiann/KernelSU) inspired the UI structure and theming.
+- [NekoSMS](https://github.com/apsun/NekoSMS) informed the SMS interception logic.
+- The verification code rules and parsing algorithms draw on [magisk317/XposedSmsCode](https://github.com/magisk317/XposedSmsCode), [magisk-smscode-rules](https://gitlab.com/magisk3171/shared/magisk-smscode-rules) and [magisk-smscode-core](https://gitlab.com/magisk3171/shared/magisk-smscode-core).
+
+Thanks to these projects and their contributors. This project is licensed under [GPLv3](LICENSE). Third-party components retain their respective licenses.
 
 ## Changelog
 
