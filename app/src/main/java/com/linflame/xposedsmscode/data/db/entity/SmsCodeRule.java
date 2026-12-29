@@ -5,6 +5,7 @@ import android.os.Parcelable;
 
 import com.google.gson.annotations.Expose;
 import com.google.gson.annotations.SerializedName;
+import com.linflame.xposedsmscode.core.sms.RuleDefaults;
 import com.linflame.xposedsmscode.feature.backup.BackupConst;
 
 import org.greenrobot.greendao.annotation.Entity;
@@ -17,7 +18,7 @@ import java.util.Objects;
 
 @Entity(
         indexes = {
-            @Index(value = "company, codeKeyword, codeRegex", unique = true)
+            @Index(value = "kind, company, codeKeyword, codeRegex", unique = true)
         }
 )
 public class SmsCodeRule implements Parcelable {
@@ -51,6 +52,33 @@ public class SmsCodeRule implements Parcelable {
     @NotNull
     private String codeRegex;
 
+    @SerializedName("name")
+    @Expose
+    @NotNull
+    private String name = "";
+
+    @SerializedName("description")
+    @Expose
+    @NotNull
+    private String description = "";
+
+    @SerializedName("kind")
+    @Expose
+    @NotNull
+    private String kind = RuleDefaults.CUSTOM;
+
+    @SerializedName("enabled")
+    @Expose
+    private boolean enabled = true;
+
+    @SerializedName(BackupConst.KEY_PRIORITY)
+    @Expose
+    private int priority = RuleDefaults.CUSTOM_PRIORITY;
+
+    // The backup reader calls setters only for fields present in the JSON. An explicit
+    // empty string or true is different from an absent field in a legacy backup.
+    private transient boolean hasName, hasDescription, hasEnabled, hasPriority;
+
     public SmsCodeRule(String company, @NotNull String codeKeyword,
                        @NotNull String codeRegex) {
         this.company = company;
@@ -67,6 +95,11 @@ public class SmsCodeRule implements Parcelable {
         company = in.readString();
         codeKeyword = in.readString();
         codeRegex = in.readString();
+        setName(in.readString());
+        setDescription(in.readString());
+        setKind(in.readString());
+        setEnabled(in.readByte() != 0);
+        setPriority(in.readInt());
     }
 
     @Generated(hash = 1853112924)
@@ -106,6 +139,58 @@ public class SmsCodeRule implements Parcelable {
         this.codeRegex = codeRegex;
     }
 
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+        hasName = true;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+        hasDescription = true;
+    }
+
+    public String getKind() {
+        return kind;
+    }
+
+    public void setKind(String kind) {
+        this.kind = kind;
+        if (!hasPriority) priority = RuleDefaults.defaultPriority(kind);
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+        hasEnabled = true;
+    }
+
+    public int getPriority() {
+        return priority;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = priority;
+        hasPriority = true;
+    }
+
+    public void fillMissingMetadataFrom(SmsCodeRule existing) {
+        if (!hasName) setName(existing.name);
+        if (!hasDescription) setDescription(existing.description);
+        if (!hasEnabled) setEnabled(existing.enabled);
+        if (!hasPriority) setPriority(existing.priority);
+    }
+
     public Long getId() {
         return this.id;
     }
@@ -119,14 +204,15 @@ public class SmsCodeRule implements Parcelable {
         if (this == o) return true;
         if (!(o instanceof SmsCodeRule)) return false;
         SmsCodeRule that = (SmsCodeRule) o;
-        return Objects.equals(company, that.company) &&
+        return Objects.equals(kind, that.kind) &&
+                Objects.equals(company, that.company) &&
                 Objects.equals(codeKeyword, that.codeKeyword) &&
                 Objects.equals(codeRegex, that.codeRegex);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(company, codeKeyword, codeRegex);
+        return Objects.hash(kind, company, codeKeyword, codeRegex);
     }
 
     @Override
@@ -145,6 +231,11 @@ public class SmsCodeRule implements Parcelable {
         dest.writeString(company);
         dest.writeString(codeKeyword);
         dest.writeString(codeRegex);
+        dest.writeString(name);
+        dest.writeString(description);
+        dest.writeString(kind);
+        dest.writeByte((byte) (enabled ? 1 : 0));
+        dest.writeInt(priority);
     }
 
     public static final Creator<SmsCodeRule> CREATOR = new Creator<SmsCodeRule>() {
@@ -164,6 +255,15 @@ public class SmsCodeRule implements Parcelable {
         this.company = newRule.company;
         this.codeKeyword = newRule.codeKeyword;
         this.codeRegex = newRule.codeRegex;
+        this.name = newRule.name;
+        this.description = newRule.description;
+        this.kind = newRule.kind;
+        this.enabled = newRule.enabled;
+        this.priority = newRule.priority;
+        this.hasName = newRule.hasName;
+        this.hasDescription = newRule.hasDescription;
+        this.hasEnabled = newRule.hasEnabled;
+        this.hasPriority = newRule.hasPriority;
     }
 
     @Override

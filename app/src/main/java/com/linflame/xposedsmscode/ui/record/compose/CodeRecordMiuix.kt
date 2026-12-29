@@ -257,6 +257,11 @@ internal fun MiuixCodeRecordScaffold(
 @Composable
 private fun RecordMenu(state: CodeRecordUiState, actions: CodeRecordActions) {
     GlassMenuButton(MiuixIcons.Symbol.MoreCircle.toImageVector(), stringResource(R.string.record_action_more)) { dismiss ->
+        GlassPopupItem(
+            text = stringResource(if (state.editing) R.string.rematch_selected else R.string.rematch_list),
+            enabled = if (state.editing) state.selectedIds.isNotEmpty() else state.records.isNotEmpty(),
+            onClick = { dismiss(); actions.onRematch() },
+        )
         if (state.editing) {
             GlassPopupItem(text = stringResource(R.string.record_action_assign_card), enabled = state.selectedIds.isNotEmpty(),
                 onClick = { dismiss(); actions.onAssignSim() })

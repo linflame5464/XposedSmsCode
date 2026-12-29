@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,7 +29,14 @@ import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.BuildConfig
 import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.core.constant.PrefConst
+import com.linflame.xposedsmscode.core.sms.CodeExtractor
 import com.linflame.xposedsmscode.core.sms.SmsCodeUtils
+import com.linflame.xposedsmscode.data.db.DBManager
+import com.linflame.xposedsmscode.ui.rule.displayName
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.linflame.xposedsmscode.data.http.ApiConst
 import com.linflame.xposedsmscode.ui.compose.SelectionRow
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
@@ -138,8 +147,11 @@ fun AppParserTestDialog(
     context: Context,
     onDismiss: () -> Unit,
 ) {
-    var content by rememberSaveable { mutableStateOf("") }
-    var result by rememberSaveable { mutableStateOf<String?>(null) }
+    // Only evaluate locally. Do not persist the pasted message or run delivery actions.
+    val scope = rememberCoroutineScope()
+    var content by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<String?>(null) }
+    var running by remember { mutableStateOf(false) }
     StyleDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.parser_title)) },
@@ -147,21 +159,35 @@ fun AppParserTestDialog(
             Column {
                 StyleTextField(
                     value = content,
-                    onValueChange = { content = it },
+                    onValueChange = { content = it; result = null },
                     label = { Text(stringResource(R.string.sms_content)) },
-                    minLines = 3
+                    minLines = 3, maxLines = 7,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                if (result != null) {
-                    Text(text = stringResource(R.string.parse_result, result ?: ""))
-                }
+                result?.let { Text(it) }
             }
         },
         confirmButton = {
-            StyleTextButton(onClick = {
-                val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
-                val code = SmsCodeUtils.parseSmsCodeIfExists(context, content, prefs)
-                result = if (code.isNullOrEmpty()) context.getString(R.string.no_code_found) else code
-            }) { Text(stringResource(R.string.parse)) }
+            StyleTextButton(enabled = !running && content.isNotBlank(), onClick = {
+                val input = content
+                running = true
+                scope.launch {
+                    try {
+                        val match = withContext(Dispatchers.IO) {
+                            val prefs = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE)
+                            CodeExtractor.find(DBManager.get(context).queryAllSmsCodeRules(), input, SmsCodeUtils.globalKeywords(prefs))
+                        }
+                        if (content == input) result = if (match == null) context.getString(R.string.no_code_found)
+                        else context.getString(R.string.parse_result, match.code()) + "\n" +
+                            context.getString(R.string.rule_matched, match.rule().displayName(context))
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        if (content == input) result = context.getString(R.string.operation_failed)
+                    } finally {
+                        running = false
+                    }
+                }
+            }) { Text(stringResource(if (running) R.string.page_loading else R.string.parse)) }
         },
         dismissButton = {
             StyleTextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }

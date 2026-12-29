@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Star
@@ -156,6 +157,15 @@ internal fun Material3CodeRecordScaffold(
                             expanded = overflowExpanded,
                             onDismissRequest = { overflowExpanded = false },
                         ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (state.editing) R.string.rematch_selected else R.string.rematch_list)) },
+                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                                enabled = if (state.editing) state.selectedIds.isNotEmpty() else state.records.isNotEmpty(),
+                                onClick = {
+                                    overflowExpanded = false
+                                    actions.onRematch()
+                                },
+                            )
                             if (state.editing) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.record_action_assign_card)) },

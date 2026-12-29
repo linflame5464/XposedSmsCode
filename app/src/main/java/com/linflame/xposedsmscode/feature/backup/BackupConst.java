@@ -5,10 +5,17 @@ public class BackupConst {
     public static final String KEY_VERSION = "version";
     public static final int BACKUP_VERSION = 1;
 
+    // Older readers treat every item in "rules" as an enabled custom rule.
     public static final String KEY_RULES = "rules";
+    public static final String KEY_EXTRA_RULES = "extra_rules";
     public static final String KEY_SETTINGS = "settings";
     public static final String KEY_RECORDS = "records";
 
+    public static final String KEY_KIND = "kind";
+    public static final String KEY_NAME = "name";
+    public static final String KEY_DESCRIPTION = "description";
+    public static final String KEY_ENABLED = "enabled";
+    public static final String KEY_PRIORITY = "priority";
     public static final String KEY_COMPANY = "company";
     public static final String KEY_CODE_KEYWORD = "code_keyword";
     public static final String KEY_CODE_REGEX = "code_regex";
@@ -30,4 +37,3 @@ public class BackupConst {
     public static final String KEY_PREFIX = "prefix";
     public static final String KEY_NUMBER = "number";
 }
-

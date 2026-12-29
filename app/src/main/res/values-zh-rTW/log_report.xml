@@ -70,7 +70,7 @@
     <string name="log_event_prefs_error">讀取設定失敗</string>
     <string name="log_event_cache_error">無法清除舊版設定快取</string>
     <string name="log_event_prefs_missing">無可用設定，維持原本的傳遞方式</string>
-    <string name="log_event_rules_error">自訂規則無法使用</string>
+    <string name="log_event_rules_error">無法讀取驗證碼規則集</string>
     <string name="log_event_rules_loaded">已載入辨識規則</string>
     <string name="log_event_history_error">無法讀取歷史記錄，僅在記憶體中檢查重複項目</string>
     <string name="log_event_history_write_error">無法儲存重複檢查記錄，保留上次的檔案</string>

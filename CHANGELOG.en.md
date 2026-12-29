@@ -2,6 +2,28 @@
 
 [中文](CHANGELOG.md)
 
+## 4.9
+
+### Code recognition and rules
+
+- Replaced hard-coded matching logic with nine offline built-in rules for WhatsApp, banks, carriers, a unified login portal and multilingual messages. Each rule has a name and description and can be searched, edited, disabled, deleted or restored
+- Custom rules run before built-ins. Both groups support priorities from 0 to 999, highest first. Test parsing shows which rule matched
+- Built-ins can extract `123456` from grouped codes such as `123-456` and `123 456`. Matching considers multiple keywords and filters common amounts, dates, data quantities, links and trailing app hashes
+- Older custom rule backups are supported. New rule backups preserve names, descriptions, enabled states and priorities. Merging during WebDAV backup keeps existing local rules instead of overwriting them with older cloud copies
+
+### Code history
+
+- Recheck all history, the current filtered list, selected records or a single record. Preview old and new codes and choose which to update, without triggering copying, auto-input or notifications
+- Review unmatched entries, the reasons and original messages. Entries are kept by default. Deletion requires separate confirmation and excludes favorites. None of these actions changes system messages
+
+### Other improvements
+
+- Wait for the first unlock after boot before reading settings and retry temporary failures
+- Updated MIUIX, improved button spacing and restored the progress indicator while waiting for the rules list to appear on subsequent visits
+- Updated the build tools to Gradle 9.9.4, AGP 9.5.3 and Kotlin 2.5.0
+
+**This update upgrades the local database. Back up all data before updating, install over the existing app and restart your phone. Do not downgrade in place.**
+
 ## 4.8
 
 ### Message handling

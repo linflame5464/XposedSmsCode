@@ -9,6 +9,7 @@ import com.google.gson.stream.JsonWriter;
 import com.linflame.xposedsmscode.core.sim.SimSlotUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.data.db.DBManager;
+import com.linflame.xposedsmscode.data.db.entity.SmsCodeRule;
 import com.linflame.xposedsmscode.data.db.entity.SmsMsg;
 
 import java.io.InputStreamReader;
@@ -67,34 +68,42 @@ public final class CodeRecordsBackup {
      * @return 新导入的记录数；失败返回 -1
      */
     public static int importRecords(Context context, Uri uri) {
-        List<SmsMsg> records = new ArrayList<>();
         try (JsonReader reader = new JsonReader(new InputStreamReader(
                 context.getContentResolver().openInputStream(uri), StandardCharsets.UTF_8))) {
-            reader.beginObject();
-            while (reader.hasNext()) {
-                String name = reader.nextName();
-                if (BackupConst.KEY_VERSION.equals(name)) {
-                    reader.skipValue();
-                } else if (BackupConst.KEY_RECORDS.equals(name)) {
-                    reader.beginArray();
-                    while (reader.hasNext()) {
-                        SmsMsg record = readRecord(reader);
-                        if (record != null) {
-                            records.add(record);
-                        }
-                    }
-                    reader.endArray();
-                } else {
-                    reader.skipValue();
-                }
-            }
-            reader.endObject();
+            return restore(context, readRecords(reader), List.of());
         } catch (Throwable t) {
             XLog.e("Import code records failed", t);
             return -1;
         }
+    }
 
-        DBManager dbManager = DBManager.get(context);
+    static List<SmsMsg> readRecords(JsonReader reader) throws Exception {
+        List<SmsMsg> records = new ArrayList<>();
+        reader.beginObject();
+        while (reader.hasNext()) {
+            if (!BackupConst.KEY_RECORDS.equals(reader.nextName())) {
+                reader.skipValue();
+                continue;
+            }
+            reader.beginArray();
+            while (reader.hasNext()) records.add(readRecord(reader));
+            reader.endArray();
+        }
+        reader.endObject();
+        if (reader.peek() != JsonToken.END_DOCUMENT) throw new IllegalArgumentException("Trailing backup data");
+        return records;
+    }
+
+    static int restore(Context context, List<SmsMsg> records, List<SmsCodeRule> rules) throws Exception {
+        if (records.isEmpty() && rules.isEmpty()) return 0;
+        DBManager db = DBManager.get(context);
+        return db.inTransaction(() -> {
+            if (!rules.isEmpty()) db.addSmsCodeRules(rules);
+            return records.isEmpty() ? 0 : mergeRecords(db, records);
+        });
+    }
+
+    private static int mergeRecords(DBManager dbManager, List<SmsMsg> records) {
         Map<String, SmsMsg> existing = new LinkedHashMap<>();
         for (SmsMsg record : dbManager.queryAllSmsMsg()) {
             existing.put(uniqueKey(record), record);
@@ -131,7 +140,7 @@ public final class CodeRecordsBackup {
                 changed = true;
             }
             if (changed && old.getId() != null) {
-                dbManager.updateSmsMsg(old);
+                dbManager.updateImportedMetadata(old);
             }
         }
         if (!toInsert.isEmpty()) {

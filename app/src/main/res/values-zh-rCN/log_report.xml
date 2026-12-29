@@ -70,7 +70,7 @@
     <string name="log_event_prefs_error">配置读取失败</string>
     <string name="log_event_cache_error">无法清理旧版配置缓存</string>
     <string name="log_event_prefs_missing">无可用配置，保持原投递</string>
-    <string name="log_event_rules_error">自定义规则不可用</string>
+    <string name="log_event_rules_error">无法读取验证码规则集</string>
     <string name="log_event_rules_loaded">已加载识别规则</string>
     <string name="log_event_history_error">历史去重记录不可用，仅在内存中去重</string>
     <string name="log_event_history_write_error">去重记录保存失败，保留上次文件</string>

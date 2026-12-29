@@ -12,8 +12,8 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "4.8"
-def VERSION_CODE = 48
+def VERSION_NAME = "4.9"
+def VERSION_CODE = 49
 
 // Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
 def hookSignature = {
@@ -42,36 +42,39 @@ kotlin {
 }
 
 android {
-    namespace 'com.linflame.xposedsmscode'
+    namespace = 'com.linflame.xposedsmscode'
 
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     buildFeatures {
-        buildConfig true
-        compose true
+        buildConfig = true
+        compose = true
+    }
+
+    androidResources {
+        localeFilters.addAll(['en', 'zh-rCN', 'zh-rTW'])
     }
 
     defaultConfig {
-        applicationId "com.linflame.xposedsmscode"
-        minSdk 33
-        targetSdk 34
-        versionCode VERSION_CODE
-        versionName VERSION_NAME
+        applicationId = "com.linflame.xposedsmscode"
+        minSdk = 33
+        targetSdk = 34
+        versionCode = VERSION_CODE
+        versionName = VERSION_NAME
 
         buildConfigField("String", "LOG_TAG", "\"XSmsCode\"")
         buildConfigField("int", "MODULE_VERSION", "" + VERSION_CODE)
         buildConfigField("String", "HOOK_SIGNATURE", "\"" + hookSignature + "\"")
-        resConfigs 'en', 'zh-rCN', 'zh-rTW'
     }
 
     signingConfigs {
         release {
-            storeFile keyFile
-            storePassword keyProps['STORE_PASSWORD']
-            keyAlias keyProps['KEY_ALIAS']
-            keyPassword keyProps['KEY_PASSWORD']
+            storeFile = keyFile
+            storePassword = keyProps['STORE_PASSWORD']
+            keyAlias = keyProps['KEY_ALIAS']
+            keyPassword = keyProps['KEY_PASSWORD']
         }
     }
 
@@ -80,27 +83,27 @@ android {
             buildConfigField("int", "LOG_LEVEL", "2")
 
             if (keyFile.exists()) {
-                signingConfig signingConfigs.release
+                signingConfig = signingConfigs.release
             }
         }
 
         release {
-            minifyEnabled true
-            shrinkResources true
-            zipAlignEnabled true
+            minifyEnabled = true
+            shrinkResources = true
+            zipAlignEnabled = true
 
             buildConfigField("int", "LOG_LEVEL", "4")
             if (keyFile.exists()) {
-                signingConfig signingConfigs.release
+                signingConfig = signingConfigs.release
             } else {
-                signingConfig null
+                signingConfig = null
             }
 
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
 
             lint {
                 disable 'MissingTranslation'
-                checkReleaseBuilds false
+                checkReleaseBuilds = false
             }
         }
     }
@@ -114,8 +117,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_21
-        targetCompatibility JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     packaging {
@@ -128,7 +131,6 @@ android {
 
 ext {
     greenDaoVersion = "3.3.0"
-    greenDaoHelperVersion = "v2.1.0"
     gsonVersion = "2.9.0"
     rxJavaVersion = "2.2.17"
     okHttpVersion = "4.4.0"
@@ -148,7 +150,7 @@ dependencies {
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
-    def miuixVersion = '0.9.5-rc06'
+    def miuixVersion = '0.9.5-rc07'
     ['ui', 'nav', 'icons-symbol', 'blur', 'glass', 'preference'].each { module ->
         implementation "top.yukonga.miuix.kmp:miuix-${module}-android:$miuixVersion"
     }
@@ -166,7 +168,6 @@ dependencies {
 
     // Database and network
     implementation "org.greenrobot:greendao:$greenDaoVersion"
-    implementation "com.github.yuweiguocn:GreenDaoUpgradeHelper:$greenDaoHelperVersion"
     implementation "com.google.code.gson:gson:$gsonVersion"
     implementation "io.reactivex.rxjava2:rxjava:$rxJavaVersion"
     implementation "com.squareup.okhttp3:okhttp:$okHttpVersion"

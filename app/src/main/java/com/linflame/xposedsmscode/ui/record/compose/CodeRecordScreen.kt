@@ -141,6 +141,7 @@ internal class CodeRecordActions(
     val onCompanyFilterChange: (String?) -> Unit,
     val onSimFilterChange: (String?) -> Unit,
     val onAssignSim: () -> Unit,
+    val onRematch: () -> Unit,
     val onCleanup: () -> Unit,
     val onToggleFavoritesView: () -> Unit,
 )
@@ -178,6 +179,7 @@ fun CodeRecordScreen(
     var selectedSimKey by rememberSaveable { mutableStateOf<String?>(null) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var assignDialog by remember { mutableStateOf(false) }
+    var rematchIds by remember { mutableStateOf<Set<Long>?>(null) }
     var actionRecord by remember { mutableStateOf<SmsMsg?>(null) }
     var editRecord by remember { mutableStateOf<SmsMsg?>(null) }
     var editIconPicker by remember { mutableStateOf(false) }
@@ -298,7 +300,7 @@ fun CodeRecordScreen(
         records = records.map { if (it.id == record.id) record else it }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { DBManager.get(context).updateSmsMsg(record) }
+                withContext(Dispatchers.IO) { DBManager.get(context).updateFavorite(record) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 record.setFavorite(!target)
@@ -431,6 +433,10 @@ fun CodeRecordScreen(
         onCompanyFilterChange = { selectedCompany = it },
         onSimFilterChange = { selectedSimKey = it },
         onAssignSim = { assignDialog = true },
+        onRematch = {
+            // Freeze this selection before opening the preview, including active list filters.
+            rematchIds = if (editing) selectedIds.toSet() else visibleRecords.mapNotNullTo(linkedSetOf()) { it.id }
+        },
         onCleanup = { RecordCleanupActivity.start(context) },
         onToggleFavoritesView = { favoritesOnly = !favoritesOnly },
     )
@@ -451,6 +457,13 @@ fun CodeRecordScreen(
                 snackbarHostState = miuixSnackbar
             )
         }
+    }
+
+    rematchIds?.let { ids ->
+        RematchDialog(ids = ids, onApplied = {
+            exitEdit()
+            refreshToken++
+        }) { rematchIds = null }
     }
 
     fun assignSelected(slot: Int?) {
@@ -500,6 +513,13 @@ fun CodeRecordScreen(
             title = { Text(record.senderLabel()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StyleTextButton(
+                        onClick = {
+                            actionRecord = null
+                            record.id?.let { rematchIds = setOf(it) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.rematch_one)) }
                     StyleTextButton(
                         onClick = {
                             actionRecord = null
@@ -634,7 +654,7 @@ fun CodeRecordScreen(
                     scope.launch {
                         withContext(Dispatchers.IO) {
                             val db = DBManager.get(context)
-                            // Use live DAO entities, not detached UI copies, for the identity cache.
+                            // Re-read current rows rather than applying changes to detached UI copies.
                             val live = db.queryAllSmsMsg()
                             val current = live.firstOrNull { it.id == target.id } ?: return@withContext
                             val targets = if (sourceName.isEmpty()) listOf(current) else live.filter { record ->

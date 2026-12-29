@@ -69,13 +69,12 @@
   <string name="pref_toast_summary">Show a hint when a code arrives</string>
 
   <string name="keywords_title">Code keywords</string>
-    <string name="keywords_summary">Regex used to recognize messages</string>
-    <string name="rules_title">Code rules</string>
+    <string name="keywords_summary">Shared expression for rules that use global keywords</string>
     <string name="rules_title_home">Verification rules</string>
-  <string name="rules_summary">Manage custom rules and templates</string>
+  <string name="rules_summary">View, edit or disable built-in rules and add your own</string>
     <string name="parser_title">Test parser</string>
     <string name="parser_title_home">Test parsing</string>
-    <string name="parser_summary">Test the recognition result of message content</string>
+    <string name="parser_summary">See the extracted code and the rule that matched</string>
 
   <string name="auto_input_title">Auto input</string>
   <string name="auto_input_summary">Fill the code into the focused field</string>
@@ -185,7 +184,6 @@
   <string name="save_template">Save template</string>
   <string name="use_digit_regex">Use 4–6 digit regex</string>
   <string name="keyword_regex_required">Keyword and regex are required</string>
-  <string name="invalid_regex">Invalid regular expression</string>
   <string name="rule_exists">Rule already exists</string>
   <string name="search_rules">Search rules</string>
   <string name="new_rule">New rule</string>
@@ -200,7 +198,7 @@
   <string name="deselect">Deselect</string>
   <string name="select">Select</string>
   <string name="import_rules_dialog_title">Import rules</string>
-  <string name="import_rules_body">Merge rules from the backup into existing rules.</string>
+  <string name="import_rules_body">Merge custom rules and restore the built-in rules in this backup. Built-ins of the same type will be replaced. Rules absent from the backup will be kept.</string>
   <string name="merge_import">Merge import</string>
   <string name="delete_selected_rules">Delete selected rules</string>
   <string name="delete_selected_confirm">Delete %1$d rules?</string>

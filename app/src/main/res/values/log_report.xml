@@ -70,7 +70,7 @@
     <string name="log_event_prefs_error">Could not load settings</string>
     <string name="log_event_cache_error">Could not clear the old settings cache</string>
     <string name="log_event_prefs_missing">Settings unavailable; delivery left unchanged</string>
-    <string name="log_event_rules_error">Custom rules unavailable</string>
+    <string name="log_event_rules_error">Could not read verification rules</string>
     <string name="log_event_rules_loaded">Recognition rules loaded</string>
     <string name="log_event_history_error">Duplicate history unavailable; checking in memory only</string>
     <string name="log_event_history_write_error">Could not save duplicate history; kept the previous file</string>

@@ -1,38 +1,38 @@
 <!-- lang:zh-CN -->
-## 4.8
+## 4.9
 
-- 减少短信重复提醒，修复双卡收到相同验证码时可能被误判为重复的问题
-- 拦截时无法确认当前短信就正常投递；标记已读和删除只处理唯一匹配的消息
-- 锁屏或无法读取屏蔽列表时跳过自动输入，修复多条验证码通知相互覆盖的问题
-- 暂存记录逐条恢复，单条损坏不影响其他记录
-- 诊断日志新增处理时间线、耗时和跳过原因，导出语言跟随应用设置，不记录短信正文、验证码和发件人
-- 修复旧进程回报导致的激活状态误判，减少跨进程同步的配置项
-- 优化二级页面转场，仅在加载数据、保存规则或同步时显示标题下方的进度条
+- 重构验证码识别引擎，支持 WhatsApp 等带短横线或空格的分组验证码，改进多语言识别
+- 过滤常见金额、日期、流量和链接等干扰，减少误识别
+- 新增 9 条可编辑的离线内置规则，支持启停、删除、还原和优先级调整，测试解析可查看命中规则
+- 支持重新匹配历史记录，预览并选择要更新的验证码，查看未命中原因并单独清理
+- 规则备份保留名称、说明、启用状态和优先级，兼容旧版备份
+- 修复开机首次解锁前读取配置失败的问题
+- 更新 MIUIX 和构建工具，优化规则页按钮间距及加载提示
 
-**建议更新后重启手机。**
+**本次更新会升级本地数据库。建议先备份全部数据，覆盖安装后重启手机。请勿直接降级到旧版。**
 
 <!-- lang:zh-TW -->
-## 4.8
+## 4.9
 
-- 減少簡訊重複提醒，修正雙卡收到相同驗證碼時可能被誤判為重複的問題
-- 攔截時若無法確認目前的簡訊，就交由系統正常投遞；只對唯一符合的訊息標示為已讀或刪除
-- 鎖定螢幕或無法讀取封鎖清單時略過自動輸入，修正多則驗證碼通知互相覆蓋的問題
-- 逐筆還原暫存記錄，單筆損毀不影響其他記錄
-- 診斷日誌新增處理時間軸、耗時及略過原因，匯出語言跟隨應用程式設定，不記錄簡訊內文、驗證碼及寄件者
-- 修正舊程序的回報造成啟用狀態誤判的問題，減少跨程序同步的設定項目
-- 改善子頁面的轉場，僅在載入資料、儲存規則或同步時於標題下方顯示進度列
+- 重構驗證碼辨識引擎，支援 WhatsApp 等以連字號或空格分組的驗證碼，改善多語言辨識
+- 過濾常見的金額、日期、流量和連結等干擾，減少誤判
+- 新增 9 條可編輯的離線內建規則，支援啟用、停用、刪除、還原及調整優先順序，測試解析時可查看符合的規則
+- 支援重新比對歷史記錄，預覽並選取要更新的驗證碼，查看未符合的原因並另行清理
+- 規則備份保留名稱、說明、啟用狀態和優先順序，相容於舊版備份
+- 修正開機後首次解鎖前讀取設定失敗的問題
+- 更新 MIUIX 和建置工具，改善規則頁按鈕間距及載入提示
 
-**建議更新後重新啟動手機。**
+**本次更新會升級本機資料庫。建議先備份全部資料，覆蓋安裝後重新啟動手機。請勿直接降級至舊版。**
 
 <!-- lang:en -->
-## 4.8
+## 4.9
 
-- Reduced duplicate alerts and fixed identical codes on different SIMs being treated as duplicates
-- SMS delivery continues normally if blocking cannot identify the message. Marking as read and deletion require a unique match
-- Auto-input skips locked screens and unreadable blocklists. Code notifications no longer replace one another
-- Pending records are restored individually so one damaged entry cannot stop recovery
-- Diagnostic logs show a timeline, timings and reasons for skipped steps. Exports follow the app language and omit message text, codes and senders
-- Fixed stale activation reports and reduced the settings shared between processes
-- Smoothed page transitions. Progress bars appear below the title only when loading data, saving rules or syncing
+- Improved multilingual recognition and support for codes grouped with spaces or hyphens, including WhatsApp codes
+- Filtered out common amounts, dates, data quantities and links to reduce false matches
+- Added nine editable offline rules with toggles, deletion, restore and priorities. Test parsing shows which rule matched
+- Recheck history, preview and select code changes, and review why records did not match before removing any of them
+- Rule backups preserve names, descriptions, enabled states and priorities. Older backups remain supported
+- Fixed settings read failures before the first unlock after boot
+- Updated MIUIX and the build tools, improved button spacing and fixed loading feedback on the rules screen
 
-**We recommend restarting your phone after updating.**
+**This update upgrades the local database. Back up all data before updating, install over the existing app and restart your phone. Do not downgrade in place.**

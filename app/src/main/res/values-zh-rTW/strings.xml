@@ -68,13 +68,12 @@
   <string name="pref_toast_summary">收到驗證碼時顯示提示</string>
 
     <string name="keywords_title">驗證碼關鍵字</string>
-    <string name="keywords_summary">辨識簡訊的正規表示式</string>
-    <string name="rules_title">驗證碼規則</string>
+    <string name="keywords_summary">供使用全域關鍵字的規則共同比對</string>
     <string name="rules_title_home">驗證碼規則集</string>
-  <string name="rules_summary">管理自訂規則與範本</string>
+  <string name="rules_summary">查看、編輯或停用內建規則，新增自訂規則</string>
     <string name="parser_title">測試解析</string>
-    <string name="parser_title_home">驗證測試解析</string>
-    <string name="parser_summary">測試簡訊內容辨識結果</string>
+    <string name="parser_title_home">測試解析</string>
+    <string name="parser_summary">查看擷取結果與符合的規則</string>
 
   <string name="auto_input_title">自動輸入</string>
   <string name="auto_input_summary">在目前焦點處填入驗證碼</string>
@@ -183,7 +182,6 @@
   <string name="save_template">儲存範本</string>
   <string name="use_digit_regex">使用 4–6 位數字正規表示式</string>
   <string name="keyword_regex_required">關鍵詞和正規表示式不能為空</string>
-  <string name="invalid_regex">正規表示式格式無效</string>
   <string name="rule_exists">規則已存在</string>
   <string name="search_rules">搜尋規則</string>
   <string name="new_rule">新增規則</string>
@@ -198,7 +196,7 @@
   <string name="deselect">取消選擇</string>
   <string name="select">選擇</string>
   <string name="import_rules_dialog_title">匯入規則</string>
-  <string name="import_rules_body">將備份中的規則合併到現有規則。</string>
+  <string name="import_rules_body">合併自訂規則並還原備份中的內建規則。同類內建規則會被覆寫，備份中沒有的規則會保留。</string>
   <string name="merge_import">合併匯入</string>
   <string name="delete_selected_rules">刪除所選規則</string>
   <string name="delete_selected_confirm">確定刪除 %1$d 條規則？</string>

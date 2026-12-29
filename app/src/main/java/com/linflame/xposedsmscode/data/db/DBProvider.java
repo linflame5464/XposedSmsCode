@@ -20,6 +20,7 @@ import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
+import com.linflame.xposedsmscode.core.sms.RuleDefaults;
 import com.linflame.xposedsmscode.core.system.ModuleActivation;
 import com.linflame.xposedsmscode.data.db.entity.AppInfoDao;
 import com.linflame.xposedsmscode.data.db.entity.SmsCodeRuleDao;
@@ -35,12 +36,15 @@ public class DBProvider extends ContentProvider {
 
     private static final String PATH_SMS_MSG = "sms_msg";
     private static final String PATH_SMS_CODE_RULE = "sms_code_rule";
+    private static final String PATH_ACTIVE_RULES = "active_rules";
     private static final String PATH_APP_INFO = "app_info";
 
     public static final Uri SMS_MSG_CONTENT_URI =
             Uri.parse("content://" + AUTHORITY + "/" + PATH_SMS_MSG);
     public static final Uri SMS_CODE_RULE_URI =
             Uri.parse("content://" + AUTHORITY + "/" + PATH_SMS_CODE_RULE);
+    public static final Uri ACTIVE_RULES_URI =
+            Uri.parse("content://" + AUTHORITY + "/" + PATH_ACTIVE_RULES);
     public static final Uri APP_INFO_URI =
             Uri.parse("content://" + AUTHORITY + "/" + PATH_APP_INFO);
 
@@ -50,6 +54,7 @@ public class DBProvider extends ContentProvider {
     private static final int SMS_CODE_RULE_ID = 3;
     private static final int APP_INFO_DIR = 4;
     private static final int APP_INFO_ID = 5;
+    private static final int ACTIVE_RULES_DIR = 6;
 
 
     private static final String TABLE_SMS_MSG = SmsMsgDao.TABLENAME;
@@ -71,6 +76,7 @@ public class DBProvider extends ContentProvider {
 
         sUriMatcher.addURI(AUTHORITY, PATH_SMS_CODE_RULE, SMS_CODE_RULE_DIR);
         sUriMatcher.addURI(AUTHORITY, PATH_SMS_CODE_RULE + "/#", SMS_CODE_RULE_ID);
+        sUriMatcher.addURI(AUTHORITY, PATH_ACTIVE_RULES, ACTIVE_RULES_DIR);
 
         sUriMatcher.addURI(AUTHORITY, PATH_APP_INFO, APP_INFO_DIR);
         sUriMatcher.addURI(AUTHORITY, PATH_APP_INFO + "/#", APP_INFO_ID);
@@ -161,14 +167,25 @@ public class DBProvider extends ContentProvider {
     @Override
     public Cursor query(@NonNull Uri uri, @Nullable String[] projection, @Nullable String selection, @Nullable String[] selectionArgs, @Nullable String sortOrder) {
         int uriType = sUriMatcher.match(uri);
-        Access caller = enforceCaller(uriType == SMS_CODE_RULE_DIR || uriType == APP_INFO_DIR ? Access.PHONE : Access.LOCAL);
+        boolean ruleQuery = uriType == SMS_CODE_RULE_DIR || uriType == ACTIVE_RULES_DIR;
+        Access caller = enforceCaller(ruleQuery || uriType == APP_INFO_DIR ? Access.PHONE : Access.LOCAL);
+        // Both local and phone callers get a fixed projection and order. An older hook
+        // still runs its own built-in strategies, so it must only receive custom rules.
+        if (ruleQuery) {
+            boolean legacy = uriType == SMS_CODE_RULE_DIR;
+            String company = SmsCodeRuleDao.Properties.Company.columnName;
+            String keyword = SmsCodeRuleDao.Properties.CodeKeyword.columnName;
+            String regex = SmsCodeRuleDao.Properties.CodeRegex.columnName;
+            String kind = SmsCodeRuleDao.Properties.Kind.columnName;
+            String priority = SmsCodeRuleDao.Properties.Priority.columnName;
+            return mDatabase.query(TABLE_SMS_CODE_RULE,
+                    legacy ? new String[]{company, keyword, regex} : new String[]{company, keyword, regex, kind, priority},
+                    SmsCodeRuleDao.Properties.Enabled.columnName + " = 1" + (legacy ? " AND " + kind + " = ?" : ""),
+                    legacy ? new String[]{RuleDefaults.CUSTOM} : null, null, null, SmsCodeRuleDao.RULE_ORDER);
+        }
         if (caller == Access.PHONE) {
-            // Do not pass remote SQL fragments or projections to the database. The two remote
-            // operations have fixed shapes and can never return the message history.
+            // Never pass remote SQL fragments or projections to the database.
             return switch (uriType) {
-                case SMS_CODE_RULE_DIR -> mDatabase.query(TABLE_SMS_CODE_RULE, new String[]{
-                        SmsCodeRuleDao.Properties.Company.columnName, SmsCodeRuleDao.Properties.CodeKeyword.columnName,
-                        SmsCodeRuleDao.Properties.CodeRegex.columnName}, null, null, null, null, null);
                 case APP_INFO_DIR -> mDatabase.query(TABLE_APP_INFO, new String[]{AppInfoDao.Properties.PackageName.columnName},
                         AppInfoDao.Properties.Blocked.columnName + " = ?", new String[]{"1"}, null, null, null);
                 default -> throw new SecurityException("Unsupported remote query");
@@ -176,9 +193,6 @@ public class DBProvider extends ContentProvider {
         }
         String tableName;
         switch (uriType) {
-            case SMS_CODE_RULE_DIR:
-                tableName = TABLE_SMS_CODE_RULE;
-                break;
             case SMS_MSG_DIR:
                 tableName = TABLE_SMS_MSG;
                 break;

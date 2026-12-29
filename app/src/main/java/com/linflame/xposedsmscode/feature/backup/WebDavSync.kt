@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.util.AppIconRuleStore
+import com.linflame.xposedsmscode.data.db.entity.SmsCodeRule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -54,7 +55,6 @@ object WebDavSync {
             .takeIf { it > 0 } ?: 30
         val cutoff = System.currentTimeMillis() - retentionDays * DAY_MILLIS
 
-        val cloudFile = File(context.cacheDir, "webdav-download.json")
         val uploadFile = File(context.cacheDir, "webdav-upload.json")
         var imported = 0
         var trimmed = 0
@@ -63,22 +63,19 @@ object WebDavSync {
             val needsCloud = !overwriteCloud || scope != BackupScope.ALL
             val cloud = if (needsCloud) client.download() else null
             var cloudJson: JSONObject? = null
+            var cloudRules: List<SmsCodeRule> = emptyList()
             if (cloud != null) {
-                cloudFile.writeBytes(cloud)
                 cloudJson = JSONObject(String(cloud, StandardCharsets.UTF_8))
                 stripWebDavSettings(cloudJson)
                 if (scope.includesRecords && !overwriteCloud) {
                     // 先合并云端记录到本机数据库，再上传，保证旧记录不会在合并前被丢弃。
-                    if (scope.includesSettings && cloudJson.has(BackupConst.KEY_RULES)) {
-                        RuleImporter(cloudFile).use { it.doImport(context) }
-                    }
-                    imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
-                    check(imported >= 0) { "Failed to merge cloud records" }
+                    if (scope.includesSettings) cloudRules = AllDataBackup.readRules(cloudJson)
+                    imported = CodeRecordsBackup.restore(context, AllDataBackup.readRecords(cloudJson), emptyList())
                     AppIconRuleStore.applyToRecords(context)
                 }
             }
 
-            check(AllDataBackup.exportAll(context, Uri.fromFile(uploadFile))) {
+            check(AllDataBackup.exportAll(context, Uri.fromFile(uploadFile), false, cloudRules)) {
                 "Failed to build local backup"
             }
             val localJson = JSONObject(uploadFile.readText(StandardCharsets.UTF_8))
@@ -88,7 +85,7 @@ object WebDavSync {
                 BackupScope.ALL -> localJson
                 BackupScope.SETTINGS -> mergeSections(
                     cloudJson, localJson,
-                    listOf(BackupConst.KEY_SETTINGS, BackupConst.KEY_RULES),
+                    listOf(BackupConst.KEY_SETTINGS, BackupConst.KEY_RULES, BackupConst.KEY_EXTRA_RULES),
                 )
                 BackupScope.RECORDS -> mergeSections(
                     cloudJson, localJson,
@@ -110,7 +107,6 @@ object WebDavSync {
                 cloudTrimmed = trimmed,
             )
         } finally {
-            cloudFile.delete()
             uploadFile.delete()
         }
     }
@@ -153,20 +149,15 @@ object WebDavSync {
             stripWebDavSettings(json)
             cloudFile.writeText(json.toString(), StandardCharsets.UTF_8)
 
+            val records = if (scope.includesRecords) AllDataBackup.readRecords(json) else emptyList()
+            val rules = if (scope.includesSettings) AllDataBackup.readRules(json) else emptyList()
             if (scope.includesSettings) {
                 val settingsCount = SettingsBackup.importSettings(context, Uri.fromFile(cloudFile))
                 check(settingsCount >= 0) { "Failed to import cloud settings" }
-                if (json.has(BackupConst.KEY_RULES)) {
-                    RuleImporter(cloudFile).use { it.doImport(context) }
-                }
             }
 
-            var imported = 0
-            if (scope.includesRecords) {
-                imported = AllDataBackup.importRecords(context, Uri.fromFile(cloudFile))
-                check(imported >= 0) { "Failed to merge cloud records" }
-                AppIconRuleStore.applyToRecords(context)
-            }
+            val imported = CodeRecordsBackup.restore(context, records, rules)
+            if (scope.includesRecords) AppIconRuleStore.applyToRecords(context)
             return RestoreResult(true, imported)
         } finally {
             cloudFile.delete()

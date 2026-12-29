@@ -30,7 +30,7 @@ object SimCardDataBinder {
                 }
             }
         }
-        if (changed.isNotEmpty()) db.updateSmsMsgList(changed)
+        if (changed.isNotEmpty()) db.updateSimFields(changed)
         return changed.size
     }
 
@@ -51,7 +51,7 @@ object SimCardDataBinder {
                 record.simNumber = full.ifEmpty { null }
             }
         }
-        DBManager.get(context).updateSmsMsgList(records)
+        DBManager.get(context).updateSimFields(records)
         return records.size
     }
 }

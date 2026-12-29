@@ -62,13 +62,12 @@ public final class CodeRecordRestoreManager {
 
     private static boolean restoreOne(Context context, SmsMsg record) {
         // 仅在模块进程做精确存在性检查，处理提交之后进程退出、文件尚未删除的情况。
-        // 不加载历史列表，也不比较用户可编辑的收藏、名称或图标。
+        // 重新匹配会改变验证码；原短信已入库时不能再恢复一条旧验证码记录。
         StringBuilder where = new StringBuilder();
         List<String> args = new ArrayList<>();
         match(where, args, SmsMsgDao.Properties.Date.columnName, record.getDate());
         match(where, args, SmsMsgDao.Properties.Sender.columnName, record.getSender());
         match(where, args, SmsMsgDao.Properties.Body.columnName, record.getBody());
-        match(where, args, SmsMsgDao.Properties.SmsCode.columnName, record.getSmsCode());
         match(where, args, SmsMsgDao.Properties.SimSlot.columnName, record.getSimSlot());
         match(where, args, SmsMsgDao.Properties.SubId.columnName, record.getSubId());
         match(where, args, SmsMsgDao.Properties.SimNumber.columnName, record.getSimNumber());

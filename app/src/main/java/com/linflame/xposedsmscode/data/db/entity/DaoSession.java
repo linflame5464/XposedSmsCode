@@ -41,10 +41,12 @@ public class DaoSession extends AbstractDaoSession {
         appInfoDaoConfig.initIdentityScope(type);
 
         smsCodeRuleDaoConfig = daoConfigMap.get(SmsCodeRuleDao.class).clone();
-        smsCodeRuleDaoConfig.initIdentityScope(type);
+        // UI snapshots and rolled-back imports must never expose cached, unsaved edits.
+        smsCodeRuleDaoConfig.initIdentityScope(IdentityScopeType.None);
 
         smsMsgDaoConfig = daoConfigMap.get(SmsMsgDao.class).clone();
-        smsMsgDaoConfig.initIdentityScope(type);
+        // Appearance and rematched codes use column-specific SQL updates outside the DAO.
+        smsMsgDaoConfig.initIdentityScope(IdentityScopeType.None);
 
         appInfoDao = new AppInfoDao(appInfoDaoConfig, this);
         smsCodeRuleDao = new SmsCodeRuleDao(smsCodeRuleDaoConfig, this);
