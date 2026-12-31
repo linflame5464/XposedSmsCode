@@ -6,11 +6,8 @@
 
 ### Simplified rules
 
-- Simplified the built-in rules: removed the standalone WhatsApp rule and moved the `código` keyword into the multilingual rule. Existing WhatsApp Chinese, English and grouped-number codes are still handled by the general rules
-- Database upgrades remove the obsolete `whatsapp` built-in rule. The multilingual keyword is extended with `código` only when it still uses the old default, so custom keyword edits are preserved
-- Restores of older rule backups ignore the removed WhatsApp rule and migrate the old default multilingual keyword to the version that includes `código`
+- Simplified the built-in rules while keeping existing databases and older rule backups compatible during migration
 
-### Code recognition and rules
 ### Android and module compatibility
 
 - Minimum Android version is now 8.0 (API 26), with compatibility for Android 8–12L splash themes, app lists, notifications, clipboard and ContentProvider interfaces
