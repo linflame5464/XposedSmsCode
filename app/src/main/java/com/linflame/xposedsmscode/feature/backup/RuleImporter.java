@@ -80,6 +80,7 @@ public class RuleImporter implements Closeable {
             if (!item.isJsonObject()) throw new BackupInvalidException();
             JsonObject json = item.getAsJsonObject();
             SmsCodeRule rule = readRule(json);
+            if (rule == null) continue;
             if (!RuleDefaults.isValid(rule)) {
                 // Legacy databases could contain broken regexes. Preserve them for repair, never matching.
                 if (!RuleDefaults.CUSTOM.equals(rule.getKind())
@@ -102,6 +103,8 @@ public class RuleImporter implements Closeable {
                 string(item, BackupConst.KEY_CODE_KEYWORD), string(item, BackupConst.KEY_CODE_REGEX));
         if (item.has(BackupConst.KEY_KIND)) {
             String kind = string(item, BackupConst.KEY_KIND);
+            // Older 5.0 backups contain the removed WhatsApp-only rule; ignore it on restore.
+            if (RuleDefaults.LEGACY_WHATSAPP.equals(kind)) return null;
             if (!RuleDefaults.CUSTOM.equals(kind) && !RuleDefaults.isBuiltIn(kind)) {
                 throw new BackupInvalidException("Invalid rule kind");
             }
@@ -128,6 +131,10 @@ public class RuleImporter implements Closeable {
                 throw new BackupInvalidException("Invalid rule priority");
             }
             rule.setPriority(priority.getAsInt());
+        }
+        if (RuleDefaults.MULTILINGUAL.equals(rule.getKind())
+                && RuleDefaults.LEGACY_MULTILINGUAL_KEYWORD.equals(rule.getCodeKeyword())) {
+            rule.setCodeKeyword(RuleDefaults.MULTILINGUAL_KEYWORD);
         }
         return rule;
     }

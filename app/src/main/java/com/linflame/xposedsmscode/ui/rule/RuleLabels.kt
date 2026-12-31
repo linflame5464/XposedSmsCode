@@ -10,7 +10,6 @@ internal fun SmsCodeRule.displayName(context: Context): String = name.orEmpty().
     when (kind) {
         RuleDefaults.CHINESE -> context.getString(R.string.rule_chinese)
         RuleDefaults.INTERNATIONAL -> context.getString(R.string.rule_international)
-        RuleDefaults.WHATSAPP -> context.getString(R.string.rule_whatsapp)
         RuleDefaults.BANK -> context.getString(R.string.rule_bank)
         RuleDefaults.CARRIER -> context.getString(R.string.rule_carrier)
         RuleDefaults.PORTAL -> context.getString(R.string.rule_portal)
@@ -26,7 +25,6 @@ internal fun SmsCodeRule.explanation(context: Context): String = description.orE
     when (kind) {
         RuleDefaults.CHINESE -> context.getString(R.string.rule_chinese_explanation)
         RuleDefaults.INTERNATIONAL -> context.getString(R.string.rule_international_explanation)
-        RuleDefaults.WHATSAPP -> context.getString(R.string.rule_whatsapp_explanation)
         RuleDefaults.BANK -> context.getString(R.string.rule_bank_explanation)
         RuleDefaults.CARRIER -> context.getString(R.string.rule_carrier_explanation)
         RuleDefaults.PORTAL -> context.getString(R.string.rule_portal_explanation)

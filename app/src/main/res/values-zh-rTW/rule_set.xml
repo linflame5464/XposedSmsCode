@@ -3,8 +3,6 @@
     <string name="rule_chinese_explanation">內文含漢字或中文句號時，預設擷取 4–8 位數字或英數混合碼。自動合併以空格或連字號分隔的兩組 3 位數字。</string>
     <string name="rule_international">非中文簡訊 · 數字或混合碼</string>
     <string name="rule_international_explanation">內文不含漢字和中文句號時，預設擷取 4–8 位數字或英數混合碼。支援以空格或連字號分隔的兩組 3 位數字。</string>
-    <string name="rule_whatsapp">WhatsApp 驗證碼</string>
-    <string name="rule_whatsapp_explanation">內文同時含 WhatsApp 和驗證提示詞時，擷取 6 位數字，自動移除分組之間的空格或連字號。</string>
     <string name="rule_bank">銀行 · 工行與滙豐</string>
     <string name="rule_bank_explanation">內文含工商銀行或滙豐銀行名稱時，擷取銀行驗證提示詞附近的 4–8 位數字。</string>
     <string name="rule_carrier">中國移動與移動雲盤</string>

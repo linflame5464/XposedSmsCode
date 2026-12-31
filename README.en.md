@@ -42,7 +42,7 @@ Auto-input sends the code to the currently focused input field and is skipped on
 - The APK and system-app module are available on the release page
 - In the app, use Settings → Update channel to choose GitLab (default) or GitHub
 
-Before upgrading to 5.0, back up all data from the Data tab and keep the unencrypted backup safe. This release requires Android 8.0 or newer and LibXposed API 102 only; install over the existing app and restart the phone so the phone process loads the new hooks. Version 5.0 keeps the 4.9 database format. Upgrading from 4.8 or earlier also upgrades the local database, and downgrading in place is not supported.
+Before upgrading to 5.0, back up all data from the Data tab and keep the unencrypted backup safe. This release requires Android 8.0 or newer and LibXposed API 102 only; install over the existing app and restart the phone so the phone process loads the new hooks. This build removes the obsolete WhatsApp built-in rule and updates the multilingual rule; it also upgrades the local database. Downgrading in place is not supported.
 
 ## Credits
 

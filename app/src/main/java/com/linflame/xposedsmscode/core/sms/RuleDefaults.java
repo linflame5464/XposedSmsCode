@@ -15,7 +15,6 @@ public final class RuleDefaults {
     public static final String CHINESE = "chinese";
     public static final String INTERNATIONAL = "international";
     public static final String FALLBACK = "fallback";
-    public static final String WHATSAPP = "whatsapp";
     public static final String BANK = "bank";
     public static final String CARRIER = "carrier";
     public static final String PORTAL = "portal";
@@ -23,6 +22,12 @@ public final class RuleDefaults {
     public static final String MULTILINGUAL = "multilingual";
     public static final int MAX_PRIORITY = 999;
     public static final int CUSTOM_PRIORITY = 100;
+    /** Removed built-in kind, kept only for database and backup migration. */
+    public static final String LEGACY_WHATSAPP = "whatsapp";
+    public static final String MULTILINGUAL_KEYWORD =
+            "(?i)(?<!\\p{L})(?:код|пароль|kod|mã|código|رمز|كود|کد|پویا)(?!\\p{L})";
+    public static final String LEGACY_MULTILINGUAL_KEYWORD =
+            "(?i)(?<!\\p{L})(?:код|пароль|kod|mã|رمز|كود|کد|پویا)(?!\\p{L})";
 
     private RuleDefaults() {}
 
@@ -52,8 +57,6 @@ public final class RuleDefaults {
     // Stable kinds, not localized names or display order, identify a built-in across upgrades.
     // The catalog is separate from the mutable database snapshots used by the editor and parser.
     private static final List<Definition> CATALOG = List.of(
-            new Definition(WHATSAPP, 180, "(?i)WhatsApp", "(?i)验证码|驗證碼|(?:verification |security )?code|OTP|código|رمز|код",
-                    "(?<![A-Za-z0-9])(?:" + SPLIT_SIX + "|[0-9]{6})(?![A-Za-z0-9])"),
             new Definition(BANK, 160, "工商银行|工商銀行|汇丰银行|滙豐銀行|匯豐銀行|(?i)HSBC|ICBC",
                     "验证密码|驗證密碼|验证码|驗證碼|动态口令|動態口令|(?i)verification code|OTP", DIGITS),
             new Definition(CARRIER, 150, "中国移动|中國移動|移动云盘|移動雲盤",
@@ -62,7 +65,7 @@ public final class RuleDefaults {
                     "登录验证码|登入驗證碼|登錄驗證碼", DIGITS),
             new Definition(MAIL, 130, "(?i)\\b(?:Gmail|Email|Google Voice)\\b",
                     "(?i)verification code|验证码|驗證碼|one[- ]time (?:password|code)|OTP", token("[A-Za-z0-9]{4,10}")),
-            new Definition(MULTILINGUAL, 80, "", "(?i)(?<!\\p{L})(?:код|пароль|kod|mã|رمز|كود|کد|پویا)(?!\\p{L})", ALNUM),
+            new Definition(MULTILINGUAL, 80, "", MULTILINGUAL_KEYWORD, ALNUM),
             new Definition(CHINESE, 50, "", "", ALNUM),
             new Definition(INTERNATIONAL, 50, "", "", ALNUM),
             new Definition(FALLBACK, 10, "", "(?i)verification|verify|passcode|one[- ]time(?=\\s*(?:[:：]|password|code|pin))|(?<![a-z])otp(?![a-z])|验证|校验|驗證|校驗", DIGITS)

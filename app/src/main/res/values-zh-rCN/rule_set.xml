@@ -3,8 +3,6 @@
     <string name="rule_chinese_explanation">正文含汉字或中文句号时，默认提取 4–8 位数字或字母数字混合码。自动合并以空格或短横线分隔的两组 3 位数字。</string>
     <string name="rule_international">非中文短信 · 数字或混合码</string>
     <string name="rule_international_explanation">正文不含汉字和中文句号时，默认提取 4–8 位数字或字母数字混合码。支持用空格或短横线分隔的两组 3 位数字。</string>
-    <string name="rule_whatsapp">WhatsApp 验证码</string>
-    <string name="rule_whatsapp_explanation">正文同时含 WhatsApp 和验证提示词时，提取 6 位数字，自动去掉分组间的空格或短横线。</string>
     <string name="rule_bank">银行 · 工行与汇丰</string>
     <string name="rule_bank_explanation">正文含工商银行或汇丰银行名称时，提取银行验证提示词附近的 4–8 位数字。</string>
     <string name="rule_carrier">中国移动与移动云盘</string>

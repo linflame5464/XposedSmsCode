@@ -38,27 +38,39 @@ public class TSQLiteOpenHelper extends DaoMaster.OpenHelper {
     public void onUpgrade(Database db, int oldVersion, int newVersion) {
         // SQLiteOpenHelper wraps the version change and these writes in one transaction.
         // Never seed on open: a missing built-in may have been deliberately deleted.
-        if (oldVersion >= 16 || newVersion < 16) return;
-        if (oldVersion == 15) {
-            SmsCodeRuleDao.upgradeFrom15(db);
-        } else {
-            if (oldVersion < 14) {
-                AppInfoDao.createTable(db, true);
-                addMissingColumns(db, AppInfoDao.TABLENAME, "LABEL TEXT", "BLOCKED INTEGER NOT NULL DEFAULT 0");
-                SmsMsgDao.createTable(db, true);
-                addMissingColumns(db, SmsMsgDao.TABLENAME, "SENDER TEXT", "BODY TEXT",
-                        "DATE INTEGER NOT NULL DEFAULT 0", "COMPANY TEXT", "SMS_CODE TEXT",
-                        "SIM_SLOT INTEGER", "SUB_ID INTEGER", "SIM_NUMBER TEXT",
-                        "FAVORITE INTEGER NOT NULL DEFAULT 0", "ICON_PACKAGE TEXT");
-            }
-            if (oldVersion >= 14 || addMissingColumns(db, SmsCodeRuleDao.TABLENAME,
-                    "COMPANY TEXT", "CODE_KEYWORD TEXT NOT NULL DEFAULT ''", "CODE_REGEX TEXT NOT NULL DEFAULT ''")) {
-                SmsCodeRuleDao.upgradeFromCustomOnly(db);
+        if (oldVersion < 16 && newVersion >= 16) {
+            if (oldVersion == 15) {
+                SmsCodeRuleDao.upgradeFrom15(db);
             } else {
-                SmsCodeRuleDao.createTable(db, false);
+                if (oldVersion < 14) {
+                    AppInfoDao.createTable(db, true);
+                    addMissingColumns(db, AppInfoDao.TABLENAME, "LABEL TEXT", "BLOCKED INTEGER NOT NULL DEFAULT 0");
+                    SmsMsgDao.createTable(db, true);
+                    addMissingColumns(db, SmsMsgDao.TABLENAME, "SENDER TEXT", "BODY TEXT",
+                            "DATE INTEGER NOT NULL DEFAULT 0", "COMPANY TEXT", "SMS_CODE TEXT",
+                            "SIM_SLOT INTEGER", "SUB_ID INTEGER", "SIM_NUMBER TEXT",
+                            "FAVORITE INTEGER NOT NULL DEFAULT 0", "ICON_PACKAGE TEXT");
+                }
+                if (oldVersion >= 14 || addMissingColumns(db, SmsCodeRuleDao.TABLENAME,
+                        "COMPANY TEXT", "CODE_KEYWORD TEXT NOT NULL DEFAULT ''", "CODE_REGEX TEXT NOT NULL DEFAULT ''")) {
+                    SmsCodeRuleDao.upgradeFromCustomOnly(db);
+                } else {
+                    SmsCodeRuleDao.createTable(db, false);
+                }
             }
+            installDefaults(db, oldVersion == 15);
         }
-        installDefaults(db, oldVersion == 15);
+        if (oldVersion < 17 && newVersion >= 17) {
+            migrateTo17(db);
+        }
+    }
+
+    /** Remove the former WhatsApp-only rule and move código into the multilingual rule. */
+    private static void migrateTo17(Database db) {
+        db.execSQL("DELETE FROM SMS_CODE_RULE WHERE KIND = ?", new Object[]{RuleDefaults.LEGACY_WHATSAPP});
+        db.execSQL("UPDATE SMS_CODE_RULE SET CODE_KEYWORD = ? WHERE KIND = ? AND CODE_KEYWORD = ?",
+                new Object[]{RuleDefaults.MULTILINGUAL_KEYWORD, RuleDefaults.MULTILINGUAL,
+                        RuleDefaults.LEGACY_MULTILINGUAL_KEYWORD});
     }
 
     /** Older versions may lack a table entirely. Only inspect its schema, never copy rows. */

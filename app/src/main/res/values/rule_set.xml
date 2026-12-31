@@ -3,8 +3,6 @@
     <string name="rule_chinese_explanation">For texts with Han characters or 。, match 4–8 digits or a mix of letters and digits by default. Two groups of three digits can use a space or hyphen.</string>
     <string name="rule_international">Other languages · Numeric or mixed codes</string>
     <string name="rule_international_explanation">For texts without Han characters or 。, match 4–8 digits or a mix of letters and digits by default. Two groups of three digits can use a space or hyphen.</string>
-    <string name="rule_whatsapp">WhatsApp verification codes</string>
-    <string name="rule_whatsapp_explanation">Match six digits when the text mentions WhatsApp and a verification keyword. Remove spaces or hyphens between digit groups.</string>
     <string name="rule_bank">Banks · ICBC and HSBC</string>
     <string name="rule_bank_explanation">Match 4–8 digits near a bank verification keyword in texts that mention ICBC or HSBC.</string>
     <string name="rule_carrier">China Mobile and Mobile Cloud Drive</string>
