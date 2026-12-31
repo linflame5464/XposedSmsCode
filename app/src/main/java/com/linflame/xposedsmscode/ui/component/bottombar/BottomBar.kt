@@ -35,10 +35,10 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.BackupData
-import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
-import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.HomeFill
+import top.yukonga.miuix.kmp.icon.symbol.MessagesFill
+import top.yukonga.miuix.kmp.icon.symbol.SettingsFill
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
@@ -50,10 +50,10 @@ internal enum class BottomBarDestination(
     unselected: () -> ImageVector,
     symbol: () -> ImageVector,
 ) {
-    Recognition(R.string.tab_recognition, { Icons.Filled.Home }, { Icons.Outlined.Home }, { MiuixIcons.Symbol.HomeScreen.toImageVector() }),
-    Automation(R.string.tab_automation, { Icons.Filled.Sms }, { Icons.Outlined.Sms }, { MiuixIcons.Symbol.Messages.toImageVector() }),
+    Recognition(R.string.tab_recognition, { Icons.Filled.Home }, { Icons.Outlined.Home }, { MiuixIcons.Symbol.HomeFill.toImageVector() }),
+    Automation(R.string.tab_automation, { Icons.Filled.Sms }, { Icons.Outlined.Sms }, { MiuixIcons.Symbol.MessagesFill.toImageVector() }),
     Data(R.string.tab_data, { Icons.Filled.Storage }, { Icons.Outlined.Storage }, { MiuixIcons.Symbol.BackupData.toImageVector() }),
-    Setting(R.string.tab_settings, { Icons.Filled.Settings }, { Icons.Outlined.Settings }, { MiuixIcons.Symbol.AppSettings.toImageVector() });
+    Setting(R.string.tab_settings, { Icons.Filled.Settings }, { Icons.Outlined.Settings }, { MiuixIcons.Symbol.SettingsFill.toImageVector() });
 
     // Don't build the other skin's vector paths when the pager reads entries.size.
     val selectedIcon by lazy(selected)

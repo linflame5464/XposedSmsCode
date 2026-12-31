@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close2
+import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -60,7 +60,7 @@ internal fun PowerMenu() {
     }
     if (LocalUiMode.current == UiMode.Miuix) {
         GlassMenuButton(
-            icon = MiuixIcons.Symbol.Close2.toImageVector(),
+            icon = MiuixIcons.Symbol.Power.toImageVector(),
             contentDescription = stringResource(R.string.power_menu),
             tint = MiuixTheme.colorScheme.onBackground,
         ) { dismiss ->

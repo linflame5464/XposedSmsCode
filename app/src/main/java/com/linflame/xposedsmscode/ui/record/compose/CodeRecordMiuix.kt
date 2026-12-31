@@ -89,7 +89,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.MessagesFill
 import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
 import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -516,7 +516,7 @@ private fun MiuixEmptyState() {
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = MiuixIcons.Symbol.Messages.toImageVector(),
+            imageVector = MiuixIcons.Symbol.MessagesFill.toImageVector(),
             contentDescription = null,
             modifier = Modifier.size(56.dp),
             tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.55f)

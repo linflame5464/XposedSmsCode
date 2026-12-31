@@ -150,7 +150,7 @@ dependencies {
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
-    def miuixVersion = '0.9.5-rc07'
+    def miuixVersion = '0.9.5-rc08'
     ['ui', 'nav', 'icons-symbol', 'blur', 'glass', 'preference'].each { module ->
         implementation "top.yukonga.miuix.kmp:miuix-${module}-android:$miuixVersion"
     }
