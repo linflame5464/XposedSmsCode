@@ -2,6 +2,7 @@ package com.linflame.xposedsmscode.core.sms;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.telephony.SubscriptionManager;
 
@@ -92,16 +93,26 @@ public final class SmsRoutingUtils {
 
     public static int resolveSlot(Context context, int subId, Intent intent) {
         if (subId >= 0 && context != null) {
-            try {
-                SubscriptionManager manager = context.getSystemService(SubscriptionManager.class);
-                if (manager != null) {
-                    int slot = manager.getSlotIndex(subId);
-                    if (slot >= 0) return slot;
-                }
-            } catch (Throwable ignored) {
-            }
+            int slot = slotIndex(subId);
+            if (slot >= 0) return slot;
         }
         return readIntExtra(intent, SLOT_KEYS, UNKNOWN_SLOT);
+    }
+
+    /** API 29 前使用隐藏的静态方法；找不到时保持未知，不用错误卡槽兜底。 */
+    public static int slotIndex(int subId) {
+        if (subId < 0) return UNKNOWN_SLOT;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                return SubscriptionManager.getSlotIndex(subId);
+            }
+            Method method = SubscriptionManager.class.getMethod("getSlotIndex", int.class);
+            if (!java.lang.reflect.Modifier.isStatic(method.getModifiers())) return UNKNOWN_SLOT;
+            Object result = method.invoke(null, subId);
+            return result instanceof Integer ? (Integer) result : UNKNOWN_SLOT;
+        } catch (Throwable ignored) {
+            return UNKNOWN_SLOT;
+        }
     }
 
     /**

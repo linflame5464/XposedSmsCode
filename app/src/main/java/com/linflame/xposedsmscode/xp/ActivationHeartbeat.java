@@ -10,10 +10,16 @@ import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.xp.hook.sms.SmsExecutors;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntSupplier;
 
 /** Each process reports only its own identity, without writing global system settings. */
 final class ActivationHeartbeat {
     private final AtomicBoolean pending = new AtomicBoolean();
+    private final IntSupplier runtimeApi;
+
+    ActivationHeartbeat(IntSupplier runtimeApi) {
+        this.runtimeApi = runtimeApi;
+    }
 
     void send(Context context, String source) {
         if (context == null || !pending.compareAndSet(false, true)) return;
@@ -30,9 +36,9 @@ final class ActivationHeartbeat {
         }
     }
 
-    private static void publish(Context context, String source) {
+    private void publish(Context context, String source) {
         Bundle extras = new Bundle();
-        extras.putInt("apiVersion", 102);
+        extras.putInt("apiVersion", runtimeApi.getAsInt());
         extras.putInt("moduleVersion", BuildConfig.MODULE_VERSION);
         extras.putString("hookSignature", BuildConfig.HOOK_SIGNATURE);
         extras.putString("fromPackage", source);

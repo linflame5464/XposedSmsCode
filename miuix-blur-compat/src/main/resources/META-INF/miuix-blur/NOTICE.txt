@@ -1,0 +1,7 @@
+MIUIX Blur 0.9.5-rc08
+Copyright 2026, compose-miuix-ui contributors
+https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc08/miuix-blur
+Licensed under the Apache License, Version 2.0 (see LICENSE.txt in this directory).
+
+XposedSmsCode uses the upstream common Kotlin implementation with a modified
+Android platform adapter for API 26+ and native shader effects on API 33+.

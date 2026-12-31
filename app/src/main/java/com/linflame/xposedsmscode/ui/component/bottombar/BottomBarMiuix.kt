@@ -1,5 +1,6 @@
 package com.linflame.xposedsmscode.ui.component.bottombar
 
+import android.os.Build
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -53,7 +54,7 @@ fun BottomBarMiuix(
     val guardedModifier = modifier
         .windowInsetsPadding(miuixSafeInsets().only(WindowInsetsSides.Horizontal))
         .pointerInput(Unit) { detectTapGestures { } }
-    if (!LocalEnableFloatingBottomBar.current) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !LocalEnableFloatingBottomBar.current) {
         GlassNavigationBar(
             items = glassNavigationItems(),
             selectedIndex = mainState.selectedPage,

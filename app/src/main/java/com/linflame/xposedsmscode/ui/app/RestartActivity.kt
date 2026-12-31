@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Messenger
 import android.os.RemoteException
+import androidx.core.content.IntentCompat
 import com.linflame.xposedsmscode.ui.MainActivity
 import kotlin.system.exitProcess
 
@@ -32,7 +33,7 @@ class RestartActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val exit = intent.getParcelableExtra(EXIT, Messenger::class.java) ?: return finish()
+        val exit = IntentCompat.getParcelableExtra(intent, EXIT, Messenger::class.java) ?: return finish()
         try {
             exit.binder.linkToDeath({ main.post(reopen) }, 0)
             exit.send(android.os.Message.obtain())

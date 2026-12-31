@@ -16,6 +16,9 @@ buildscript {
     }
 }
 
+ext.miuixVersion = '0.9.5-rc08'
+ext.composeBomVersion = '2026.12.00'
+
 allprojects {
     repositories {
         maven {

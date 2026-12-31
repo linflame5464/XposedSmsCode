@@ -6,8 +6,8 @@ import java.util.concurrent.TimeUnit
 /**
  * 重启模块作用域内的应用进程（排除系统框架）。
  *
- * 作用域来自 LSPosed 服务（ScopeRequester 缓存），服务未就绪时回退到模块声明的
- * 作用域。系统框架以 `system` / `android` 表示，结束它会触发整机软重启，因此排除。
+ * 只使用当前已核验服务返回的作用域。未绑定、版本不符或作用域为空时不重启。
+ * 系统框架以 `system` / `android` 表示，结束它会触发整机软重启，因此排除。
  */
 object ScopeRestart {
     private val ALWAYS_EXCLUDED = setOf("system", "android")

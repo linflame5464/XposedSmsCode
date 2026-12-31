@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import com.linflame.xposedsmscode.core.constant.PrefConst;
 
 import java.util.Map;
@@ -24,7 +25,7 @@ public class PrefSyncUtils {
     }
 
     public static void broadcastPreferences(Context context) {
-        if (context == null) return;
+        if (context == null || !ModulePlatform.supportsIntegration()) return;
         try {
             SharedPreferences sp = context.getSharedPreferences(PrefConst.PREF_NAME, Context.MODE_PRIVATE);
             Bundle bundle = toBundle(sp, true);

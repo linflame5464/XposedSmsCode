@@ -2,6 +2,25 @@
 
 [中文](CHANGELOG.md)
 
+## 5.0
+
+### Android and module compatibility
+
+- Minimum Android version is now 8.0 (API 26), with compatibility for Android 8–12L splash themes, app lists, notifications, clipboard and ContentProvider interfaces
+- LibXposed API 102 only: removed the legacy API 82 dependency, module metadata and calls; permission, input-injection and SMS hooks are selected by Android version
+- Updated MIUIX to 0.9.5-rc08. Android 8–12L uses plain backgrounds and static color seeds, while Android 13 and newer keeps glass and blur effects
+
+### Auto-input and notifications
+
+- Restored the pre-4.8 auto-input trigger behavior: skip only when the foreground app is explicitly on the input blocklist or the system confirms the device is locked. Uncertain permission state or an unreadable blocklist or foreground app no longer skips input
+- Notifications fall back to the phone service when app-sent notifications fail, have no permission or are disabled by the notification channel
+- Notification runtime permission, the app-wide notification switch and the code-notification channel are checked separately; permission is requested again only when restored settings enable app sending
+
+### Fixes and adjustments
+
+- Removed the forced clipboard-preview masking and sensitive-content flag; copied verification codes are shown as plain text again
+- Fixed stale scope data after the framework service reconnects; scope restart is not attempted until the current service is confirmed
+
 ## 4.9
 
 ### Code recognition and rules

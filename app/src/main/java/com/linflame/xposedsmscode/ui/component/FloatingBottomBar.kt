@@ -2,6 +2,7 @@
 
 package com.linflame.xposedsmscode.ui.component
 
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
@@ -183,6 +184,7 @@ fun RowScope.FloatingBottomBarItem(
     )
 }
 
+@RequiresApi(33)
 @Composable
 fun FloatingBottomBar(
     modifier: Modifier = Modifier,

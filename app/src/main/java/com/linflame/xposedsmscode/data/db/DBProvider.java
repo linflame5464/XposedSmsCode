@@ -12,11 +12,13 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.util.Log;
 
 import com.linflame.xposedsmscode.BuildConfig;
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
@@ -104,11 +106,18 @@ public class DBProvider extends ContentProvider {
     }
 
     private boolean isSystemHost(int uid, String host) {
+        // Local tools never trust callers from another UID on unsupported platforms.
+        if (!ModulePlatform.supportsIntegration()) return false;
         try {
-            ApplicationInfo app = mContext.getPackageManager().getApplicationInfo(host,
-                    PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY));
+            ApplicationInfo app;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                app = mContext.getPackageManager().getApplicationInfo(host,
+                        PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY));
+            } else {
+                app = mContext.getPackageManager().getApplicationInfo(host, PackageManager.MATCH_SYSTEM_ONLY);
+            }
             return app.uid == uid && (app.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-        } catch (PackageManager.NameNotFoundException ignored) {
+        } catch (PackageManager.NameNotFoundException | SecurityException ignored) {
             return false;
         }
     }

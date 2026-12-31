@@ -12,8 +12,15 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "4.9"
-def VERSION_CODE = 49
+def VERSION_NAME = "5.0"
+def VERSION_CODE = 50
+
+def moduleProps = new Properties()
+file("src/main/resources/META-INF/xposed/module.prop").withInputStream { moduleProps.load(it) }
+def xposedApi = moduleProps.getProperty('targetApiVersion').toInteger()
+if (xposedApi != 102 || moduleProps.getProperty('minApiVersion') != xposedApi.toString()) {
+    throw new GradleException('Expected minApiVersion and targetApiVersion to be 102')
+}
 
 // Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
 def hookSignature = {
@@ -59,13 +66,14 @@ android {
 
     defaultConfig {
         applicationId = "com.linflame.xposedsmscode"
-        minSdk = 33
+        minSdk = 26
         targetSdk = 34
         versionCode = VERSION_CODE
         versionName = VERSION_NAME
 
         buildConfigField("String", "LOG_TAG", "\"XSmsCode\"")
         buildConfigField("int", "MODULE_VERSION", "" + VERSION_CODE)
+        buildConfigField("int", "XPOSED_API", xposedApi.toString())
         buildConfigField("String", "HOOK_SIGNATURE", "\"" + hookSignature + "\"")
     }
 
@@ -138,7 +146,8 @@ ext {
 }
 
 dependencies {
-    implementation platform('androidx.compose:compose-bom:2026.12.00')
+    testImplementation 'junit:junit:4.13.2'
+    implementation platform("androidx.compose:compose-bom:${rootProject.ext.composeBomVersion}")
     implementation 'androidx.activity:activity-compose:1.13.0'
     implementation 'androidx.navigationevent:navigationevent-compose:1.2.0'
     // Material Components still brings these View dependencies transitively.
@@ -150,10 +159,15 @@ dependencies {
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
-    def miuixVersion = '0.9.5-rc08'
-    ['ui', 'nav', 'icons-symbol', 'blur', 'glass', 'preference'].each { module ->
-        implementation "top.yukonga.miuix.kmp:miuix-${module}-android:$miuixVersion"
+    ['ui', 'nav', 'icons-symbol', 'preference'].each { module ->
+        implementation "top.yukonga.miuix.kmp:miuix-${module}-android:${rootProject.ext.miuixVersion}"
     }
+    // Glass keeps its stock solid-surface fallback. Use our API 26 platform adapter
+    // instead of the upstream Blur AAR (minSdk 33), including through Glass.
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:${rootProject.ext.miuixVersion}") {
+        exclude group: 'top.yukonga.miuix.kmp', module: 'miuix-blur-android'
+    }
+    implementation project(':miuix-blur-compat')
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
     implementation 'com.materialkolor:material-color-utilities:6.1.0'
@@ -161,11 +175,8 @@ dependencies {
     implementation "com.google.android.material:material:1.10.0" // material design support
 
     // Xposed
-    compileOnly 'io.github.libxposed:api:102.0.0'
-    implementation 'io.github.libxposed:service:102.0.0'
-    // 不再使用旧版入口及共享偏好；InputHelper 和权限兼容代码仍依赖旧版辅助类。
-    compileOnly 'de.robv.android.xposed:api:82'
-
+    compileOnly "io.github.libxposed:api:${xposedApi}.0.0"
+    implementation "io.github.libxposed:service:${xposedApi}.0.0"
     // Database and network
     implementation "org.greenrobot:greendao:$greenDaoVersion"
     implementation "com.google.code.gson:gson:$gsonVersion"

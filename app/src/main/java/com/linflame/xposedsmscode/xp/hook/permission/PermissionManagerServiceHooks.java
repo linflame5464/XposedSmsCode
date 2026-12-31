@@ -4,330 +4,224 @@ import android.os.Build;
 import android.os.UserHandle;
 
 import com.linflame.xposedsmscode.core.log.XLog;
+import com.linflame.xposedsmscode.xp.util.XpReflection;
 
 import java.lang.reflect.Method;
 import java.util.List;
-import java.util.Set;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
+import io.github.libxposed.api.XposedInterface;
 
 import static com.linflame.xposedsmscode.core.constant.PermConst.PACKAGE_PERMISSIONS;
 
 /**
- * 安装权限 Hook，按 SDK 选择 Android 13 或 Android 14 及以上的实现。
+ * 安装权限 Hook，使用 LibXposed API 102 拦截器，并按 Android 8–14+ 的权限服务结构选择实现。
  */
 public final class PermissionManagerServiceHooks {
+
+    private static final String PMS_26 = "com.android.server.pm.PackageManagerService";
+    private static final String PMS_28 = "com.android.server.pm.permission.PermissionManagerService";
+    private static final String PMS_33 = "com.android.server.pm.permission.PermissionManagerServiceImpl";
+    private static final String PKG_LEGACY = "android.content.pm.PackageParser$Package";
+    private static final String PKG_MODERN = "com.android.server.pm.parsing.pkg.AndroidPackage";
+    private static final String PKG_34 = "com.android.server.pm.pkg.AndroidPackage";
 
     private PermissionManagerServiceHooks() {
     }
 
-    private abstract static class Impl {
-        protected final ClassLoader mClassLoader;
-
-        Impl(ClassLoader classLoader) {
-            mClassLoader = classLoader;
-        }
-
-        abstract void startHook();
-    }
-
-    public static void start(ClassLoader classLoader) {
+    public static void start(ClassLoader classLoader, XposedInterface xposed) {
         try {
-            final int sdkInt = Build.VERSION.SDK_INT;
-            Impl impl;
-            if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                impl = new V34(classLoader);
+            final int sdk = Build.VERSION.SDK_INT;
+            if (sdk >= Build.VERSION_CODES.TIRAMISU) {
+                hookAfter(xposed, findMethod(PMS_33, "restorePermissionState",
+                        sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ? PKG_34 : PKG_MODERN, 5, classLoader),
+                        PermissionManagerServiceHooks::afterModern);
+            } else if (sdk >= Build.VERSION_CODES.S) {
+                hookAfter(xposed, findMethod(PMS_28, "restorePermissionState", PKG_MODERN, 5, classLoader),
+                        PermissionManagerServiceHooks::afterAndroid12);
+            } else if (sdk >= Build.VERSION_CODES.R) {
+                hookAfter(xposed, findMethod(PMS_28, "restorePermissionState", PKG_MODERN, 4, classLoader),
+                        PermissionManagerServiceHooks::afterAndroid11);
+            } else if (sdk >= Build.VERSION_CODES.P) {
+                Method method = findMethod(PMS_28, "grantPermissions", PKG_LEGACY, 4, classLoader);
+                if (method == null) {
+                    method = findMethod(PMS_28, "restorePermissionState", PKG_LEGACY, 4, classLoader);
+                }
+                hookAfter(xposed, method, PermissionManagerServiceHooks::afterLegacy);
             } else {
-                impl = new V33(classLoader);
+                Method method = findMethod(PMS_26, "grantPermissionsLPw", PKG_LEGACY, 3, classLoader);
+                hookAfter(xposed, method, PermissionManagerServiceHooks::afterLegacy);
             }
-            impl.startHook();
         } catch (Throwable t) {
             XLog.e("Failed to hook system server permissions", t);
         }
     }
 
-static final class V33 extends Impl {
-    // IMPORTANT: There are two types of permissions: install and runtime.
-
-    // Android 13, API 33
-    private static final String CLASS_PERMISSION_MANAGER_SERVICE = "com.android.server.pm.permission.PermissionManagerServiceImpl";
-
-    private static final String CLASS_ANDROID_PACKAGE = "com.android.server.pm.parsing.pkg.AndroidPackage";
-    private static final String CLASS_PERMISSION_CALLBACK = CLASS_PERMISSION_MANAGER_SERVICE + ".PermissionCallback";
-
-
-    V33(ClassLoader classLoader) {
-        super(classLoader);
+    private interface AfterHook {
+        void run(XposedInterface.Chain chain) throws Throwable;
     }
 
-    @Override
-    public void startHook() {
-        try {
-            hookGrantPermissions();
-        } catch (Throwable e) {
-            XLog.e("Failed to hook PermissionManagerService", e);
-        }
-    }
-
-    private void hookGrantPermissions() {
-        Method method = findTargetMethod();
+    private static void hookAfter(XposedInterface xposed, Method method, AfterHook after) {
         if (method == null) {
-            XLog.e("Cannot find the method to grant relevant permission");
+            XLog.e("Cannot find the permission method to hook");
             return;
         }
-        XposedBridge.hookMethod(method, new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam param) {
-                try {
-                    afterRestorePermissionStateSinceAndroid13(param);
-                } catch (Throwable t) {
-                    XLog.e("Error in permission hook", t);
-                }
+        xposed.hook(method).intercept(chain -> {
+            Object result = chain.proceed();
+            try {
+                after.run(chain);
+            } catch (Throwable t) {
+                XLog.e("Error in permission hook", t);
             }
+            return result;
         });
     }
 
-    private Method findTargetMethod() {
-        Class<?> pmsClass = XposedHelpers.findClass(CLASS_PERMISSION_MANAGER_SERVICE, mClassLoader);
-        Class<?> androidPackageClass = XposedHelpers.findClass(CLASS_ANDROID_PACKAGE, mClassLoader);
-        Class<?> callbackClass = XposedHelpers.findClassIfExists(CLASS_PERMISSION_CALLBACK, mClassLoader);
-
-        // 精确匹配
-        Method method = XposedHelpers.findMethodExactIfExists(pmsClass, "restorePermissionState",
-                /* AndroidPackage pkg          */ androidPackageClass,
-                /* boolean replace             */ boolean.class,
-                /* String packageOfInterest    */ String.class,
-                /* PermissionCallback callback */ callbackClass,
-                /* int filterUserId            */ int.class);
-
-        if (method == null) { // method restorePermissionState() not found
-            // 参数类型精确匹配
-            Method[] _methods = XposedHelpers.findMethodsByExactParameters(pmsClass, Void.TYPE,
-                    /* AndroidPackage pkg          */ androidPackageClass,
-                    /* boolean replace             */ boolean.class,
-                    /* String packageOfInterest    */ String.class,
-                    /* PermissionCallback callback */ callbackClass,
-                    /* int filterUserId            */ int.class);
-            if (_methods != null && _methods.length > 0) {
-                method = _methods[0];
-            }
+    private static Method findMethod(String className, String methodName, String packageClass,
+                                     int parameterCount, ClassLoader classLoader) throws Throwable {
+        Class<?> owner = Class.forName(className, false, classLoader);
+        for (Method method : owner.getDeclaredMethods()) {
+            if (!method.getName().equals(methodName)) continue;
+            Class<?>[] params = method.getParameterTypes();
+            if (params.length != parameterCount
+                    || !params[0].getName().equals(packageClass)
+                    || params[1] != boolean.class
+                    || params[2] != String.class) continue;
+            if (parameterCount == 4 && !params[3].getName().contains("PermissionCallback")) continue;
+            if (parameterCount == 5 && (!params[3].getName().contains("PermissionCallback")
+                    || params[4] != int.class)) continue;
+            method.setAccessible(true);
+            return method;
         }
-        return method;
+        return null;
     }
 
+    private static boolean targeted(String packageName) {
+        return packageName != null && PACKAGE_PERMISSIONS.containsKey(packageName);
+    }
+
+    private static void grantInstallPermissions(Object permissionsState, Object permissions,
+                                                List<String> requestedPermissions, List<String> toGrant)
+            throws Throwable {
+        for (String permission : toGrant) {
+            if (requestedPermissions.contains(permission)) continue;
+            if ((Boolean) XpReflection.callMethod(permissionsState, "hasInstallPermission", permission)) continue;
+            Object basePermission = XpReflection.callMethod(permissions, "get", permission);
+            XpReflection.callMethod(permissionsState, "grantInstallPermission", basePermission);
+        }
+    }
+
+    /** Android 8–10: PackageParser.Package + PackageSetting/PermissionsState. */
     @SuppressWarnings("unchecked")
-    private void afterRestorePermissionStateSinceAndroid13(XC_MethodHook.MethodHookParam param) {
-        // com.android.server.pm.parsing.pkg.AndroidPackage 对象
-        Object pkg = param.args[0];
+    private static void afterLegacy(XposedInterface.Chain chain) throws Throwable {
+        Object pkg = chain.getArgs().get(0);
+        String packageName = packageName(pkg);
+        if (!targeted(packageName)) return;
 
-        final String _packageName = (String) XposedHelpers.callMethod(pkg, "getPackageName");
+        Object extras = XpReflection.getObjectField(pkg, "mExtras");
+        Object permissionsState = XpReflection.callMethod(extras, "getPermissionsState");
+        List<String> requested = requestedPermissions(pkg);
+        Object settings = XpReflection.getObjectField(chain.getThisObject(), "mSettings");
+        Object permissions = XpReflection.getObjectField(settings, "mPermissions");
+        grantInstallPermissions(permissionsState, permissions, requested, PACKAGE_PERMISSIONS.get(packageName));
+    }
 
-        Set<String> packageSet = PACKAGE_PERMISSIONS.keySet();
-        for (String packageName : packageSet) {
-            if (packageName.equals(_packageName)) {
+    /** Android 11: restorePermissionState with PackageSetting/PermissionsState. */
+    @SuppressWarnings("unchecked")
+    private static void afterAndroid11(XposedInterface.Chain chain) throws Throwable {
+        Object pkg = chain.getArgs().get(0);
+        String packageName = packageName(pkg);
+        if (!targeted(packageName)) return;
 
-                // PermissionManagerServiceImpl 对象
-                Object pmsImpl = param.thisObject;
+        Object pms = chain.getThisObject();
+        Object packageManagerInt = XpReflection.getObjectField(pms, "mPackageManagerInt");
+        Object packageSetting = XpReflection.callMethod(packageManagerInt, "getPackageSetting", packageName);
+        Object permissionsState = XpReflection.callMethod(packageSetting, "getPermissionsState");
+        List<String> requested = requestedPermissions(pkg);
+        Object settings = XpReflection.getObjectField(pms, "mSettings");
+        Object permissions = XpReflection.getObjectField(settings, "mPermissions");
+        grantInstallPermissions(permissionsState, permissions, requested, PACKAGE_PERMISSIONS.get(packageName));
+    }
 
-                // UserHandle.USER_ALL
-                int filterUserId = (int) param.args[4];
-                final int USER_ALL = XposedHelpers.getStaticIntField(UserHandle.class, "USER_ALL");
-                final int[] userIds = filterUserId == USER_ALL
-                        ? (int[]) XposedHelpers.callMethod(pmsImpl, "getAllUserIds")
-                        : new int[]{filterUserId};
+    /** Android 12/12L: per-user UidPermissionState. */
+    @SuppressWarnings("unchecked")
+    private static void afterAndroid12(XposedInterface.Chain chain) throws Throwable {
+        List<Object> args = chain.getArgs();
+        Object pkg = args.get(0);
+        String packageName = packageName(pkg);
+        if (!targeted(packageName)) return;
 
-                List<String> permissionsToGrant = PACKAGE_PERMISSIONS.get(packageName);
-
-                if (userIds != null) {
-                    // PackageManagerInternal 对象 mPackageManagerInt
-                    Object mPackageManagerInt = XposedHelpers.getObjectField(pmsImpl, "mPackageManagerInt");
-
-                    // PackageStateInternal 对象 ps
-                    // final PackageStateInternal ps = mPackageManagerInt.getPackageStateInternal(pkg.getPackageName());
-                    final Object ps = XposedHelpers.callMethod(mPackageManagerInt, "getPackageStateInternal", packageName);
-
-                    // Manifest.xml 中声明的permission列表
-                    // List<String> requestPermissions = pkg.getRequestedPermissions();
-                    final List<String> requestedPermissions = (List<String>)
-                            XposedHelpers.callMethod(pkg, "getRequestedPermissions");
-
-                    // com.android.server.pm.permission.DevicePermissionState 对象
-                    final Object mState = XposedHelpers.getObjectField(pmsImpl, "mState");
-
-                    // com.android.server.pm.permission.PermissionRegistry 对象
-                    Object mRegistry = XposedHelpers.getObjectField(pmsImpl, "mRegistry");
-
-                    for (final int userId : userIds) {
-                        // com.android.server.pm.permission.UserPermissionState 对象
-                        Object userState = XposedHelpers.callMethod(mState, "getOrCreateUserState", userId);
-                        int appId = (int) XposedHelpers.callMethod(ps, "getAppId");
-                        //  com.android.server.pm.permission.UidPermissionState 对象
-                        Object uidState = XposedHelpers.callMethod(userState, "getOrCreateUidState", appId);
-
-                        for (String permissionToGrant : permissionsToGrant) {
-                            if (!requestedPermissions.contains(permissionToGrant)) {
-                                boolean granted = (boolean) XposedHelpers.callMethod(uidState, "isPermissionGranted", permissionToGrant);
-                                if (!granted) {
-                                    // permission not grant before
-                                    // final Permission bp = mRegistry.getPermission(permName);
-                                    final Object bpToGrant = XposedHelpers.callMethod(mRegistry, "getPermission", permissionToGrant);
-                                    // uidState.grantPermission(bp)
-                                    boolean result = (boolean) XposedHelpers.callMethod(uidState, "grantPermission", bpToGrant);
-                                } else {
-                                    // permission has been granted already
-                                }
-                            }
-                        }
-                    }
-                }
+        Object pms = chain.getThisObject();
+        Object packageManagerInt = XpReflection.getObjectField(pms, "mPackageManagerInt");
+        Object packageSetting = XpReflection.callMethod(packageManagerInt, "getPackageSetting", packageName);
+        List<String> requested = requestedPermissions(pkg);
+        Object state = XpReflection.getObjectField(pms, "mState");
+        int filterUserId = (Integer) args.get(4);
+        int userAll = XpReflection.getStaticIntField(UserHandle.class, "USER_ALL");
+        int[] userIds = filterUserId == userAll
+                ? (int[]) XpReflection.callMethod(pms, "getAllUserIds")
+                : new int[]{filterUserId};
+        if (userIds == null) return;
+        Object registry = XpReflection.getObjectField(pms, "mRegistry");
+        for (int userId : userIds) {
+            Object userState = XpReflection.callMethod(state, "getOrCreateUserState", userId);
+            int appId = (Integer) XpReflection.callMethod(packageSetting, "getAppId");
+            Object uidState = XpReflection.callMethod(userState, "getOrCreateUidState", appId);
+            for (String permission : PACKAGE_PERMISSIONS.get(packageName)) {
+                if (requested.contains(permission)) continue;
+                if ((Boolean) XpReflection.callMethod(uidState, "isPermissionGranted", permission)) continue;
+                Object basePermission = XpReflection.callMethod(registry, "getPermission", permission);
+                XpReflection.callMethod(uidState, "grantPermission", basePermission);
             }
         }
     }
 
+    /** Android 13+: PermissionManagerServiceImpl per-user UidPermissionState. */
+    @SuppressWarnings("unchecked")
+    private static void afterModern(XposedInterface.Chain chain) throws Throwable {
+        List<Object> args = chain.getArgs();
+        Object pkg = args.get(0);
+        String packageName = packageName(pkg);
+        if (!targeted(packageName)) return;
 
-}
-
-static final class V34 extends Impl {
-    // IMPORTANT: There are two types of permissions: install and runtime.
-
-    // Android 14, API 34
-    private static final String CLASS_PERMISSION_MANAGER_SERVICE = "com.android.server.pm.permission.PermissionManagerServiceImpl";
-
-    private static final String CLASS_ANDROID_PACKAGE = "com.android.server.pm.pkg.AndroidPackage";
-    private static final String CLASS_PERMISSION_CALLBACK = CLASS_PERMISSION_MANAGER_SERVICE + ".PermissionCallback";
-
-
-    V34(ClassLoader classLoader) {
-        super(classLoader);
+        Object pms = chain.getThisObject();
+        Object packageManagerInt = XpReflection.getObjectField(pms, "mPackageManagerInt");
+        Object packageState = XpReflection.callMethod(packageManagerInt, "getPackageStateInternal", packageName);
+        List<String> requested = requestedPermissions(pkg);
+        Object state = XpReflection.getObjectField(pms, "mState");
+        Object registry = XpReflection.getObjectField(pms, "mRegistry");
+        int filterUserId = (Integer) args.get(4);
+        int userAll = XpReflection.getStaticIntField(UserHandle.class, "USER_ALL");
+        int[] userIds = filterUserId == userAll
+                ? (int[]) XpReflection.callMethod(pms, "getAllUserIds")
+                : new int[]{filterUserId};
+        if (userIds == null) return;
+        for (int userId : userIds) {
+            Object userState = XpReflection.callMethod(state, "getOrCreateUserState", userId);
+            int appId = (Integer) XpReflection.callMethod(packageState, "getAppId");
+            Object uidState = XpReflection.callMethod(userState, "getOrCreateUidState", appId);
+            for (String permission : PACKAGE_PERMISSIONS.get(packageName)) {
+                if (requested.contains(permission)) continue;
+                if ((Boolean) XpReflection.callMethod(uidState, "isPermissionGranted", permission)) continue;
+                Object basePermission = XpReflection.callMethod(registry, "getPermission", permission);
+                XpReflection.callMethod(uidState, "grantPermission", basePermission);
+            }
+        }
     }
 
-    @Override
-    public void startHook() {
+    private static String packageName(Object pkg) throws Throwable {
         try {
-            hookGrantPermissions();
-        } catch (Throwable e) {
-            XLog.e("Failed to hook PermissionManagerService", e);
+            return (String) XpReflection.callMethod(pkg, "getPackageName");
+        } catch (NoSuchMethodException ignored) {
+            return (String) XpReflection.getObjectField(pkg, "packageName");
         }
-    }
-
-    private void hookGrantPermissions() {
-        Method method = findTargetMethod();
-        if (method == null) {
-            XLog.e("Cannot find the method to grant relevant permission");
-            return;
-        }
-        XposedBridge.hookMethod(method, new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam param) {
-                try {
-                    afterRestorePermissionStateSinceAndroid14(param);
-                } catch (Throwable t) {
-                    XLog.e("Error in permission hook", t);
-                }
-            }
-        });
-    }
-
-    private Method findTargetMethod() {
-        Class<?> pmsClass = XposedHelpers.findClass(CLASS_PERMISSION_MANAGER_SERVICE, mClassLoader);
-        Class<?> androidPackageClass = XposedHelpers.findClass(CLASS_ANDROID_PACKAGE, mClassLoader);
-        Class<?> callbackClass = XposedHelpers.findClassIfExists(CLASS_PERMISSION_CALLBACK, mClassLoader);
-
-        // 精确匹配
-        Method method = XposedHelpers.findMethodExactIfExists(pmsClass, "restorePermissionState",
-                /* AndroidPackage pkg          */ androidPackageClass,
-                /* boolean replace             */ boolean.class,
-                /* String packageOfInterest    */ String.class,
-                /* PermissionCallback callback */ callbackClass,
-                /* int filterUserId            */ int.class);
-
-        if (method == null) { // method restorePermissionState() not found
-            // 参数类型精确匹配
-            Method[] _methods = XposedHelpers.findMethodsByExactParameters(pmsClass, Void.TYPE,
-                    /* AndroidPackage pkg          */ androidPackageClass,
-                    /* boolean replace             */ boolean.class,
-                    /* String packageOfInterest    */ String.class,
-                    /* PermissionCallback callback */ callbackClass,
-                    /* int filterUserId            */ int.class);
-            if (_methods != null && _methods.length > 0) {
-                method = _methods[0];
-            }
-        }
-        return method;
     }
 
     @SuppressWarnings("unchecked")
-    private void afterRestorePermissionStateSinceAndroid14(XC_MethodHook.MethodHookParam param) {
-        // com.android.server.pm.pkg.AndroidPackage 对象
-        Object pkg = param.args[0];
-
-        final String _packageName = (String) XposedHelpers.callMethod(pkg, "getPackageName");
-
-        Set<String> packageSet = PACKAGE_PERMISSIONS.keySet();
-        for (String packageName : packageSet) {
-            if (packageName.equals(_packageName)) {
-
-                // PermissionManagerServiceImpl 对象
-                Object pmsImpl = param.thisObject;
-
-                // UserHandle.USER_ALL
-                int filterUserId = (int) param.args[4];
-                final int USER_ALL = XposedHelpers.getStaticIntField(UserHandle.class, "USER_ALL");
-                final int[] userIds = filterUserId == USER_ALL
-                        ? (int[]) XposedHelpers.callMethod(pmsImpl, "getAllUserIds")
-                        : new int[]{filterUserId};
-
-                List<String> permissionsToGrant = PACKAGE_PERMISSIONS.get(packageName);
-
-                if (userIds != null) {
-                    // PackageManagerInternal 对象 mPackageManagerInt
-                    Object mPackageManagerInt = XposedHelpers.getObjectField(pmsImpl, "mPackageManagerInt");
-
-                    // PackageStateInternal 对象 ps
-                    // final PackageStateInternal ps = mPackageManagerInt.getPackageStateInternal(pkg.getPackageName());
-                    final Object ps = XposedHelpers.callMethod(mPackageManagerInt, "getPackageStateInternal", packageName);
-
-                    // Manifest.xml 中声明的permission列表
-                    // List<String> requestPermissions = pkg.getRequestedPermissions();
-                    final List<String> requestedPermissions = (List<String>)
-                            XposedHelpers.callMethod(pkg, "getRequestedPermissions");
-
-                    // com.android.server.pm.permission.DevicePermissionState 对象
-                    final Object mState = XposedHelpers.getObjectField(pmsImpl, "mState");
-
-                    // com.android.server.pm.permission.PermissionRegistry 对象
-                    Object mRegistry = XposedHelpers.getObjectField(pmsImpl, "mRegistry");
-
-                    for (final int userId : userIds) {
-                        // com.android.server.pm.permission.UserPermissionState 对象
-                        Object userState = XposedHelpers.callMethod(mState, "getOrCreateUserState", userId);
-                        int appId = (int) XposedHelpers.callMethod(ps, "getAppId");
-                        //  com.android.server.pm.permission.UidPermissionState 对象
-                        Object uidState = XposedHelpers.callMethod(userState, "getOrCreateUidState", appId);
-
-                        for (String permissionToGrant : permissionsToGrant) {
-                            if (!requestedPermissions.contains(permissionToGrant)) {
-                                boolean granted = (boolean) XposedHelpers.callMethod(uidState, "isPermissionGranted", permissionToGrant);
-                                if (!granted) {
-                                    // permission not grant before
-                                    // final Permission bp = mRegistry.getPermission(permName);
-                                    final Object bpToGrant = XposedHelpers.callMethod(mRegistry, "getPermission", permissionToGrant);
-                                    // uidState.grantPermission(bp)
-                                    boolean result = (boolean) XposedHelpers.callMethod(uidState, "grantPermission", bpToGrant);
-                                } else {
-                                    // permission has been granted already
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    private static List<String> requestedPermissions(Object pkg) throws Throwable {
+        try {
+            return (List<String>) XpReflection.callMethod(pkg, "getRequestedPermissions");
+        } catch (NoSuchMethodException ignored) {
+            return (List<String>) XpReflection.getObjectField(pkg, "requestedPermissions");
         }
     }
-
-
-}
-
 }

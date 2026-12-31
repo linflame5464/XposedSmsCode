@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.core.constant.ModulePlatform
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.util.AppIconRuleStore
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
@@ -59,7 +60,7 @@ import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.record.compose.ComposeCodeRecordActivity
-import com.linflame.xposedsmscode.ui.screen.notification.hasNotificationPermission
+import com.linflame.xposedsmscode.core.util.AppNotificationAccess
 import com.linflame.xposedsmscode.ui.screen.settings.SimCardManagementActivity
 import com.linflame.xposedsmscode.ui.screen.settings.WebDavSettingsActivity
 import com.linflame.xposedsmscode.ui.util.applyLauncherIconVisibility
@@ -84,44 +85,47 @@ fun DataScreen(
         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     }
 
-    fun runBackup(successMessage: () -> String, operation: () -> Boolean) {
+    fun runBackup(onSuccess: () -> Unit, operation: () -> Boolean) {
         if (busy) return
         scope.launch {
             busy = true
             val success = withContext(Dispatchers.IO) { runCatching(operation).getOrDefault(false) }
             busy = false
-            notify(if (success) successMessage() else context.getString(R.string.operation_failed))
+            if (success) onSuccess() else notify(context.getString(R.string.operation_failed))
         }
     }
 
     // Both the document picker and permission prompt can outlive this Activity.
     // Keep their request state, not the running coroutine's busy flag.
     var pendingScope by rememberSaveable { mutableStateOf(BackupScope.ALL) }
-    var pendingImportUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var menu by rememberSaveable { mutableStateOf<BackupMenu?>(null) }
     var includeWebDav by rememberSaveable { mutableStateOf(false) }
 
-    fun performImport(uri: Uri, permissionRequested: Boolean, notificationGranted: Boolean) {
+    val importNotificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notify(context.getString(if (granted) R.string.import_notification_permission_granted
+            else R.string.import_notification_permission_denied))
+    }
+
+    fun performImport(uri: Uri, importScope: BackupScope) {
         runBackup(
-            successMessage = {
-                when {
-                    permissionRequested && !notificationGranted -> {
-                        PreferenceRules.setBoolean(prefs, PrefConst.KEY_NOTIFY_FROM_APP, false)
-                        PrefSyncUtils.broadcastPreferences(context)
-                        context.getString(R.string.import_notification_permission_denied)
-                    }
-                    permissionRequested ->
-                        context.getString(R.string.import_notification_permission_granted)
-                    else -> context.getString(R.string.operation_success)
-                }
+            onSuccess = {
+                // Only the restored settings determine whether to ask. Never change the sender on denial.
+                val needsPermission = importScope != BackupScope.RECORDS &&
+                    prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) &&
+                    prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
+                    !AppNotificationAccess.hasRuntimePermission(context)
+                if (needsPermission) importNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else notify(context.getString(R.string.operation_success))
             },
             operation = {
-                val success = when (pendingScope) {
+                val success = when (importScope) {
                     BackupScope.SETTINGS -> SettingsBackup.importSettings(context, uri) >= 0
                     BackupScope.RECORDS -> CodeRecordsBackup.importRecords(context, uri) >= 0
                     BackupScope.ALL -> AllDataBackup.importAll(context, uri) >= 0
                 }
-                if (success && pendingScope != BackupScope.RECORDS) {
+                if (success && importScope != BackupScope.RECORDS) {
                     PrefSyncUtils.broadcastPreferences(context)
                     applyLauncherIconVisibility(context)
                     AppIconRuleStore.applyToRecords(context)
@@ -138,7 +142,7 @@ fun DataScreen(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runBackup({ context.getString(R.string.operation_success) }) {
+        runBackup({ notify(context.getString(R.string.operation_success)) }) {
             when (pendingScope) {
                 BackupScope.SETTINGS -> SettingsBackup.exportSettings(context, uri, includeWebDav)
                 BackupScope.RECORDS -> CodeRecordsBackup.exportRecords(context, uri)
@@ -147,31 +151,10 @@ fun DataScreen(
         }
     }
 
-    val importNotificationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        val uri = pendingImportUri
-        pendingImportUri = null
-        if (uri != null) {
-            performImport(uri, permissionRequested = true, notificationGranted = granted)
-        }
-    }
-
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val needsPermission = pendingScope != BackupScope.RECORDS &&
-                prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) &&
-                prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
-                !hasNotificationPermission(context)
-        if (needsPermission) {
-            // 先申请通知权限，等系统对话框关闭后再导入，避免和应用列表权限弹窗冲突。
-            pendingImportUri = uri
-            importNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            performImport(uri, permissionRequested = false, notificationGranted = true)
-        }
+        if (uri != null) performImport(uri, pendingScope)
     }
 
     fun startBackup(scope: BackupScope) {
@@ -208,8 +191,8 @@ fun DataScreen(
         } else null,
         groups = listOf(
             SettingsGroup(
-                entries = listOf(
-                    SettingsEntry.Switch(
+                entries = listOfNotNull(
+                    if (!ModulePlatform.supportsIntegration()) null else SettingsEntry.Switch(
                         title = stringResource(R.string.records_enable_title),
                         summary = stringResource(R.string.records_enable_summary),
                         icon = Icons.Rounded.Storage,

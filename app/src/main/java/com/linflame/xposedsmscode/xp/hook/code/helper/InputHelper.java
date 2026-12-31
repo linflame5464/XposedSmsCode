@@ -8,8 +8,7 @@ import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 
-
-import de.robv.android.xposed.XposedHelpers;
+import com.linflame.xposedsmscode.xp.util.XpReflection;
 
 /**
  * Helper for InputMethod Input Characters.<br/>
@@ -66,7 +65,7 @@ public class InputHelper {
                 }
                 KeyEvent timedEvent = KeyEvent.changeTimeRepeat(keyEvent, now, 0);
                 try {
-                    XposedHelpers.setLongField(timedEvent, "mDownTime", currentDownTime);
+                    XpReflection.setLongField(timedEvent, "mDownTime", currentDownTime);
                 } catch (Throwable ignored) {}
                 injectKeyEvent(context, timedEvent);
                 try {
@@ -129,7 +128,7 @@ public class InputHelper {
     private static void injectKeyEvent(Context context, KeyEvent keyEvent) throws Throwable {
         // Tag with FLAG_FROM_SYSTEM
         try {
-            XposedHelpers.setIntField(keyEvent, "mFlags", keyEvent.getFlags() | 8);
+            XpReflection.setIntField(keyEvent, "mFlags", keyEvent.getFlags() | 8);
         } catch (Throwable ignored) {}
 
         // Try WAIT_FOR_FINISH (2) first, then ASYNC (0)
@@ -148,23 +147,23 @@ public class InputHelper {
         // 2. InputManagerGlobal (Android 14/15/16/17)
         try {
             Class<?> imgClass = Class.forName("android.hardware.input.InputManagerGlobal");
-            Object img = XposedHelpers.callStaticMethod(imgClass, "getInstance");
+            Object img = XpReflection.callStaticMethod(imgClass, "getInstance");
             if (img != null) candidates.add(img);
         } catch (Throwable ignored) {}
 
         // 3. Static InputManager.getInstance()
         try {
-            Object staticIm = XposedHelpers.callStaticMethod(InputManager.class, "getInstance");
+            Object staticIm = XpReflection.callStaticMethod(InputManager.class, "getInstance");
             if (staticIm != null) candidates.add(staticIm);
         } catch (Throwable ignored) {}
 
         // 4. IInputManager via ServiceManager binder directly
         try {
             Class<?> smClass = Class.forName("android.os.ServiceManager");
-            android.os.IBinder binder = (android.os.IBinder) XposedHelpers.callStaticMethod(smClass, "getService", "input");
+            android.os.IBinder binder = (android.os.IBinder) XpReflection.callStaticMethod(smClass, "getService", "input");
             if (binder != null) {
                 Class<?> stubClass = Class.forName("android.hardware.input.IInputManager$Stub");
-                Object iInputManager = XposedHelpers.callStaticMethod(stubClass, "asInterface", binder);
+                Object iInputManager = XpReflection.callStaticMethod(stubClass, "asInterface", binder);
                 if (iInputManager != null) candidates.add(iInputManager);
             }
         } catch (Throwable ignored) {}
@@ -208,10 +207,10 @@ public class InputHelper {
         // 5. Fallback via IWindowManager
         try {
             Class<?> smClass = Class.forName("android.os.ServiceManager");
-            android.os.IBinder wmBinder = (android.os.IBinder) XposedHelpers.callStaticMethod(smClass, "getService", "window");
+            android.os.IBinder wmBinder = (android.os.IBinder) XpReflection.callStaticMethod(smClass, "getService", "window");
             if (wmBinder != null) {
                 Class<?> wmStubClass = Class.forName("android.view.IWindowManager$Stub");
-                Object iwm = XposedHelpers.callStaticMethod(wmStubClass, "asInterface", wmBinder);
+                Object iwm = XpReflection.callStaticMethod(wmStubClass, "asInterface", wmBinder);
                 if (iwm != null) {
                     for (java.lang.reflect.Method m : iwm.getClass().getMethods()) {
                         if ("injectKeyEvent".equals(m.getName())) {

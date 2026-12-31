@@ -91,6 +91,8 @@
   <string name="notification_show_summary">Show a notification after recognition</string>
   <string name="notification_from_app_title">Notify from this app</string>
   <string name="notification_from_app_summary">When off, the phone service sends it</string>
+  <string name="local_mode_title">Local tools only</string>
+  <string name="local_mode_hint">Automatic SMS processing is unavailable on this Android version. You can test text, edit rules and review saved records.</string>
     <string name="notification_battery_title">Allow battery optimization exemption</string>
     <string name="notification_battery_summary">Keeps the app process alive so app-sent notifications are not delayed or dropped</string>
     <string name="notification_system_app_title">Consider enabling system app mode</string>
@@ -98,10 +100,13 @@
   <string name="notification_auto_cancel_title">Auto-clear notification</string>
   <string name="notification_auto_cancel_summary">Remove the code notification when it expires</string>
   <string name="notification_permission_title">Notification permission</string>
-  <string name="notification_permission_summary">Not granted. Tap to allow.</string>
+  <string name="notification_permission_summary">Permission not granted. Tap to open notification settings.</string>
+  <string name="notification_app_disabled">App notifications are off. Tap to open system settings.</string>
+  <string name="notification_channel_disabled">The verification code channel is off. Tap to open channel settings.</string>
+  <string name="notification_status_unknown">Cannot verify notification settings. Tap to check in system settings.</string>
   <string name="notification_permission_denied">Notification permission is required</string>
   <string name="import_notification_permission_granted">Settings imported and notification permission granted.</string>
-  <string name="import_notification_permission_denied">Notification permission not granted; notifications from this app are disabled.</string>
+  <string name="import_notification_permission_denied">Settings imported. Notification permission was not granted; notifications will fall back to the phone service.</string>
   <string name="retention_title">Notification retention</string>
   <string name="retention_summary">%1$d s</string>
   <string name="retention_dialog_title">Notification retention</string>

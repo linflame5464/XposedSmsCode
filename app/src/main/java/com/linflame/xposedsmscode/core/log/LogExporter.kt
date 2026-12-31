@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -58,8 +59,10 @@ object LogExporter {
         }
 
         val filter = IntentFilter(resultAction)
-        context.registerReceiver(receiver, filter, android.Manifest.permission.MODIFY_PHONE_STATE,
-            null, Context.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(
+            context, receiver, filter, android.Manifest.permission.MODIFY_PHONE_STATE,
+            null, ContextCompat.RECEIVER_EXPORTED
+        )
 
         return try {
             context.sendBroadcast(Intent(requestAction).setPackage("com.android.phone"))

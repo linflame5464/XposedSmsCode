@@ -9,6 +9,9 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.util.Log;
 
+import androidx.core.content.ContextCompat;
+
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import com.linflame.xposedsmscode.core.prefs.PrefBridge;
 import com.linflame.xposedsmscode.xp.hook.sms.SmsEnvelope;
 import com.linflame.xposedsmscode.xp.hook.sms.SmsExecutors;
@@ -26,6 +29,7 @@ public final class MmsCodeBridge {
     }
 
     public static void register(Context phoneContext, Context pluginContext, LogSink log) {
+        if (!ModulePlatform.supportsIntegration()) return;
         if (sRegistered || phoneContext == null) {
             return;
         }
@@ -59,8 +63,8 @@ public final class MmsCodeBridge {
                 }
             };
             IntentFilter filter = new IntentFilter(MmsConst.ACTION_CODE);
-            phoneContext.registerReceiver(receiver, filter, android.Manifest.permission.RECEIVE_SMS,
-                    null, Context.RECEIVER_EXPORTED);
+            ContextCompat.registerReceiver(phoneContext, receiver, filter, android.Manifest.permission.RECEIVE_SMS,
+                    null, ContextCompat.RECEIVER_EXPORTED);
             sRegistered = true;
             log.log(Log.INFO, "Registered mms code receiver in phone process");
         } catch (Throwable t) {

@@ -1,5 +1,6 @@
 package com.linflame.xposedsmscode.ui.util
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -11,6 +12,6 @@ val LocalPageBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 @Composable
 fun rememberBlurBackdrop(enableBlur: Boolean): LayerBackdrop? {
-    if (!enableBlur || !isRuntimeShaderSupported()) return null
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !enableBlur || !isRuntimeShaderSupported()) return null
     return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 }

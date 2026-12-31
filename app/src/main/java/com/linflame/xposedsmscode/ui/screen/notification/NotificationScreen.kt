@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
@@ -29,11 +29,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.core.constant.NotificationConst
 import com.linflame.xposedsmscode.core.constant.PrefConst
+import com.linflame.xposedsmscode.core.util.AppNotificationAccess
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.core.prefs.PreferenceRules
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
@@ -55,23 +56,23 @@ fun NotificationScreen(
         PrefConst.KEY_AUTO_CANCEL_CODE_NOTIFICATION, PrefConst.KEY_NOTIFICATION_RETENTION_TIME,
     )
     var showRetention by rememberSaveable { mutableStateOf(false) }
-    var permissionGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
+    var access by remember(context) { mutableStateOf(AppNotificationAccess.read(context)) }
     var batteryOptimized by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionGranted = granted
-        if (granted && prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
+        access = AppNotificationAccess.read(context)
+        if (granted && access == AppNotificationAccess.READY &&
+            prefs.getBoolean(PrefConst.KEY_SHOW_CODE_NOTIFICATION, true) &&
+            prefs.getBoolean(PrefConst.KEY_NOTIFY_FROM_APP, false) &&
             !isIgnoringBatteryOptimizations(context)
         ) {
             requestBatteryOptimization(context)
         }
         if (!granted) {
-            PreferenceRules.setBoolean(prefs, PrefConst.KEY_NOTIFY_FROM_APP, false)
-            PrefSyncUtils.broadcastPreferences(context)
             Toast.makeText(context, R.string.notification_permission_denied, Toast.LENGTH_SHORT).show()
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        permissionGranted = hasNotificationPermission(context)
+        access = AppNotificationAccess.read(context)
         batteryOptimized = isIgnoringBatteryOptimizations(context)
     }
 
@@ -119,15 +120,34 @@ fun NotificationScreen(
                 checked = notifyFromApp,
                 onCheckedChange = { value ->
                     setBoolean(PrefConst.KEY_NOTIFY_FROM_APP, value)
-                    if (value && !hasNotificationPermission(context)) {
+                    access = AppNotificationAccess.read(context)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        value && showNotification && access == AppNotificationAccess.NEEDS_PERMISSION
+                    ) {
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else if (value && !isIgnoringBatteryOptimizations(context)) {
+                    } else if (value && showNotification && access == AppNotificationAccess.READY &&
+                        !isIgnoringBatteryOptimizations(context)
+                    ) {
                         requestBatteryOptimization(context)
                     }
                 },
             )
         )
-        if (notifyFromApp && !batteryOptimized) {
+        if (notifyFromApp && showNotification && access != AppNotificationAccess.READY) {
+            val reason = when (access) {
+                AppNotificationAccess.NEEDS_PERMISSION -> R.string.notification_permission_summary
+                AppNotificationAccess.APP_DISABLED -> R.string.notification_app_disabled
+                AppNotificationAccess.CHANNEL_DISABLED -> R.string.notification_channel_disabled
+                else -> R.string.notification_status_unknown
+            }
+            add(SettingsEntry.Link(
+                title = stringResource(R.string.notification_permission_title),
+                summary = stringResource(reason),
+                icon = Icons.Rounded.WarningAmber,
+                onClick = { openNotificationSettings(context, access) },
+            ))
+        }
+        if (notifyFromApp && showNotification && access == AppNotificationAccess.READY && !batteryOptimized) {
             add(
                 SettingsEntry.Link(
                     title = stringResource(R.string.notification_battery_title),
@@ -137,23 +157,13 @@ fun NotificationScreen(
                 )
             )
         }
-        if (notifyFromApp && !isSystemApp(context)) {
+        if (notifyFromApp && showNotification && access == AppNotificationAccess.READY && !isSystemApp(context)) {
             add(
                 SettingsEntry.Link(
                     title = stringResource(R.string.notification_system_app_title),
                     summary = stringResource(R.string.notification_system_app_summary),
                     icon = Icons.Rounded.Security,
                     onClick = onOpenHome,
-                )
-            )
-        }
-        if (showNotification && notifyFromApp && !permissionGranted) {
-            add(
-                SettingsEntry.Link(
-                    title = stringResource(R.string.notification_permission_title),
-                    summary = stringResource(R.string.notification_permission_summary),
-                    icon = Icons.Rounded.WarningAmber,
-                    onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) },
                 )
             )
         }
@@ -211,7 +221,20 @@ fun NotificationScreen(
     }
 }
 
-/** Android 13+ 的运行时通知权限；由 Xposed 电话进程发出的通知不受此限制。 */
+private fun openNotificationSettings(context: Context, access: AppNotificationAccess) {
+    val app = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    val channel = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationConst.CHANNEL_ID_SMSCODE_NOTIFICATION)
+    val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+    val choices = if (access == AppNotificationAccess.CHANNEL_DISABLED) listOf(channel, app, details) else listOf(app, details)
+    for (intent in choices) {
+        if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+    }
+    Toast.makeText(context, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+}
+
 private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
     (context.getSystemService(PowerManager::class.java))
         ?.isIgnoringBatteryOptimizations(context.packageName) == true
@@ -234,7 +257,3 @@ private fun requestBatteryOptimization(context: Context) {
         }
     }
 }
-
-fun hasNotificationPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED

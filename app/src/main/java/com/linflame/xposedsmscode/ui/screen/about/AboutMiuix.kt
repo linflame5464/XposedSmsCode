@@ -164,14 +164,14 @@ private fun AboutContent(
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
 
-    val backdrop = rememberLayerBackdrop()
-
     val isInDark = isInDarkTheme()
     val enableBlur = LocalEnableBlur.current
-    val effectBackground =
-        remember(enableBlur) { isRuntimeShaderSupported() && enableBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM }
+    val backdrop = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+        enableBlur && isRuntimeShaderSupported()
+    ) rememberLayerBackdrop() else null
+    val effectBackground = backdrop != null
 
-    val logoBlend = remember(isInDark) {
+    val logoBlend = if (backdrop == null) emptyList() else remember(isInDark) {
         if (isInDark) {
             listOf(
                 BlendColorEntry(Color(0xe6a1a1a1), BlurBlendMode.ColorDodge),
@@ -243,7 +243,7 @@ private fun AboutContent(
     BgEffectBackground(
         dynamicBackground = effectBackground,
         modifier = Modifier.fillMaxSize(),
-        bgModifier = if (effectBackground) Modifier.layerBackdrop(backdrop) else Modifier,
+        bgModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
         isFullSize = true,
         effectBackground = effectBackground,
         alpha = { 1f - scrollProgress() },
@@ -298,7 +298,7 @@ private fun AboutContent(
                         scaleY = 1 - (projectNameProgress * 0.05f)
                     }
                     .then(
-                        if (effectBackground) {
+                        if (backdrop != null) {
                             Modifier.textureBlur(
                                 backdrop = backdrop,
                                 shape = RoundedCornerShape(0.dp),

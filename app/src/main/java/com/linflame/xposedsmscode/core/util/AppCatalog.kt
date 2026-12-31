@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -92,11 +93,15 @@ object AppCatalog {
             ).forEach { launchable.add(it.activityInfo.packageName) }
         }
         return try {
-            pm.getInstalledApplications(
-                PackageManager.ApplicationInfoFlags.of(
-                    PackageManager.GET_META_DATA.toLong()
+            val apps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledApplications(
+                    PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong())
                 )
-            )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            }
+            apps
                 .map { info ->
                     val meta = runCatching { info.metaData }.getOrNull()
                     val hasCode = info.flags and ApplicationInfo.FLAG_HAS_CODE != 0

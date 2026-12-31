@@ -1,12 +1,15 @@
 package com.linflame.xposedsmscode.ui.app;
 
+import android.app.ActivityManager;
 import android.app.Application;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.google.android.material.color.DynamicColors;
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import com.linflame.xposedsmscode.core.constant.PrefConst;
 import com.linflame.xposedsmscode.core.util.NotificationUtils;
 import com.linflame.xposedsmscode.core.prefs.PrefDefaults;
@@ -21,12 +24,30 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class SmsCodeApplication extends Application {
+    private boolean isRestartProcess() {
+        String restart = getPackageName() + ":restart";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return restart.equals(getProcessName());
+        }
+        ActivityManager manager = getSystemService(ActivityManager.class);
+        if (manager == null) return false;
+        java.util.List<ActivityManager.RunningAppProcessInfo> processes = manager.getRunningAppProcesses();
+        if (processes == null) return false;
+        int pid = android.os.Process.myPid();
+        for (ActivityManager.RunningAppProcessInfo process : processes) {
+            if (process.pid == pid) return restart.equals(process.processName);
+        }
+        return false;
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
-        if (getProcessName().equals(getPackageName() + ":restart")) return;
+        if (isRestartProcess()) return;
         // 向框架申请缺失的作用域（system / com.android.phone / com.android.mms）
-        com.linflame.xposedsmscode.feature.scope.ScopeRequester.register(this);
+        if (ModulePlatform.supportsIntegration()) {
+            com.linflame.xposedsmscode.feature.scope.ScopeRequester.register(this);
+        }
 
         SharedPreferences prefs = getSharedPreferences(PrefConst.PREF_NAME, MODE_PRIVATE);
         BackGestureSettings.INSTANCE.setPredictiveBack(getApplicationInfo(),
@@ -46,9 +67,10 @@ public class SmsCodeApplication extends Application {
                         : AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         DynamicColors.applyToActivitiesIfAvailable(this);
 
-        // 旧版的底栏文字开关已废弃；底栏模式现在由 pref_bottom_bar_mode 控制。
+        // 清理已经移除的旧设置；底栏模式现在由 pref_bottom_bar_mode 控制。
         prefs.edit()
                 .remove("pref_bottom_bar_labels")
+                .remove("pref_clipboard_hide_code")
                 .apply();
 
         SharedPreferences.Editor defaults = prefs.edit();
@@ -77,7 +99,9 @@ public class SmsCodeApplication extends Application {
         });
         maintenance.execute(() -> RecordCleaner.INSTANCE.cleanupScheduled(this));
         maintenance.execute(() -> WebDavSyncScheduler.INSTANCE.schedule(this, false));
-        maintenance.execute(() -> SystemAppModule.INSTANCE.syncAfterUpdate(this));
+        if (ModulePlatform.supportsIntegration()) {
+            maintenance.execute(() -> SystemAppModule.INSTANCE.syncAfterUpdate(this));
+        }
         maintenance.shutdown();
         PrefSyncUtils.broadcastPreferences(this);
     }

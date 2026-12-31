@@ -124,11 +124,9 @@ public final class MmsUtils {
 
     /** subId -> 卡槽序号（0 开始）；失败返回 -1 */
     public static int slotOf(int subId) {
-        if (subId < 0) {
-            return -1;
-        }
+        if (subId < 0) return -1;
         try {
-            return android.telephony.SubscriptionManager.getSlotIndex(subId);
+            return com.linflame.xposedsmscode.core.sms.SmsRoutingUtils.slotIndex(subId);
         } catch (Throwable ignored) {
             return -1;
         }

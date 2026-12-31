@@ -5,11 +5,15 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Build;
 import android.text.TextUtils;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
+
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.util.ClipboardUtils;
 import com.linflame.xposedsmscode.core.util.CodeNotificationSpec;
@@ -26,10 +30,13 @@ public class CopyCodeReceiver extends BroadcastReceiver {
 
     /** 使用发通知的包创建 PendingIntent；模块资源 Context 不能代替电话进程的 Context。 */
     public static PendingIntent pendingIntent(Context owner, CodeNotificationSpec spec, String code) {
+        if (!ModulePlatform.supportsIntegration()) return null;
         Intent intent = new Intent(ACTION_COPY_CODE)
                 .setPackage(owner.getPackageName())
-                .setIdentifier(spec.tag)
                 .putExtra(EXTRA_KEY_CODE, code);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            intent.setIdentifier(spec.tag);
+        }
         if (BuildConfig.APPLICATION_ID.equals(owner.getPackageName())) {
             intent.setClass(owner, CopyCodeReceiver.class);
         } else {
@@ -41,11 +48,12 @@ public class CopyCodeReceiver extends BroadcastReceiver {
     }
 
     public static synchronized void registerMe(Context context) {
+        if (!ModulePlatform.supportsIntegration()) return;
         if (context == null || registeredReceiver != null) return;
         try {
             CopyCodeReceiver receiver = new CopyCodeReceiver();
-            context.registerReceiver(receiver, new IntentFilter(ACTION_COPY_CODE),
-                    Context.RECEIVER_NOT_EXPORTED);
+            ContextCompat.registerReceiver(context, receiver, new IntentFilter(ACTION_COPY_CODE),
+                    ContextCompat.RECEIVER_NOT_EXPORTED);
             registeredReceiver = receiver;
         } catch (RuntimeException e) {
             XLog.w("Copy receiver registration failed (%s)", e.getClass().getSimpleName());
@@ -64,6 +72,7 @@ public class CopyCodeReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (!ModulePlatform.supportsIntegration()) return;
         if (intent == null || !ACTION_COPY_CODE.equals(intent.getAction())
                 || !context.getPackageName().equals(intent.getPackage())) return;
         try {

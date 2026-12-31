@@ -5,10 +5,10 @@ import android.app.KeyguardManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.database.Cursor;
 
 import com.linflame.xposedsmscode.core.log.SmsTrace.Result;
+import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.core.prefs.XSPUtils;
 import com.linflame.xposedsmscode.data.db.DBProvider;
 import com.linflame.xposedsmscode.data.db.entity.AppInfoDao;
@@ -20,7 +20,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 自动输入验证码
+ * 自动输入验证码。
+ *
+ * <p>只在应用被用户加入屏蔽输入列表，或系统明确报告已锁屏时跳过。锁屏服务不可用、
+ * 权限状态或屏蔽列表暂时读不到时继续尝试输入，由系统输入通道决定能否送达。真正注入
+ * 失败会记录 FAILED，不会悄悄把自动输入改成别的操作。</p>
  */
 public class AutoInputAction extends RunnableAction {
 
@@ -31,69 +35,77 @@ public class AutoInputAction extends RunnableAction {
     @Override
     protected Result action(SharedPreferences current) {
         if (!XSPUtils.autoInputCodeEnabled(current)) return Result.DISABLED;
-        if (mPhoneContext == null) return Result.UNAVAILABLE;
-        if (mPhoneContext.checkSelfPermission("android.permission.INJECT_EVENTS")
-                != PackageManager.PERMISSION_GRANTED) return Result.DENIED;
-        KeyguardManager keyguard = mPhoneContext.getSystemService(KeyguardManager.class);
-        if (keyguard == null) return Result.UNAVAILABLE;
-        if (keyguard.isKeyguardLocked()) return Result.LOCKED;
-        Result reason = inputSkipReason();
-        if (reason != null) return reason;
+        if (autoInputBlockedHere()) return Result.EXCLUDED;
+        if (isConfirmedLocked()) return Result.LOCKED;
+        Context context = mPhoneContext != null ? mPhoneContext : mPluginContext;
         try {
-            InputHelper.sendText(mPhoneContext, mSmsMsg.getSmsCode());
+            InputHelper.sendText(context, mSmsMsg.getSmsCode());
             return Result.INPUT_REQUESTED;
         } catch (Throwable throwable) {
+            XLog.e("Error occurs when auto input code", throwable);
             return Result.FAILED;
         }
     }
 
-    // Only return a fixed diagnostic reason; never pass an application name to the log.
-    private Result inputSkipReason() {
+    /** 只有系统明确报告锁屏才跳过；服务不可用或异常时继续尝试。 */
+    private boolean isConfirmedLocked() {
+        try {
+            Context context = mPhoneContext != null ? mPhoneContext : mPluginContext;
+            if (context == null) return false;
+            KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
+            return keyguard != null && keyguard.isKeyguardLocked();
+        } catch (Throwable unavailable) {
+            XLog.w("Keyguard state unavailable (%s)", unavailable.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /** 与 4.8 之前相同：读不到屏蔽列表或前台应用时按未屏蔽处理。 */
+    private boolean autoInputBlockedHere() {
         try {
             List<String> blockedAppList = new ArrayList<>();
-            // A stale file cannot tell us whether the user has just excluded another app.
-            ContentResolver resolver = mPhoneContext.getContentResolver();
+            Context queryContext = mPluginContext != null ? mPluginContext : mPhoneContext;
+            if (queryContext == null) return false;
+
+            ContentResolver resolver = queryContext.getContentResolver();
             String packageColumn = AppInfoDao.Properties.PackageName.columnName;
             String selection = AppInfoDao.Properties.Blocked.columnName + " = ?";
             try (Cursor cursor = resolver.query(DBProvider.APP_INFO_URI, new String[]{packageColumn},
                     selection, new String[]{"1"}, null)) {
-                if (cursor == null) return Result.CHECK_FAILED;
-                int index = cursor.getColumnIndexOrThrow(packageColumn);
-                while (cursor.moveToNext()) {
-                    blockedAppList.add(cursor.getString(index));
+                if (cursor != null) {
+                    int index = cursor.getColumnIndexOrThrow(packageColumn);
+                    while (cursor.moveToNext()) {
+                        blockedAppList.add(cursor.getString(index));
+                    }
                 }
             }
 
-            if (blockedAppList.isEmpty()) {
-                return null;
-            }
+            if (blockedAppList.isEmpty()) return false;
 
-            List<ActivityManager.RunningTaskInfo> runningTasks = getRunningTasks(mPhoneContext);
+            Context activityContext = mPhoneContext != null ? mPhoneContext : queryContext;
+            List<ActivityManager.RunningTaskInfo> runningTasks = getRunningTasks(activityContext);
             String topPkgPrimary = null;
-            if (runningTasks != null && runningTasks.size() > 0) {
+            if (runningTasks != null && !runningTasks.isEmpty() && runningTasks.get(0).topActivity != null) {
                 topPkgPrimary = runningTasks.get(0).topActivity.getPackageName();
             }
-
-            if (topPkgPrimary == null) return Result.UNKNOWN_APP;
-            if (blockedAppList.contains(topPkgPrimary)) return Result.EXCLUDED;
-
-            // RunningAppProcess 判断当前的进程不是很准确，所以用作次要参考
-            List<ActivityManager.RunningAppProcessInfo> appProcesses = getRunningAppProcesses(mPhoneContext);
-            if (appProcesses == null) {
-                return null;
+            if (topPkgPrimary != null && blockedAppList.contains(topPkgPrimary)) {
+                return true;
             }
 
-            String[] topPkgSecondary = appProcesses.get(0).pkgList;
-            String topProcessSecondary = appProcesses.get(0).processName;
-
-            if (blockedAppList.contains(topProcessSecondary)) return Result.EXCLUDED;
-            for (String topPackage : topPkgSecondary) {
-                if (blockedAppList.contains(topPackage)) return Result.EXCLUDED;
+            List<ActivityManager.RunningAppProcessInfo> appProcesses = getRunningAppProcesses(activityContext);
+            if (appProcesses == null || appProcesses.isEmpty()) return false;
+            ActivityManager.RunningAppProcessInfo topProcess = appProcesses.get(0);
+            if (blockedAppList.contains(topProcess.processName)) return true;
+            if (topProcess.pkgList != null) {
+                for (String packageName : topProcess.pkgList) {
+                    if (blockedAppList.contains(packageName)) return true;
+                }
             }
         } catch (Throwable t) {
-            return Result.CHECK_FAILED;
+            // 读不到当前应用不等于用户屏蔽了它：保持自动输入可尝试。
+            XLog.w("Auto input blocklist unavailable (%s)", t.getClass().getSimpleName());
         }
-        return null;
+        return false;
     }
 
     private List<ActivityManager.RunningAppProcessInfo> getRunningAppProcesses(Context context) {

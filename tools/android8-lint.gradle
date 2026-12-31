@@ -1,0 +1,24 @@
+// Compile and merge the actual API 26 variant. Never package or install the audit build.
+if (gradle.startParameter.taskNames != [':app:processReleaseManifestForPackage', ':app:compileReleaseJavaWithJavac', ':app:lintRelease']) {
+    throw new GradleException('Analysis only. Run tools/check-android8.py instead.')
+}
+allprojects { p ->
+    p.pluginManager.withPlugin('com.android.application') {
+        p.androidComponents.finalizeDsl { dsl ->
+            dsl.defaultConfig.minSdk = 26
+            dsl.lint.checkOnly.addAll(['NewApi', 'InlinedApi'])
+            dsl.lint.abortOnError = false // check-android8.py reports the findings separately
+            dsl.lint.xmlReport = true
+            dsl.lint.xmlOutput = p.layout.buildDirectory.file('reports/android8-lint.xml').get().asFile
+            dsl.lint.htmlReport = false
+            dsl.lint.textReport = false
+            dsl.lint.sarifReport = false
+        }
+    }
+}
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.name.startsWith('install') ||
+            it.name in ['packageRelease', 'packageDebug', 'bundleRelease', 'bundleDebug', 'packageReleaseBundle', 'packageDebugBundle'] }) {
+        throw new GradleException('Packaging and installation are disabled during the API 26 audit.')
+    }
+}

@@ -4,6 +4,7 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import java.time.Duration
 import java.time.Instant
@@ -88,7 +89,7 @@ import com.linflame.xposedsmscode.ui.screen.common.localizedReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.common.plainReleaseNotes
 import com.linflame.xposedsmscode.ui.screen.data.DataScreen
 import com.linflame.xposedsmscode.ui.screen.notification.NotificationScreen
-import com.linflame.xposedsmscode.ui.screen.notification.hasNotificationPermission
+import com.linflame.xposedsmscode.core.util.AppNotificationAccess
 import com.linflame.xposedsmscode.ui.screen.recognition.RecognitionScreen
 import com.linflame.xposedsmscode.ui.screen.settings.SettingsScreen
 import com.linflame.xposedsmscode.ui.screen.settings.SimCardManagementScreen
@@ -124,6 +125,7 @@ class MainActivity : StyledActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         // The system already started the vector before our first frame. Only finish its
         // remaining motion; never start a second 500 ms timer or hold an iconless window.
         splashScreen.setOnExitAnimationListener { view ->
@@ -426,7 +428,7 @@ private fun MainScreen(
     LaunchedEffect(firstUsePrivacy) {
         if (firstUsePrivacy) return@LaunchedEffect
         if (!PrivacyNoticeState.shouldRequestPermissions(context)) return@LaunchedEffect
-        if (!hasNotificationPermission(context)) {
+        if (!AppNotificationAccess.hasRuntimePermission(context)) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             requestAppListPermission()

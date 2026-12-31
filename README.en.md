@@ -27,11 +27,13 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 
 ## Requirements
 
-- Android 13 or newer
+MIUIX renders a solid-surface fallback on Android 8–12L. Permission and auto-input hooks are selected by Android version. See the [compatibility notes (Chinese)](待适配内容.md) for device-test status and checks.
+
+- Android 8.0 or newer
 - LibXposed API 102
 - Root is used for system-app persistence (including status checks and update sync) and for restarting the scope or phone from the power menu
 
-Auto-input requires system permission and is skipped when the phone is locked or the blocklist is unavailable. If interception is enabled but Android cannot uniquely identify the current SMS, the module allows normal delivery and does not try to delete it from the inbox. Multipart and service messages may behave differently across devices.
+Auto-input sends the code to the currently focused input field and is skipped only when the foreground app is on the input blocklist or the system explicitly reports that the device is locked. If the permission state, keyguard service or blocklist cannot be read, auto-input still attempts delivery and lets the system input channel decide whether it succeeds. If interception is enabled but Android cannot uniquely identify the current SMS, the module allows normal delivery and does not try to delete it from the inbox. Multipart and service messages may behave differently across devices.
 
 ## Download
 
@@ -40,7 +42,7 @@ Auto-input requires system permission and is skipped when the phone is locked or
 - The APK and system-app module are available on the release page
 - In the app, use Settings → Update channel to choose GitLab (default) or GitHub
 
-Before upgrading from 4.8 to 4.9, back up all data from the Data tab and keep the unencrypted backup safe. Install over the existing app and restart the phone so the phone process loads the new rules. The upgraded database does not support downgrading in place.
+Before upgrading to 5.0, back up all data from the Data tab and keep the unencrypted backup safe. This release requires Android 8.0 or newer and LibXposed API 102 only; install over the existing app and restart the phone so the phone process loads the new hooks. Version 5.0 keeps the 4.9 database format. Upgrading from 4.8 or earlier also upgrades the local database, and downgrading in place is not supported.
 
 ## Credits
 

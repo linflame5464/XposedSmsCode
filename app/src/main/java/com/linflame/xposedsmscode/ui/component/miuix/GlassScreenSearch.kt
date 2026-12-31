@@ -110,8 +110,6 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
-private val SearchBandGradient = ProgressiveBlur.Top.copy(curve = 0.5f)
-
 @Composable
 internal fun Modifier.searchPage(expanded: Boolean): Modifier {
     val opacity = rememberGlassSearchBarAlpha(expanded)
@@ -204,7 +202,6 @@ internal fun GlassScreenSearch(
     val pillAlpha = animateFloatAsState(if (expanded && hasOverlap) 1f else 0f, tween(450, easing = LinearEasing), label = "searchPillMaterial")
     val barHeight = GlassSearchOverlayDefaults.BarHeight
     val pillShape = remember(barHeight) { GlassShape(barHeight / 2) }
-    val blendColors = remember(colors.surface) { listOf(BlendColorEntry(colors.surface.copy(alpha = 0.3f))) }
 
     Box(
         Modifier.fillMaxSize().zIndex(5f)
@@ -253,9 +250,13 @@ internal fun GlassScreenSearch(
                         if (backdrop != null) Modifier.progressiveTextureBlur(
                             backdrop = backdrop,
                             shape = RectangleShape,
-                            gradient = SearchBandGradient,
+                            gradient = remember { ProgressiveBlur.Top.copy(curve = 0.5f) },
                             blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
-                            colors = BlurDefaults.blurColors(blendColors = blendColors),
+                            colors = BlurDefaults.blurColors(
+                                blendColors = remember(colors.surface) {
+                                    listOf(BlendColorEntry(colors.surface.copy(alpha = 0.3f)))
+                                }
+                            ),
                             enabled = bandVisible,
                         ) else Modifier.drawWithCache {
                             val insetFraction = (topInsets.getTop(this) / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.8f)

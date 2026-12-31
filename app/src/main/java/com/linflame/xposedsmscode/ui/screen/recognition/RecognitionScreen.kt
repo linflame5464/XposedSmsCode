@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.core.constant.ModulePlatform
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.system.ModuleActivation
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
@@ -29,6 +30,16 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Rule
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.ToggleOn
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Text
+
+@Composable
+internal fun LocalModeNotice() {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.local_mode_title)) },
+        supportingContent = { Text(stringResource(R.string.local_mode_hint)) },
+    )
+}
 
 @Composable
 fun RecognitionScreen(
@@ -42,9 +53,7 @@ fun RecognitionScreen(
     var showKeywords by rememberSaveable { mutableStateOf(false) }
     var showParser by rememberSaveable { mutableStateOf(false) }
 
-    val statusPrefs = remember(context) { context.getSharedPreferences(ModuleActivation.STATUS_PREFS, Context.MODE_PRIVATE) }
-    val statusRevision = rememberPreferenceRevision(statusPrefs)
-    val status = remember(statusRevision) { ModuleActivation.status(context) }
+    val integration = ModulePlatform.supportsIntegration()
 
     val enabled = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE, true) }
     val keywords = remember(revision) {
@@ -52,22 +61,27 @@ fun RecognitionScreen(
             ?: PrefConst.SMSCODE_KEYWORDS_DEFAULT
     }
 
-    val systemToggleEntries = rememberSystemToggleEntries(context, prefs)
+    val systemToggleEntries = if (integration) rememberSystemToggleEntries(context, prefs) else emptyList()
 
     SettingsScaffold(
         title = stringResource(R.string.app_name),
-        actions = { PowerMenu() },
+        actions = { if (integration) PowerMenu() },
         bottomInnerPadding = bottomInnerPadding,
         header = {
-            ModuleStatusCard(
-                state = status.state,
-                apiVersion = status.apiVersion,
-                runningVersion = status.runningVersion,
-                restartReason = status.restartReason,
-            )
+            if (integration) {
+                val statusPrefs = remember(context) { context.getSharedPreferences(ModuleActivation.STATUS_PREFS, Context.MODE_PRIVATE) }
+                val statusRevision = rememberPreferenceRevision(statusPrefs)
+                val status = remember(statusRevision) { ModuleActivation.status(context) }
+                ModuleStatusCard(
+                    state = status.state,
+                    apiVersion = status.apiVersion,
+                    runningVersion = status.runningVersion,
+                    restartReason = status.restartReason,
+                )
+            } else LocalModeNotice()
         },
-        groups = listOf(
-            SettingsGroup(
+        groups = listOfNotNull(
+            if (!integration) null else SettingsGroup(
                 entries = listOf(
                     SettingsEntry.Switch(
                         title = stringResource(R.string.pref_enable_title),

@@ -1,17 +1,16 @@
 package com.linflame.xposedsmscode.core.util;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
-import android.content.pm.PackageManager;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import com.linflame.xposedsmscode.core.constant.NotificationConst;
 import com.linflame.xposedsmscode.core.log.XLog;
 import com.linflame.xposedsmscode.xp.hook.code.CopyCodeReceiver;
@@ -65,13 +64,9 @@ public final class NotificationUtils {
      */
     public static boolean notifyCode(Context context, String title, String content,
                                      String code, int notificationId, long autoCancelMs) {
-        if (context == null) return false;
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            XLog.w("POST_NOTIFICATIONS is not granted, skip app notification");
-            return false;
-        }
+        if (!ModulePlatform.supportsIntegration() || context == null) return false;
         ensureCodeNotificationChannel(context);
+        if (AppNotificationAccess.read(context) != AppNotificationAccess.READY) return false;
         return postCode(context, context, title, content, code,
                 new CodeNotificationSpec(notificationId, autoCancelMs));
     }
@@ -80,7 +75,7 @@ public final class NotificationUtils {
     @SuppressLint("MissingPermission") // App 入口已检查权限；电话进程使用自身的通知渠道。
     public static boolean postCode(Context owner, Context resources, String title, String content,
                                    String code, CodeNotificationSpec spec) {
-        if (owner == null || code == null || code.isEmpty()) return false;
+        if (!ModulePlatform.supportsIntegration() || owner == null || code == null || code.isEmpty()) return false;
         NotificationManager manager = owner.getSystemService(NotificationManager.class);
         if (manager == null) return false;
 

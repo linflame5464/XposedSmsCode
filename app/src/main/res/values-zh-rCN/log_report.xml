@@ -48,7 +48,7 @@
     <string name="log_result_unavailable">服务不可用，跳过</string>
     <string name="log_result_copied">已写入剪贴板</string>
     <string name="log_result_requested">已请求</string>
-    <string name="log_result_input_requested">已调用输入接口，未验证上屏</string>
+    <string name="log_result_input_requested">已调用输入接口</string>
     <string name="log_result_locked">锁屏，跳过</string>
     <string name="log_result_excluded">命中屏蔽列表，跳过</string>
     <string name="log_result_unknown_app">无法确认前台应用，跳过</string>

@@ -48,7 +48,7 @@
     <string name="log_result_unavailable">服務無法使用，已略過</string>
     <string name="log_result_copied">已寫入剪貼簿</string>
     <string name="log_result_requested">已送出請求</string>
-    <string name="log_result_input_requested">已呼叫輸入介面，尚未確認文字是否已填入</string>
+    <string name="log_result_input_requested">已呼叫輸入介面</string>
     <string name="log_result_locked">裝置已鎖定，已略過</string>
     <string name="log_result_excluded">應用程式在封鎖輸入清單中，已略過</string>
     <string name="log_result_unknown_app">無法確認前景應用程式，已略過</string>

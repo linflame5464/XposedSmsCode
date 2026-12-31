@@ -16,9 +16,11 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 
 import com.linflame.xposedsmscode.BuildConfig;
 import com.linflame.xposedsmscode.R;
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import com.linflame.xposedsmscode.core.constant.NotificationConst;
 import com.linflame.xposedsmscode.core.util.NotificationUtils;
 import com.linflame.xposedsmscode.core.log.XLog;
@@ -62,7 +64,7 @@ public class ModernHookEntry extends XposedModule {
     private boolean mPreferencesStarted;
     private final DispatchGuard mDispatch = new DispatchGuard();
     private final DispatchGuard mNotificationDispatch = new DispatchGuard();
-    private final ActivationHeartbeat mHeartbeat = new ActivationHeartbeat();
+    private final ActivationHeartbeat mHeartbeat = new ActivationHeartbeat(this::getApiVersion);
     private final java.util.concurrent.atomic.AtomicBoolean mProviderHooked = new java.util.concurrent.atomic.AtomicBoolean(false);
     private BroadcastReceiver mLogExportReceiver;
     private final com.linflame.xposedsmscode.xp.hook.mms.MmsNotificationHandler mMmsNotificationHandler =
@@ -77,6 +79,7 @@ public class ModernHookEntry extends XposedModule {
 
     @Override
     public void onPackageReady(@NonNull PackageReadyParam param) {
+        if (!ModulePlatform.supportsIntegration() || getApiVersion() != BuildConfig.XPOSED_API) return;
         String packageName = param.getPackageName();
         ClassLoader classLoader = param.getClassLoader();
 
@@ -94,6 +97,7 @@ public class ModernHookEntry extends XposedModule {
 
     @Override
     public void onSystemServerStarting(@NonNull SystemServerStartingParam param) {
+        if (!ModulePlatform.supportsIntegration() || getApiVersion() != BuildConfig.XPOSED_API) return;
         hookSystemServer(param.getClassLoader());
     }
 
@@ -104,9 +108,10 @@ public class ModernHookEntry extends XposedModule {
             hook(getModuleVersionMethod).intercept(chain -> BuildConfig.MODULE_VERSION);
 
             Method getApiVersionMethod = moduleUtilsClass.getDeclaredMethod("getApiVersion");
-            hook(getApiVersionMethod).intercept(chain -> 102);
+            int apiVersion = getApiVersion();
+            hook(getApiVersionMethod).intercept(chain -> apiVersion);
 
-            log(Log.INFO, TAG, "Hooked ModuleUtils: reported module version " + BuildConfig.MODULE_VERSION + ", API 102");
+            log(Log.INFO, TAG, "Hooked ModuleUtils: reported module version " + BuildConfig.MODULE_VERSION + ", API " + apiVersion);
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "Failed to hook ModuleUtils in own package: " + t.getClass().getSimpleName());
         }
@@ -316,8 +321,10 @@ public class ModernHookEntry extends XposedModule {
     /** system_server 启动早期 AM 未就绪，延迟重试注册 ping 接收器 */
     private void schedulePingRegistration(Context sysCtx, BroadcastReceiver rx, IntentFilter filter, int attempt) {
         SmsExecutors.maintenance(() -> {
+            if (!ModulePlatform.supportsIntegration()) return;
             try {
-                sysCtx.registerReceiver(rx, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
+                ContextCompat.registerReceiver(sysCtx, rx, filter, REQUEST_PERMISSION, null,
+                        ContextCompat.RECEIVER_EXPORTED);
             } catch (Throwable t) {
                 if (attempt < 20) schedulePingRegistration(sysCtx, rx, filter, attempt + 1);
                 else {
@@ -343,6 +350,7 @@ public class ModernHookEntry extends XposedModule {
     }
 
     private void registerMmsLogReceiver(Context context) {
+        if (!ModulePlatform.supportsIntegration()) return;
         try {
             BroadcastReceiver rx = new BroadcastReceiver() {
                 @Override
@@ -356,8 +364,8 @@ public class ModernHookEntry extends XposedModule {
                 }
             };
             IntentFilter filter = new IntentFilter(MMS_LOG_ACTION);
-            context.registerReceiver(rx, filter, android.Manifest.permission.RECEIVE_SMS,
-                    null, Context.RECEIVER_EXPORTED);
+            ContextCompat.registerReceiver(context, rx, filter, android.Manifest.permission.RECEIVE_SMS,
+                    null, ContextCompat.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered mms log receiver in phone process");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register mms log receiver: " + t.getClass().getSimpleName());
@@ -379,13 +387,20 @@ public class ModernHookEntry extends XposedModule {
      * 所以对没有云短信通道的机型（如 ColorOS）行为为零变化。</p>
      */
     private void hookContentProviderTransport() {
+        if (!ModulePlatform.supportsIntegration()) return;
         if (!mProviderHooked.compareAndSet(false, true)) return;
         try {
             Class<?> transportClass = Class.forName("android.content.ContentProvider$Transport");
             // Android 14+ 是 insert(AttributionSource, Uri, ContentValues, Bundle)；
             // 旧版本是 insert(Uri, ContentValues)。两种都兼容。
-            Method insert = findDeclaredMethod(transportClass, "insert",
-                    android.content.AttributionSource.class, Uri.class, ContentValues.class, android.os.Bundle.class);
+            Method insert = null;
+            try {
+                Class<?> attributionSource = Class.forName("android.content.AttributionSource");
+                insert = findDeclaredMethod(transportClass, "insert",
+                        attributionSource, Uri.class, ContentValues.class, android.os.Bundle.class);
+            } catch (Throwable ignored) {
+                // Android 8–11 and some OEM builds use the two-argument insert below.
+            }
             int uriIndex = 1;
             int valuesIndex = 2;
             if (insert == null) {
@@ -422,6 +437,7 @@ public class ModernHookEntry extends XposedModule {
 
     /** Only consider explicit inbox operations; a missing type on an arbitrary path is not enough. */
     private boolean shouldBlockProviderInsert(Uri uri, ContentValues values) {
+        if (!ModulePlatform.supportsIntegration()) return false;
         if (uri == null || values == null || mPhoneContext == null) return false;
         if (!Telephony.Sms.CONTENT_URI.equals(uri) && !Telephony.Sms.Inbox.CONTENT_URI.equals(uri)) return false;
         Integer type = getIntegerSafe(values, "type");
@@ -470,7 +486,11 @@ public class ModernHookEntry extends XposedModule {
             try {
                 android.telephony.TelephonyManager tm =
                         mPhoneContext.getSystemService(android.telephony.TelephonyManager.class);
-                if (tm != null) modemCount = Math.max(1, tm.getActiveModemCount());
+                if (tm != null) {
+                    modemCount = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                            ? Math.max(1, tm.getActiveModemCount())
+                            : Math.max(1, tm.getPhoneCount());
+                }
             } catch (Throwable ignored) {
             }
             if (slotRaw >= modemCount) {
@@ -494,7 +514,7 @@ public class ModernHookEntry extends XposedModule {
      * 而模块本身不需要 root 就能用，所以改成这条广播通道。</p>
      */
     private void registerLogExportReceiver(Context context) {
-        if (mLogExportReceiver != null) return;
+        if (!ModulePlatform.supportsIntegration() || mLogExportReceiver != null) return;
         try {
             BroadcastReceiver receiver = new BroadcastReceiver() {
                 @Override
@@ -555,7 +575,8 @@ public class ModernHookEntry extends XposedModule {
                     com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_REQUEST);
             filter.addAction(
                     com.linflame.xposedsmscode.core.log.LogExportProtocol.ACTION_CLEAR);
-            context.registerReceiver(receiver, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
+            ContextCompat.registerReceiver(context, receiver, filter, REQUEST_PERMISSION, null,
+                    ContextCompat.RECEIVER_EXPORTED);
             mLogExportReceiver = receiver;
             log(Log.INFO, TAG, "Registered log export receiver");
         } catch (Throwable t) {
@@ -623,6 +644,7 @@ public class ModernHookEntry extends XposedModule {
     }
 
     private void registerPrefChangeReceiver(Context context) {
+        if (!ModulePlatform.supportsIntegration()) return;
         try {
             BroadcastReceiver rx = new BroadcastReceiver() {
                 @Override
@@ -637,7 +659,8 @@ public class ModernHookEntry extends XposedModule {
                 }
             };
             IntentFilter filter = new IntentFilter(PrefSyncUtils.ACTION_PREF_CHANGED);
-            context.registerReceiver(rx, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
+            ContextCompat.registerReceiver(context, rx, filter, REQUEST_PERMISSION, null,
+                    ContextCompat.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered pref change receiver in phone process");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register pref change receiver: " + t.getClass().getSimpleName());
@@ -673,6 +696,7 @@ public class ModernHookEntry extends XposedModule {
     }
 
     private void registerActivationReceivers(Context context) {
+        if (!ModulePlatform.supportsIntegration()) return;
         try {
             BroadcastReceiver rx = new BroadcastReceiver() {
                 @Override
@@ -686,7 +710,8 @@ public class ModernHookEntry extends XposedModule {
             IntentFilter filter = new IntentFilter();
             filter.addAction("com.linflame.xposedsmscode.ACTION_PING_ACTIVATION");
             filter.addAction(Intent.ACTION_USER_UNLOCKED);
-            context.registerReceiver(rx, filter, REQUEST_PERMISSION, null, Context.RECEIVER_EXPORTED);
+            ContextCompat.registerReceiver(context, rx, filter, REQUEST_PERMISSION, null,
+                    ContextCompat.RECEIVER_EXPORTED);
             log(Log.INFO, TAG, "Registered activation ping/unlock receivers in phone process");
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to register activation receivers: " + t.getClass().getSimpleName());
@@ -764,9 +789,14 @@ public class ModernHookEntry extends XposedModule {
         }
 
         try {
-            com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHooks.start(classLoader);
+            com.linflame.xposedsmscode.xp.hook.permission.PermissionManagerServiceHooks.start(classLoader, this);
         } catch (Throwable t) {
             log(Log.WARN, TAG, "Failed to hook system server permissions: " + t.getClass().getSimpleName());
+        }
+        try {
+            com.linflame.xposedsmscode.xp.hook.permission.InputManagerServiceHooks.start(classLoader, this);
+        } catch (Throwable t) {
+            log(Log.WARN, TAG, "Failed to hook InputManagerService: " + t.getClass().getSimpleName());
         }
 
         try {
@@ -806,7 +836,6 @@ public class ModernHookEntry extends XposedModule {
             }
         } catch (Throwable ignored) {}
 
-        // Never intercept input injection or replace the framework's permission decisions.
     }
 
     private final java.util.concurrent.atomic.AtomicBoolean mSystemContextInitialized = new java.util.concurrent.atomic.AtomicBoolean(false);

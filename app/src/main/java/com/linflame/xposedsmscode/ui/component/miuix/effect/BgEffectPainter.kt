@@ -3,12 +3,14 @@
 
 package com.linflame.xposedsmscode.ui.component.miuix.effect
 
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.Brush
 import top.yukonga.miuix.kmp.material.RuntimeShader
 import top.yukonga.miuix.kmp.material.asBrush
 import kotlin.math.cos
 import kotlin.math.sin
 
+@RequiresApi(33)
 internal class BgEffectPainter {
 
     val runtimeShader by lazy {

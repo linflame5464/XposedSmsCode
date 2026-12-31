@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.linflame.xposedsmscode.R
+import com.linflame.xposedsmscode.core.constant.ModulePlatform
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.core.prefs.PreferenceRules
@@ -32,6 +34,8 @@ import com.linflame.xposedsmscode.ui.component.settings.SettingsGroup
 import com.linflame.xposedsmscode.ui.component.settings.SettingsScaffold
 import com.linflame.xposedsmscode.ui.compose.rememberPreferenceRevision
 import com.linflame.xposedsmscode.ui.screen.common.AppTextInputDialog
+import com.linflame.xposedsmscode.ui.screen.common.AppParserTestDialog
+import com.linflame.xposedsmscode.ui.screen.recognition.LocalModeNotice
 import com.linflame.xposedsmscode.ui.screen.common.formatDelaySeconds
 
 @Composable
@@ -41,6 +45,24 @@ fun AutomationScreen(
     bottomInnerPadding: Dp,
     onNotifications: () -> Unit,
 ) {
+    if (!ModulePlatform.supportsIntegration()) {
+        var showTest by rememberSaveable { mutableStateOf(false) }
+        SettingsScaffold(
+            title = stringResource(R.string.tab_automation),
+            header = { LocalModeNotice() },
+            bottomInnerPadding = bottomInnerPadding,
+            groups = listOf(SettingsGroup(listOf(
+                SettingsEntry.Link(
+                    title = stringResource(R.string.parser_title_home),
+                    summary = stringResource(R.string.parser_summary),
+                    icon = Icons.Rounded.Science,
+                    onClick = { showTest = true },
+                ),
+            ))),
+        )
+        if (showTest) AppParserTestDialog(context) { showTest = false }
+        return
+    }
     val revision = rememberPreferenceRevision(
         prefs,
         PrefConst.KEY_ENABLE_AUTO_INPUT_CODE, PrefConst.KEY_AUTO_INPUT_CODE_DELAY,

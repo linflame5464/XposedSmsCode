@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.core.system
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.linflame.xposedsmscode.core.constant.ModulePlatform
 import java.util.concurrent.Executors
 
 /**
@@ -18,7 +19,7 @@ class SystemAppModuleReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (!ModulePlatform.supportsIntegration() || intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val pending = goAsync()
         val appContext = context.applicationContext
         executor.execute {

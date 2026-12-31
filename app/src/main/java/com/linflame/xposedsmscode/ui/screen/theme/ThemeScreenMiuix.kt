@@ -230,12 +230,14 @@ internal fun ThemeScreenMiuix(
                 }
                 item(key = "interface") {
                     ThemeSettingsGroup(R.string.settings_theme_group_interface) {
-                        SwitchPreference(
-                            title = stringResource(id = R.string.settings_enable_blur),
-                            summary = stringResource(id = R.string.settings_enable_blur_summary),
-                            checked = state.blur,
-                            onCheckedChange = actions.onSetBlur,
-                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            SwitchPreference(
+                                title = stringResource(id = R.string.settings_enable_blur),
+                                summary = stringResource(id = R.string.settings_enable_blur_summary),
+                                checked = state.blur,
+                                onCheckedChange = actions.onSetBlur,
+                            )
+                        }
                         var sliderValue by remember(state.pageScale) { mutableFloatStateOf(state.pageScale) }
                         ArrowPreference(
                             title = stringResource(id = R.string.settings_page_scale),
@@ -266,34 +268,36 @@ internal fun ThemeScreenMiuix(
                 }
                 item(key = "navigation") {
                     ThemeSettingsGroup(R.string.settings_theme_group_navigation) {
-                        val bottomBarStyles = listOf(stringResource(R.string.settings_key_color_default), "iOS")
-                        val bottomBarStyle = if (state.floating) 1 else 0
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
-                            title = stringResource(R.string.settings_floating_bottom_bar),
-                            items = bottomBarStyles,
-                            selectedIndex = bottomBarStyle,
-                            onSelectedIndexChange = { actions.onSetFloating(it == 1) },
-                        )
-                        AnimatedVisibility(visible = state.floating) {
-                            Column {
-                                val modes = listOf(PrefConst.BOTTOM_BAR_MODE_ICONS, PrefConst.BOTTOM_BAR_MODE_LABELS)
-                                GlassDropdownPreference(
-                                    backdrop = LocalPageBackdrop.current,
-                                    title = stringResource(R.string.bottom_bar_mode_title),
-                                    items = listOf(
-                                        stringResource(R.string.bottom_bar_mode_icons),
-                                        stringResource(R.string.bottom_bar_mode_labels),
-                                    ),
-                                    selectedIndex = modes.indexOf(state.barMode).coerceAtLeast(0),
-                                    onSelectedIndexChange = { actions.onSetBarMode(modes[it]) },
-                                )
-                                SwitchPreference(
-                                    title = stringResource(R.string.settings_enable_glass),
-                                    summary = stringResource(R.string.settings_enable_glass_summary),
-                                    checked = state.glass,
-                                    onCheckedChange = actions.onSetGlass,
-                                )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val bottomBarStyles = listOf(stringResource(R.string.settings_key_color_default), "iOS")
+                            val bottomBarStyle = if (state.floating) 1 else 0
+                            GlassDropdownPreference(
+                                backdrop = LocalPageBackdrop.current,
+                                title = stringResource(R.string.settings_floating_bottom_bar),
+                                items = bottomBarStyles,
+                                selectedIndex = bottomBarStyle,
+                                onSelectedIndexChange = { actions.onSetFloating(it == 1) },
+                            )
+                            AnimatedVisibility(visible = state.floating) {
+                                Column {
+                                    val modes = listOf(PrefConst.BOTTOM_BAR_MODE_ICONS, PrefConst.BOTTOM_BAR_MODE_LABELS)
+                                    GlassDropdownPreference(
+                                        backdrop = LocalPageBackdrop.current,
+                                        title = stringResource(R.string.bottom_bar_mode_title),
+                                        items = listOf(
+                                            stringResource(R.string.bottom_bar_mode_icons),
+                                            stringResource(R.string.bottom_bar_mode_labels),
+                                        ),
+                                        selectedIndex = modes.indexOf(state.barMode).coerceAtLeast(0),
+                                        onSelectedIndexChange = { actions.onSetBarMode(modes[it]) },
+                                    )
+                                    SwitchPreference(
+                                        title = stringResource(R.string.settings_enable_glass),
+                                        summary = stringResource(R.string.settings_enable_glass_summary),
+                                        checked = state.glass,
+                                        onCheckedChange = actions.onSetGlass,
+                                    )
+                                }
                             }
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

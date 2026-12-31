@@ -48,7 +48,7 @@
     <string name="log_result_unavailable">Skipped because the service was unavailable</string>
     <string name="log_result_copied">Copied to clipboard</string>
     <string name="log_result_requested">Requested</string>
-    <string name="log_result_input_requested">Input API called; text entry not verified</string>
+    <string name="log_result_input_requested">Input API called</string>
     <string name="log_result_locked">Skipped because the device was locked</string>
     <string name="log_result_excluded">Skipped because the app is on the input blocklist</string>
     <string name="log_result_unknown_app">Skipped because the foreground app could not be identified</string>

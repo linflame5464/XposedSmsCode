@@ -9,6 +9,9 @@ import com.linflame.xposedsmscode.ui.UiMode
 import com.linflame.xposedsmscode.ui.compose.rememberAppearanceRevision
 import com.linflame.xposedsmscode.ui.theme.AppSettings
 import com.linflame.xposedsmscode.ui.theme.ColorMode
+import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
+import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
+import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.linflame.xposedsmscode.ui.theme.ThemePreferences
 
 /** KernelSU 式主题设置页。 */
@@ -22,9 +25,6 @@ fun ThemeScreen(onBack: () -> Unit) {
     )
     val appSettings = remember(revision) { ThemePreferences.getAppSettings(prefs) }
     val monet = remember(revision) { prefs.getBoolean(PrefConst.KEY_MIUIX_MONET, false) }
-    val blur = remember(revision) { prefs.getBoolean(PrefConst.KEY_ENABLE_BLUR, true) }
-    val floating = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false) }
-    val glass = remember(revision) { prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false) }
     val barMode = remember(revision) {
         prefs.getString(PrefConst.KEY_BOTTOM_BAR_MODE, PrefConst.BOTTOM_BAR_MODE_DEFAULT)
             ?: PrefConst.BOTTOM_BAR_MODE_DEFAULT
@@ -41,9 +41,9 @@ fun ThemeScreen(onBack: () -> Unit) {
         appSettings = appSettings,
         monet = monet,
         pagerInterceptionMode = prefs.getInt(PrefConst.KEY_PAGER_INTERCEPTION_MODE, 1).coerceIn(0, 1),
-        blur = blur,
-        floating = floating,
-        glass = glass,
+        blur = LocalEnableBlur.current,
+        floating = LocalEnableFloatingBottomBar.current,
+        glass = LocalEnableFloatingBottomBarBlur.current,
         barMode = barMode,
         pageScale = pageScale,
         predictiveBack = predictiveBack,

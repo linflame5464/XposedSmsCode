@@ -3,6 +3,7 @@ package com.linflame.xposedsmscode.ui.compose
 import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
@@ -28,6 +29,7 @@ import com.linflame.xposedsmscode.ui.component.miuix.GlassMenuHost
 import com.linflame.xposedsmscode.ui.theme.KernelSUTheme
 import com.linflame.xposedsmscode.ui.theme.LocalColorMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableBlur
+import com.linflame.xposedsmscode.ui.theme.GlassSettings
 import com.linflame.xposedsmscode.ui.theme.LocalBottomBarMode
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBar
 import com.linflame.xposedsmscode.ui.theme.LocalEnableFloatingBottomBarBlur
@@ -101,8 +103,10 @@ abstract class StyledActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         initializeViewTreeOwners()
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.attributes = window.attributes.apply {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
         }
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -125,18 +129,14 @@ abstract class StyledActivity : AppCompatActivity() {
                         android.graphics.Color.TRANSPARENT
                     ) { darkMode },
                 )
-                window.isNavigationBarContrastEnforced = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                }
                 onDispose { }
             }
 
-            val enableBlur = remember(revision) {
-                prefs.getBoolean(PrefConst.KEY_ENABLE_BLUR, true)
-            }
-            val enableFloatingBottomBar = remember(revision) {
-                prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR, false)
-            }
-            val enableFloatingBottomBarBlur = remember(revision) {
-                prefs.getBoolean(PrefConst.KEY_FLOATING_BOTTOM_BAR_BLUR, false)
+            val glass = remember(revision) {
+                GlassSettings.read(Build.VERSION.SDK_INT, prefs::getBoolean)
             }
             val bottomBarMode = remember(revision) {
                 prefs.getString(PrefConst.KEY_BOTTOM_BAR_MODE, PrefConst.BOTTOM_BAR_MODE_DEFAULT)
@@ -153,15 +153,15 @@ abstract class StyledActivity : AppCompatActivity() {
             CompositionLocalProvider(
                 LocalUiMode provides uiMode,
                 LocalColorMode provides appSettings.colorMode.value,
-                LocalEnableBlur provides enableBlur,
-                LocalEnableFloatingBottomBar provides enableFloatingBottomBar,
-                LocalEnableFloatingBottomBarBlur provides enableFloatingBottomBarBlur,
+                LocalEnableBlur provides glass.blur,
+                LocalEnableFloatingBottomBar provides glass.floating,
+                LocalEnableFloatingBottomBarBlur provides glass.floatingBlur,
                 LocalBottomBarMode provides bottomBarMode,
                 LocalDensity provides density,
             ) {
                 KernelSUTheme(appSettings = appSettings, uiMode = uiMode) {
                     if (uiMode == UiMode.Miuix) {
-                        val pageBackdrop = rememberBlurBackdrop(enableBlur)
+                        val pageBackdrop = rememberBlurBackdrop(glass.blur)
                         // Capture the page, never the root Scaffold's own dialog overlay.
                         Scaffold(
                             modifier = Modifier.fillMaxSize(),

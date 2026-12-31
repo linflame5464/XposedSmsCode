@@ -1,0 +1,68 @@
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+// Only common Kotlin sources are consumed. Never merge the API 33 AAR or override its manifest.
+def blurSources = configurations.create('blurSources') {
+    canBeConsumed = false
+    transitive = false
+}
+def blurVersion = rootProject.ext.miuixVersion
+def sourceHash = 'ef08efff2eaaf07ef79c837b102a8b3c5b4bd18ddce2959b611550adcefb89e0'
+
+dependencies {
+    add(blurSources.name, "top.yukonga.miuix.kmp:miuix-blur-android:${blurVersion}:sources@jar")
+    api "top.yukonga.miuix.kmp:miuix-material-android:${blurVersion}"
+    implementation platform("androidx.compose:compose-bom:${rootProject.ext.composeBomVersion}")
+    implementation 'androidx.compose.foundation:foundation'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+kotlin.compilerOptions {
+    // Match the JVM names of Kotlin internal members in the published Android artifact.
+    moduleName.set('top_yukonga_miuix_kmp_miuix_blur')
+}
+
+abstract class ExtractBlurCommon extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.NONE) abstract ConfigurableFileCollection getSources()
+    @Input abstract Property<String> getExpectedHash()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+    @javax.inject.Inject abstract ArchiveOperations getArchives()
+    @javax.inject.Inject abstract FileSystemOperations getFileOps()
+
+    @TaskAction void extract() {
+        def jar = sources.singleFile
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        if (hash != expectedHash.get()) {
+            throw new GradleException("Unreviewed ${jar.name}; verify platform calls and Glass ABI before updating SHA-256")
+        }
+        def tree = archives.zipTree(jar)
+        def destination = outputDir.get()
+        fileOps.sync {
+            from(tree)
+            include 'commonMain/**/*.kt'
+            // Android-only build: the two expect declarations are implemented in src/main.
+            exclude '**/internal/BackdropRecordings.kt', '**/internal/RenderEffectCompat.kt'
+            into destination
+        }
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def common = tasks.register("extract${variant.name.capitalize()}BlurCommon", ExtractBlurCommon) {
+        sources.from(blurSources)
+        expectedHash.set(sourceHash)
+    }
+    variant.sources.kotlin.addGeneratedSourceDirectory(common, { it.outputDir })
+}
+
+android {
+    namespace = 'com.linflame.xposedsmscode.blurcompat'
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    defaultConfig { minSdk = 26 }
+    buildFeatures { compose = true }
+    lint { checkGeneratedSources = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}

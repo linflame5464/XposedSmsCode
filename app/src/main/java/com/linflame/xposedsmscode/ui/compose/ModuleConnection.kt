@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.core.content.ContextCompat
+import com.linflame.xposedsmscode.core.constant.ModulePlatform
 import com.linflame.xposedsmscode.core.prefs.PrefSyncUtils
 import com.linflame.xposedsmscode.core.system.ModuleActivation
 import kotlinx.coroutines.delay
@@ -19,6 +21,7 @@ private const val PROBE_TIMEOUT_MS = 5_000L
 
 @Composable
 fun ModuleConnection(context: Context) {
+    if (!ModulePlatform.supportsIntegration()) return
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -31,7 +34,10 @@ fun ModuleConnection(context: Context) {
         val filter = IntentFilter(PONG)
         filter.addAction(PrefSyncUtils.ACTION_REQUEST_PREF_SYNC)
         // 限制发送方；不能把广播自报的 fromPackage 当作身份验证。
-        context.registerReceiver(receiver, filter, Manifest.permission.MODIFY_PHONE_STATE, null, Context.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(
+            context, receiver, filter, Manifest.permission.MODIFY_PHONE_STATE, null,
+            ContextCompat.RECEIVER_EXPORTED
+        )
         onDispose { context.unregisterReceiver(receiver) }
     }
     val scope = rememberCoroutineScope()

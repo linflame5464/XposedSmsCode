@@ -1,5 +1,7 @@
 package com.linflame.xposedsmscode.core.system
 
+import com.linflame.xposedsmscode.BuildConfig
+
 /** 旧版 PONG 没有来源，不能据此认定电话进程已加载。 */
 internal enum class HeartbeatSource(val key: String) {
     PHONE("phone"), SYSTEM("system"), LEGACY("legacy");
@@ -35,7 +37,7 @@ internal class ActivationHeartbeats(
     private val earliest = lastCompletedProbe.takeIf { it in bootTime..now } ?: bootTime
 
     private fun valid(beat: HookHeartbeat): Boolean =
-        beat.api >= 100 && beat.version > 0 && beat.timestamp > 0 &&
+        beat.api == BuildConfig.XPOSED_API && beat.version > 0 && beat.timestamp > 0 &&
             beat.timestamp in earliest..now &&
             (bootCount < 0 || beat.bootCount < 0 || beat.bootCount == bootCount)
 
