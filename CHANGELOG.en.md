@@ -2,6 +2,19 @@
 
 [中文](CHANGELOG.md)
 
+## 5.1
+
+### LibXposed and activation
+
+- LibXposed API 103 compatibility: runtime compatibility is now based on the module's minimum API instead of requiring version 102, so hooks load, heartbeats are accepted and scope requests work on API 103
+- Fixed scope services being ignored on API 103, restoring activation detection, scope access and hook reloading in the phone and SMS processes
+
+### System-app persistence
+
+- Status now follows the system-app identity reported by the package manager; a meta module no longer blocks installation or determines activation
+- A mount-component hint appears only while inactive and no meta module is detected; no hint is shown once active
+- Apps mounted by a third-party persistence module are identified separately instead of being reported as this module active or pending
+
 ## 5.0
 
 ### Simplified rules

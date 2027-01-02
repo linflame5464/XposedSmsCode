@@ -12,8 +12,9 @@ import java.util.concurrent.TimeUnit
 /**
  * 通过 root 将本应用安装为 Magisk/KernelSU 系统应用模块。
  *
- * 模块只写入 /data/adb/modules，重启后由 KernelSU 元模块或 Magisk 挂载。
- * 不直接修改 /system，因此系统 OTA 不会破坏模块。
+ * 模块只写入 /data/adb/modules，由 Root 管理器内置的挂载能力或它要求的挂载组件在重启时
+ * 生效，不直接修改 /system。不同管理器的实现不同，因此是否生效以系统包管理器实际识别到
+ * 的系统应用身份为准；元模块检测只用于提示，不决定是否生效。
  */
 object SystemAppModule {
     const val MODULE_ID = "xposedsmscode_system"
@@ -27,6 +28,7 @@ object SystemAppModule {
         val installed: Boolean,
         val active: Boolean = false,
         val moduleVersionCode: Int = 0,
+        /** 仅用于挂载提示，不参与 active 判定。 */
         val metaModuleAvailable: Boolean = false,
         val error: String? = null,
     )
@@ -87,16 +89,21 @@ object SystemAppModule {
         return Status(
             rootAvailable = true,
             installed = installed,
-            active = installed && isSystemApp(context),
+            active = isSystemAppActive(installed, applicationFlags(context)),
             moduleVersionCode = versionCode,
             metaModuleAvailable = result.output.contains("META=1"),
         )
     }
 
     fun isSystemApp(context: Context): Boolean {
-        val flags = context.applicationInfo.flags
-        val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
-        return flags and systemFlags != 0
+        return isSystemAppFlags(applicationFlags(context))
+    }
+
+    private fun applicationFlags(context: Context): Int = try {
+        // 重新向 PackageManager 查询，使用当前生效的包信息，而不是进程启动时的缓存。
+        context.packageManager.getApplicationInfo(context.packageName, 0).flags
+    } catch (_: Throwable) {
+        context.applicationInfo.flags
     }
 
     /**
@@ -271,3 +278,18 @@ object SystemAppModule {
         "'" + value.replace("'", "'\\''") + "'"
 }
 
+/** 包管理器把应用视为系统应用或其更新时，系统应用身份才真正生效。 */
+internal fun isSystemAppFlags(flags: Int): Boolean {
+    return flags and ApplicationInfo.FLAG_SYSTEM != 0 ||
+        flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+}
+
+/** 模块写入成功不等于已挂载；同时要求模块已启用且系统已识别到系统应用身份。 */
+internal fun isSystemAppActive(installed: Boolean, flags: Int): Boolean {
+    return installed && isSystemAppFlags(flags)
+}
+
+/** 应用已是系统应用但本模块未安装，说明身份来自第三方固化模块。 */
+internal fun isExternalSystemApp(installed: Boolean, systemApp: Boolean): Boolean {
+    return !installed && systemApp
+}

@@ -12,14 +12,15 @@ if (propertyFile.exists()) {
     keyProps.load(new FileInputStream(propertyFile))
 }
 
-def VERSION_NAME = "5.0"
-def VERSION_CODE = 50
+def VERSION_NAME = "5.1"
+def VERSION_CODE = 51
 
 def moduleProps = new Properties()
 file("src/main/resources/META-INF/xposed/module.prop").withInputStream { moduleProps.load(it) }
+def xposedMinApi = moduleProps.getProperty('minApiVersion').toInteger()
 def xposedApi = moduleProps.getProperty('targetApiVersion').toInteger()
-if (xposedApi != 102 || moduleProps.getProperty('minApiVersion') != xposedApi.toString()) {
-    throw new GradleException('Expected minApiVersion and targetApiVersion to be 102')
+if (xposedMinApi <= 0 || xposedApi < xposedMinApi) {
+    throw new GradleException('Invalid LibXposed minApiVersion/targetApiVersion')
 }
 
 // Hook 源码的指纹：Hook 代码变化后指纹随之变化，用于判断运行中的 Hook 是否还是旧代码。
@@ -73,7 +74,7 @@ android {
 
         buildConfigField("String", "LOG_TAG", "\"XSmsCode\"")
         buildConfigField("int", "MODULE_VERSION", "" + VERSION_CODE)
-        buildConfigField("int", "XPOSED_API", xposedApi.toString())
+        buildConfigField("int", "XPOSED_MIN_API", xposedMinApi.toString())
         buildConfigField("String", "HOOK_SIGNATURE", "\"" + hookSignature + "\"")
     }
 

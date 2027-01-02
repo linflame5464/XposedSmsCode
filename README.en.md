@@ -30,8 +30,9 @@ An on-device SMS verification-code module with optional auto-input, clipboard co
 MIUIX renders a solid-surface fallback on Android 8–12L. Permission and auto-input hooks are selected by Android version. See the [compatibility notes (Chinese)](待适配内容.md) for device-test status and checks.
 
 - Android 8.0 or newer
-- LibXposed API 102
+- LibXposed API 102 minimum (built against API 102, with support for API 103 and newer backward-compatible frameworks)
 - Root is used for system-app persistence (including status checks and update sync) and for restarting the scope or phone from the power menu
+- System-app persistence depends on the root manager's ability to mount system apps, using either its built-in mount or its required mount component. The app reports whether it is active from its actual system-app identity. Once active, it shows no meta-module hint; only while inactive and no meta module is detected does it note that a mount component may be needed, without blocking installation. Apps mounted by a third-party persistence module are identified separately
 
 Auto-input sends the code to the currently focused input field and is skipped only when the foreground app is on the input blocklist or the system explicitly reports that the device is locked. If the permission state, keyguard service or blocklist cannot be read, auto-input still attempts delivery and lets the system input channel decide whether it succeeds. If interception is enabled but Android cannot uniquely identify the current SMS, the module allows normal delivery and does not try to delete it from the inbox. Multipart and service messages may behave differently across devices.
 
@@ -42,7 +43,7 @@ Auto-input sends the code to the currently focused input field and is skipped on
 - The APK and system-app module are available on the release page
 - In the app, use Settings → Update channel to choose GitLab (default) or GitHub
 
-Before upgrading to 5.0, back up all data from the Data tab and keep the unencrypted backup safe. This release requires Android 8.0 or newer and LibXposed API 102 only; install over the existing app and restart the phone so the phone process loads the new hooks. This build simplifies the built-in rules and upgrades the local database. Downgrading in place is not supported.
+Before upgrading to 5.1, back up all data from the Data tab and keep the unencrypted backup safe. This release requires Android 8.0 or newer and LibXposed API 102 minimum, and supports API 103 and newer backward-compatible frameworks; install over the existing app and restart the phone so all hooks are loaded. Upgrading from a version before 5.0 still runs the database migration; downgrading in place is not supported.
 
 ## Credits
 

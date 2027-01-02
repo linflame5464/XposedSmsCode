@@ -79,7 +79,7 @@ public class ModernHookEntry extends XposedModule {
 
     @Override
     public void onPackageReady(@NonNull PackageReadyParam param) {
-        if (!ModulePlatform.supportsIntegration() || getApiVersion() != BuildConfig.XPOSED_API) return;
+        if (!ModulePlatform.supportsIntegration() || !ModulePlatform.supportsRuntimeApi(getApiVersion())) return;
         String packageName = param.getPackageName();
         ClassLoader classLoader = param.getClassLoader();
 
@@ -97,7 +97,7 @@ public class ModernHookEntry extends XposedModule {
 
     @Override
     public void onSystemServerStarting(@NonNull SystemServerStartingParam param) {
-        if (!ModulePlatform.supportsIntegration() || getApiVersion() != BuildConfig.XPOSED_API) return;
+        if (!ModulePlatform.supportsIntegration() || !ModulePlatform.supportsRuntimeApi(getApiVersion())) return;
         hookSystemServer(param.getClassLoader());
     }
 

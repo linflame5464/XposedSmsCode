@@ -11,15 +11,20 @@ public class ScopeSessionTest {
     private final Object first = new Object();
     private final List<String> sample = Collections.singletonList("test.package");
 
-    @Test public void incompatibleOrUnknownServiceCannotPublish() {
+    @Test public void incompatibleServiceCannotPublishButNewerCompatibleApiCan() {
         assertFalse(session.accepts(null, 102));
         session.bind(first);
-        for (int api : new int[]{-1, 82, 100, 101, 103}) {
+        for (int api : new int[]{-1, 82, 100, 101}) {
             assertFalse(session.accepts(first, api));
             assertFalse(session.update(first, api, sample));
         }
+        for (int api : new int[]{102, 103, 104}) {
+            assertTrue(session.accepts(first, api));
+            assertTrue(session.update(first, api, sample));
+            assertEquals(sample, session.snapshot());
+        }
         assertFalse(session.update(first, 102, null));
-        assertTrue(session.snapshot().isEmpty());
+        assertEquals(sample, session.snapshot());
     }
 
     @Test public void lateApprovalAndDeathCannotReplaceNewSession() {

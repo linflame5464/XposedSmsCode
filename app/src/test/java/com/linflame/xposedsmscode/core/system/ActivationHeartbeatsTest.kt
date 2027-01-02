@@ -14,12 +14,23 @@ class ActivationHeartbeatsTest {
     private fun ActivationHeartbeats.status() = status(49, "current") { false }
 
     @Test fun incompatibleVersionsCannotActivateFromCacheOrNewMessages() {
-        for (api in listOf(-1, 82, 100, 101, 103)) {
+        for (api in listOf(-1, 82, 100, 101)) {
             val incompatible = current.copy(api = api)
             val stored = snapshot(incompatible)
             assertEquals("API $api", ModuleActivationState.INACTIVE, stored.status().state)
             assertFalse(stored.accepts(HeartbeatSource.PHONE, incompatible))
             assertTrue(stored.accepts(HeartbeatSource.PHONE, current))
+        }
+    }
+
+    @Test fun newerCompatibleRuntimeApiCanActivate() {
+        for (api in listOf(103, 104)) {
+            val newer = current.copy(api = api)
+            val stored = snapshot(newer)
+            val status = stored.status()
+            assertEquals(ModuleActivationState.ACTIVE, status.state)
+            assertEquals(api, status.apiVersion)
+            assertTrue(stored.accepts(HeartbeatSource.PHONE, newer))
         }
     }
 

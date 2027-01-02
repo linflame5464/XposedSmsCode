@@ -23,7 +23,7 @@ public class ModuleUtils {
 
     /**
      * 返回当前运行的 Xposed API 版本
-     * -1: 未激活, 102: 现代 LibXposed API 102（旧版 API 82 入口已移除）
+     * -1: 未激活；正数为框架实际提供的现代 LibXposed API 版本
      */
     public static int getApiVersion() {
         return -1;

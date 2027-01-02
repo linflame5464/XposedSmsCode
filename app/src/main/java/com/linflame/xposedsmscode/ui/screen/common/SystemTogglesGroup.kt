@@ -20,6 +20,7 @@ import com.linflame.xposedsmscode.R
 import com.linflame.xposedsmscode.core.constant.PrefConst
 import com.linflame.xposedsmscode.core.prefs.PreferenceRules
 import com.linflame.xposedsmscode.core.system.SystemAppModule
+import com.linflame.xposedsmscode.core.system.isExternalSystemApp
 import com.linflame.xposedsmscode.ui.component.settings.SettingsEntry
 import com.linflame.xposedsmscode.ui.compose.StyleDialog
 import com.linflame.xposedsmscode.ui.compose.StyleTextButton
@@ -47,7 +48,6 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
     var systemBusy by remember { mutableStateOf(false) }
     var systemError by remember { mutableStateOf<String?>(null) }
     var systemRebootPrompt by remember { mutableStateOf<Boolean?>(null) }
-    var systemNeedMeta by remember { mutableStateOf(false) }
     var systemThirdPartyNotice by remember { mutableStateOf(false) }
 
     suspend fun refreshSystemStatus() {
@@ -62,7 +62,7 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
     val systemInstalled = systemStatus?.installed == true
     // 应用本身已被其它模块挂载为系统应用（不是本模块安装的）
     val systemThirdParty =
-        systemStatus != null && !systemInstalled && SystemAppModule.isSystemApp(context)
+        systemStatus != null && isExternalSystemApp(systemInstalled, SystemAppModule.isSystemApp(context))
     val systemRootAvailable = systemStatus?.rootAvailable == true
     val systemSummary = when {
         systemBusy -> stringResource(
@@ -71,12 +71,14 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
         systemStatus == null -> stringResource(R.string.system_app_checking)
         systemThirdParty -> stringResource(R.string.system_app_third_party)
         !systemRootAvailable -> stringResource(R.string.system_app_summary)
-        systemInstalled && systemStatus?.metaModuleAvailable == false ->
-            stringResource(R.string.system_app_meta_missing)
-        systemInstalled -> stringResource(
-            if (systemStatus?.active == true) R.string.system_app_active
-            else R.string.system_app_installed
-        )
+        systemInstalled -> when {
+            systemStatus?.active == true -> stringResource(R.string.system_app_active)
+            systemStatus?.metaModuleAvailable == false ->
+                stringResource(R.string.system_app_installed_meta_hint)
+            else -> stringResource(R.string.system_app_installed)
+        }
+        systemStatus?.metaModuleAvailable == false ->
+            stringResource(R.string.system_app_meta_hint)
         else -> stringResource(R.string.system_app_summary)
     }
 
@@ -131,27 +133,6 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
         )
     }
 
-    if (systemNeedMeta) {
-        StyleDialog(
-            onDismissRequest = { systemNeedMeta = false },
-            title = { Text(stringResource(R.string.system_app_meta_title)) },
-            text = { Text(stringResource(R.string.system_app_meta_summary)) },
-            confirmButton = {
-                StyleTextButton(onClick = {
-                    systemNeedMeta = false
-                    changeSystemModule(true)
-                }) {
-                    Text(stringResource(R.string.system_app_meta_continue))
-                }
-            },
-            dismissButton = {
-                StyleTextButton(onClick = { systemNeedMeta = false }) {
-                    Text(stringResource(R.string.system_app_meta_cancel))
-                }
-            },
-        )
-    }
-
     systemRebootPrompt?.let { enabled ->
         StyleDialog(
             onDismissRequest = { systemRebootPrompt = null },
@@ -193,8 +174,6 @@ fun rememberSystemToggleEntries(context: Context, prefs: SharedPreferences): Lis
             onCheckedChange = { enable ->
                 if (systemThirdParty) {
                     systemThirdPartyNotice = true
-                } else if (enable && systemStatus?.metaModuleAvailable == false) {
-                    systemNeedMeta = true
                 } else {
                     changeSystemModule(enable)
                 }

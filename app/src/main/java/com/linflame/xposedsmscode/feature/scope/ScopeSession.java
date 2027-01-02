@@ -1,6 +1,6 @@
 package com.linflame.xposedsmscode.feature.scope;
 
-import com.linflame.xposedsmscode.BuildConfig;
+import com.linflame.xposedsmscode.core.constant.ModulePlatform;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -20,7 +20,7 @@ final class ScopeSession<T> {
     }
 
     synchronized boolean accepts(T service, int api) {
-        return service != null && owner == service && api == BuildConfig.XPOSED_API;
+        return service != null && owner == service && ModulePlatform.supportsRuntimeApi(api);
     }
 
     synchronized boolean update(T service, int api, List<String> scope) {

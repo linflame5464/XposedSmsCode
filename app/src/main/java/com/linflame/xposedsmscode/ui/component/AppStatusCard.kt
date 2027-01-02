@@ -53,7 +53,7 @@ private data class StatusContent(
 /**
  * 模块状态卡片。
  *
- * 文案与结构对齐 KernelSU：标题（工作中/需要重启/未激活）、版本行、模式标签（API 102），
+ * 文案与结构对齐 KernelSU：标题（工作中/需要重启/未激活）、版本行、模式标签（当前运行时 API），
  * Material 与 Miuix 两种风格分别使用 KernelSU 对应的布局。
  */
 @Composable
